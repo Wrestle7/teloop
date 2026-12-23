@@ -147,7 +147,7 @@ def create_app(
             active_tasks.clear()
 
     app = FastAPI(
-        title="agent-harness-lab API",
+        title="teloop API",
         version=__version__,
         lifespan=_lifespan,
     )

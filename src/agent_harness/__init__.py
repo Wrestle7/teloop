@@ -1,4 +1,4 @@
-"""agent-harness-lab: Native Python Coding Agent Harness."""
+"""teloop: Native Python Coding Agent Harness."""
 
 from agent_harness.config import AgentConfig, LLMProfile, LLMProvider
 from agent_harness.schemas import (

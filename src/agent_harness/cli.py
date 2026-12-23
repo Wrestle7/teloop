@@ -108,7 +108,7 @@ def cmd_doctor(env_file: str | None, provider: str | None) -> int:
     config = AgentConfig.from_env(env_file=env_file, provider=provider)
     trace_dir = Path(config.trace_dir)
 
-    print(f"agent-harness-lab v{__version__}")
+    print(f"teloop v{__version__}")
     print(f"Python:        {platform.python_version()} ({sys.executable})")
     print(f"Active API:    {config.provider.value} ({config.model})")
     print("Available APIs:")
@@ -135,8 +135,8 @@ def cmd_doctor(env_file: str | None, provider: str | None) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="agent-harness",
-        description="Native Python Coding Agent Harness (agent-harness-lab)",
+        prog="teloop",
+        description="Native Python Coding Agent Harness (teloop)",
     )
     parser.add_argument(
         "--env-file",
@@ -803,7 +803,7 @@ def main(argv: list[str] | None = None) -> int:
             max_concurrent_runs=max(1, args.max_concurrency),
         )
         print(
-            f"Starting agent-harness-lab FastAPI + SSE server on http://{args.host}:{args.port} "
+            f"Starting teloop FastAPI + SSE server on http://{args.host}:{args.port} "
             f"(allowed_roots={allowed_roots}, max_concurrency={max(1, args.max_concurrency)})"
         )
         uvicorn.run(app, host=args.host, port=args.port)

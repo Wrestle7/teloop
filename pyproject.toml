@@ -3,7 +3,7 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agent-harness-lab"
+name = "teloop"
 version = "0.1.0"
 description = "Native Python Coding Agent Harness with Pydantic v2, asyncio, JSONL Tracing, MCP, and Evals"
 requires-python = ">=3.11"
@@ -31,6 +31,7 @@ service = [
 ]
 
 [project.scripts]
+teloop = "agent_harness.cli:main"
 agent-harness = "agent_harness.cli:main"
 
 [tool.setuptools.packages.find]

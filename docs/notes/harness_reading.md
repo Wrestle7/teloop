@@ -1,6 +1,6 @@
 # 开源 Agent Harness 源码对照笔记（`harness_reading.md`）
 
-> 本文件基于真实源码走读，按 **它怎么做 / 我怎么做 / 为什么不同** 结构对照业界代表性 Coding Agent 与 `agent-harness-lab` 的核心架构取舍，作为面试系统设计追问的一手素材。
+> 本文件基于真实源码走读，按 **它怎么做 / 我怎么做 / 为什么不同** 结构对照业界代表性 Coding Agent 与 `teloop` 的核心架构取舍，作为面试系统设计追问的一手素材。
 
 ---
 
@@ -8,9 +8,9 @@
 
 > 走读版本：GitHub `SWE-agent/mini-swe-agent` 主分支（核心代码位于 `src/minisweagent/`）。
 
-### 1. 主链路 11 步位置地图（对照 `agent-harness-lab`）
+### 1. 主链路 11 步位置地图（对照 `teloop`）
 
-| 链路环节 | `mini-swe-agent` 文件位置 | `agent-harness-lab` 文件位置 |
+| 链路环节 | `mini-swe-agent` 文件位置 | `teloop` 文件位置 |
 |---|---|---|
 | 1. CLI 入口与配置合并 | `src/minisweagent/run/mini.py` + `config/default.yaml` | `src/agent_harness/cli.py` + `config.py` |
 | 2. 用户输入与模板拼装 | `agents/default.py`（Jinja2 `system_template` / `instance_template`） | `loop/engine.py`（`DEFAULT_SYSTEM_PROMPT` + `messages`） |
@@ -31,7 +31,7 @@
 #### 差异 1：工具哲学——“Only Bash” vs “4 个 Pydantic 受控工具”
 - **它怎么做**：在 `models/utils/actions_toolcall.py` 中只暴露 **1 个 `bash` 工具**（参数只有 `command: str`），读文件靠 `nl`/`sed`，改文件靠 `sed`/`cat <<'EOF'`，跑测试也走 `bash`；本地执行直接 `subprocess.Popen(command, shell=True)`。
 - **我怎么做**：收窄工具面为 4 个强类型 Pydantic 工具（`read_file` / `grep` / `edit_file` / `run_pytest`），不开放万能 `shell`；文件操作强制过 `SandboxWorkspace.resolve_path()` 路径白名单，`edit_file` 用唯一片段替换并配写超时状态探针，`run_pytest` 固定 `sys.executable -m pytest` 禁止拼接任意命令。
-- **为什么不同**：`mini-swe-agent` 面向 SWE-bench 研究评测，默认运行在 Linux **Docker 容器**里，依赖容器兜底所以可以放开万能 `bash` 换取最大灵活度与极简代码量；而 `agent-harness-lab` v1 直接在 Windows 宿主机本地运行，没有内核级容器隔离，必须靠**最小权限工具面 + 临时目录副本 + 路径白名单**来守住安全底线。
+- **为什么不同**：`mini-swe-agent` 面向 SWE-bench 研究评测，默认运行在 Linux **Docker 容器**里，依赖容器兜底所以可以放开万能 `bash` 换取最大灵活度与极简代码量；而 `teloop` v1 直接在 Windows 宿主机本地运行，没有内核级容器隔离，必须靠**最小权限工具面 + 临时目录副本 + 路径白名单**来守住安全底线。
 
 #### 差异 2：主循环控制流与熔断——“异常驱动 + `role="exit"`” vs “显式状态机 `StopReason`”
 - **它怎么做**：`agents/default.py` 用继承自 `InterruptAgentFlow` 的异常族（`FormatError`、`LimitsExceeded`、`TimeExceeded`、`Submitted`）统一中断 `step()`，往 `self.messages` 追加一条 `{"role": "exit", ...}` 伪消息，循环末尾检查 `self.messages[-1]["role"] == "exit"` 退出；内置步数、费用、总耗时、连续格式错（默认 3 次）熔断，但**默认没有重复调用鬼打墙检测**。
@@ -53,7 +53,7 @@
 
 ### 3. 一句话面试收口总结
 
-> “我走读过 `mini-swe-agent` 源码：它的核心哲学是靠 Docker 强隔离 + 单一 `bash` 工具 + 异常驱动把主循环压到极简；而我的 `agent-harness-lab` 面向本地可控工程落地，做了 4 处有意识的差异设计——收窄为 4 个强类型 Pydantic 工具配沙盒路径白名单、补齐 Windows 进程树 `taskkill /T` 强杀、在闭环内前置独立 `pytest` + SHA-256 防篡改验收，以及用可开关的 Observation Masking 和追加式 JSONL Trace 提升成本可控性与可观测性。”
+> “我走读过 `mini-swe-agent` 源码：它的核心哲学是靠 Docker 强隔离 + 单一 `bash` 工具 + 异常驱动把主循环压到极简；而我的 `teloop` 面向本地可控工程落地，做了 4 处有意识的差异设计——收窄为 4 个强类型 Pydantic 工具配沙盒路径白名单、补齐 Windows 进程树 `taskkill /T` 强杀、在闭环内前置独立 `pytest` + SHA-256 防篡改验收，以及用可开关的 Observation Masking 和追加式 JSONL Trace 提升成本可控性与可观测性。”
 
 ---
 
@@ -61,9 +61,9 @@
 
 > 走读版本：GitHub `google-gemini/gemini-cli` `main` 分支（TypeScript，核心模块位于 `packages/core/src/`，聚焦 **权限引擎 / 上下文压缩 / 会话持久化** 三大工业级机制）。
 
-### 1. 主链路位置地图（对照 `agent-harness-lab` v2）
+### 1. 主链路位置地图（对照 `teloop` v2）
 
-| 核心机制 | `Gemini CLI` 真实源码路径 | `agent-harness-lab` v2 对应路径 |
+| 核心机制 | `Gemini CLI` 真实源码路径 | `teloop` v2 对应路径 |
 |---|---|---|
 | 权限策略引擎 | `packages/core/src/policy/policy-engine.ts`（`PolicyEngine.checkInternal`） | `src/agent_harness/tools/permissions.py` + `loop/verifier.py` |
 | 上下文瘦身/压缩 | `packages/core/src/context/chatCompressionService.ts`（`ChatCompressionService.compress`） | `src/agent_harness/context/manager.py`（头尾截断 + 工作集感知折叠） |
@@ -79,7 +79,7 @@
   - 匹配前先用 `stableStringify(toolCall.args)` 做确定性 JSON 序列化（与我们 `_canonicalize_call` 思路一致），同时识别 MCP 工具的 `_serverName` 来源（防止外部 MCP Server 越权），并对 `SHELL_TOOL_NAMES` 拆解复合命令再逐条核验。
 - **我怎么做**（`tools/permissions.py` + `sandbox/workspace.py`）：
   - 工具面收窄为受控集合（无开放式万能 shell），按 `READ_ONLY / WORKSPACE_WRITE / HIGH_RISK` 三级门控，配合 Fail-Closed（回车/EOF/超时默认拒绝）、临时副本沙盒与 `write_guard` 归一化禁改测试。
-- **为什么不同**：`Gemini CLI` 面向开发者的真实本机工作目录，必须开放万能 Shell 和第三方 MCP 生态，因此需要极精细的声明式策略与命令级解析；而 `agent-harness-lab` 聚焦“自主修 Bug + 自动化评测”，靠**临时副本沙盒 + 最小工具集 + HTTP 白名单目录**从结构上大幅压缩攻击面，代码轻量得多。
+- **为什么不同**：`Gemini CLI` 面向开发者的真实本机工作目录，必须开放万能 Shell 和第三方 MCP 生态，因此需要极精细的声明式策略与命令级解析；而 `teloop` 聚焦“自主修 Bug + 自动化评测”，靠**临时副本沙盒 + 最小工具集 + HTTP 白名单目录**从结构上大幅压缩攻击面，代码轻量得多。
 
 #### 对照 2：上下文压缩——“双阶段（工具免折白名单 + 50% 阈值触发 LLM 摘要）” vs “工作集感知 Observation Masking”
 - **它怎么做**（`packages/core/src/context/chatCompressionService.ts:45-66, 367-388, 621-665`）：
@@ -104,7 +104,7 @@
 
 ### 1. 三大机制对照（它怎么做 / 我怎么做 / 为什么不同）
 
-| 机制维度 | `Claude Code`（官方公开设计） | `agent-harness-lab` v2 | 核心差异与启示 |
+| 机制维度 | `Claude Code`（官方公开设计） | `teloop` v2 | 核心差异与启示 |
 |---|---|---|---|
 | **权限与确定性护栏** | 4 层配置优先级（Managed → CLI → Local → Shared → User）；规则严格按 **`deny → ask → allow`** 顺序命中（`deny` 不可被更窄的 `allow` 穿透）；并提供脱离 Prompt 的确定性生命周期 **Hooks**（`PreToolUse` / `PostToolUse` / `Stop`） | `PermissionLevel` 三级门控 + Fail-Closed + `write_guard` 事前禁改测试 + `PytestCompletionVerifier` 事后 SHA-256 验收 + HTTP 仓库白名单 403 | 两者核心思想高度一致：**绝不把安全底线寄托在模型听话（Prompt）上，必须靠确定性代码层（Hook / Guard）强制拦截**。`Claude Code` 的 `deny > ask > allow` 不可穿透原则值得后续引入更复杂规则引擎时直接复用。 |
 | **上下文压缩与记忆** | 支持可配置的 **`autoCompactThreshold`**（如 80%）与手动 `/compact` 触发摘要压缩；配合分层 **`CLAUDE.md`** 规则文件与隔离上下文的 **Subagent** 探索代码 | `AGENTS.md` / `.agent_rules.md` 限额规则 + JSONL 历史失败经验（跨主题冲突检测 + `suppress` 屏蔽）+ 工作集感知折叠 + 尾部钉住 `PlanState` | 我们的 `AGENTS.md` 对标其项目级 `CLAUDE.md`；不同在于我们在记忆层显式补上了**跨项目冲突记忆拦截与不可信数据隔离**（防脏记忆与提示词注入），而 Subagent 上下文隔离已列入待办池下一步。 |
@@ -114,7 +114,7 @@
 
 ## 四、四方全景对照表（面试系统设计速查）
 
-| 对比维度 | `mini-swe-agent` | `Gemini CLI` | `Claude Code` | `agent-harness-lab` (v2) |
+| 对比维度 | `mini-swe-agent` | `Gemini CLI` | `Claude Code` | `teloop` (v2) |
 |---|---|---|---|---|
 | **定位** | 科研评测极简脚本 | 开源生产级本地 CLI | 商业生产级本地 CLI | 零框架自研可控 Harness + 服务化 + 评测闭环 |
 | **工具面** | 单一 `bash` | 全功能工具 + Shell + MCP | 全功能工具 + Shell + MCP | 5 核心 Pydantic 工具 + `stdio` MCP + 30→12 按需路由 |

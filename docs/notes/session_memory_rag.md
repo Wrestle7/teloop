@@ -1,6 +1,6 @@
 # Session、Memory 与 RAG 的区别与工程选型（`session_memory_rag.md`）
 
-> **定位**：面向 Agent 工程面试的实战对照笔记。用大白话讲清三者边界，并全部落回 `agent-harness-lab` 的真实代码位置与工程取舍。
+> **定位**：面向 Agent 工程面试的实战对照笔记。用大白话讲清三者边界，并全部落回 `teloop` 的真实代码位置与工程取舍。
 
 ---
 
@@ -31,7 +31,7 @@
 
 ---
 
-## 三、三者在 `agent-harness-lab` 单轮请求里的拼装位置
+## 三、三者在 `teloop` 单轮请求里的拼装位置
 
 ```mermaid
 flowchart TD

@@ -1,1 +1,1 @@
-"""Test suite for agent-harness-lab."""
+"""Test suite for teloop."""

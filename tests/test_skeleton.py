@@ -151,7 +151,7 @@ def test_cli_doctor_runs_cleanly(capsys: pytest.CaptureFixture[str], tmp_path: P
     captured = capsys.readouterr()
 
     assert exit_code == 0
-    assert "agent-harness-lab" in captured.out
+    assert "teloop" in captured.out
     assert "deepseek" in captured.out
     assert "qwen" in captured.out
     assert "Status:        OK" in captured.out
