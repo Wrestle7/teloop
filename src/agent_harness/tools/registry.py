@@ -20,6 +20,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from agent_harness.sandbox.process import ProcessCleanupError
 from agent_harness.sandbox.workspace import PathViolationError, SandboxWorkspace
 from agent_harness.schemas import ToolCall, ToolResult
 from agent_harness.tools.permissions import PermissionLevel, PermissionPolicy
@@ -341,6 +342,8 @@ class ToolRegistry:
                 error_type="tool_error",
                 content=str(exc),
             )
+        except ProcessCleanupError:
+            raise
         except Exception as exc:  # noqa: BLE001 - 工具执行不得击穿 Agent Loop
             return _finish(
                 ok=False,

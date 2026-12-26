@@ -1,8 +1,4 @@
-"""极简纯异步 SQLite 运行历史持久化存储（aiosqlite）。
-
-仅记录每次 HTTP/SSE Agent 运行的元数据、预算与终态（running / completed / failed / cancelled），
-支持服务重启后通过 REST API 查询历史记录与定位 JSONL Trace，保持低复杂度与零迁移负担。
-"""
+"""v1 读写独立的 runs 表，托管记录只由具有归属检查的接口访问。"""
 
 from __future__ import annotations
 
@@ -12,6 +8,8 @@ from typing import Literal
 
 import aiosqlite
 from pydantic import BaseModel, ConfigDict
+
+from agent_harness.server.managed_store import ManagedStoreMixin
 
 
 RunStatus = Literal["running", "completed", "failed", "cancelled"]
@@ -65,18 +63,15 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-class SQLiteRunStore:
+class SQLiteRunStore(ManagedStoreMixin):
     """基于 aiosqlite 的轻量运行记录存储。"""
 
-    def __init__(self, db_path: str | Path) -> None:
-        self.db_path = Path(db_path)
+    def __init__(self, db_path: str | Path, *, legacy_owner: str | None = None) -> None:
+        self.db_path = Path(db_path).resolve()
+        self.legacy_owner = legacy_owner
 
     async def init(self) -> None:
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        async with aiosqlite.connect(self.db_path) as db:
-            await db.execute("PRAGMA journal_mode=WAL;")
-            await db.executescript(_SCHEMA_SQL)
-            await db.commit()
+        await self.migrate(_SCHEMA_SQL)
 
     async def create_run(self, record: RunRecord) -> None:
         async with aiosqlite.connect(self.db_path) as db:

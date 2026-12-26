@@ -151,6 +151,7 @@ class Candidate:
     changes_digest: str
     tests_digest: str
     environment_digest: str
+    work_parent: Path | None = field(default=None, repr=False, compare=False)
 
     @property
     def digest(self) -> str:
@@ -174,7 +175,7 @@ class Candidate:
                   hidden_root: Path | None = None, hidden_digest: str | None = None) -> Iterator[SandboxWorkspace]:
         """每次检查都使用新副本。原合约优先使用启动时的测试，开发自测单独运行。"""
         expected = self._expected(baseline=baseline, original_tests=original_tests)
-        with tempfile.TemporaryDirectory(prefix="teloop-check-") as work:
+        with tempfile.TemporaryDirectory(prefix="teloop-check-", dir=self.work_parent) as work:
             root = Path(work).resolve() / "repo"
             shutil.copytree(self.base.root, root, symlinks=True)
             _assert_tree(root, self.base.files)
@@ -196,7 +197,9 @@ class Candidate:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(hidden_root / rel, target, follow_symlinks=False)
             _assert_tree(root, expected, hidden=hidden_root is not None)
-            yield SandboxWorkspace.from_existing_dir(root, mode=self.mode, docker_image=self.image)
+            yield SandboxWorkspace.from_existing_dir(
+                root, mode=self.mode, docker_image=self.image, work_parent=self.work_parent,
+            )
             _assert_tree(root, expected, hidden=hidden_root is not None)
 
 
@@ -226,7 +229,7 @@ def freeze_candidate(box: SandboxWorkspace) -> Candidate:
     }
     candidate = Candidate(
         base, MappingProxyType(net), box.mode, box.docker_image, manifest_digest(dict(base.files)),
-        manifest_digest(change_hashes(net)), manifest_digest(checks), manifest_digest(environment),
+        manifest_digest(change_hashes(net)), manifest_digest(checks), manifest_digest(environment), box.work_parent,
     )
     _assert_tree(box.root, candidate._expected())
     return candidate

@@ -22,8 +22,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from agent_harness.sandbox.process import (
     DEFAULT_MAX_STREAM_BYTES,
     CommandResult,
+    ProcessCleanupError,
     _read_stream_capped,
     kill_process_tree,
+    reap_process,
+    start_process,
 )
 
 DEFAULT_DOCKER_IMAGE = "agent-harness-sandbox:py311"
@@ -151,7 +154,14 @@ def force_remove_container(container_name: str, *, timeout_sec: float = 5.0) -> 
             timeout=timeout_sec,
             check=False,
         )
-        return res.returncode == 0
+        if res.returncode == 0:
+            return True
+        # --rm 可能先完成。仅当守护进程明确返回该名称不存在，才视为回收成功。
+        remaining = subprocess.run(
+            ["docker", "ps", "-a", "--filter", f"name=^/{container_name}$", "--format", "{{.Names}}"],
+            text=True, capture_output=True, timeout=timeout_sec, check=False,
+        )
+        return remaining.returncode == 0 and not remaining.stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return False
 
@@ -230,11 +240,7 @@ async def run_command_in_docker(
         env=env,
     )
 
-    proc = await asyncio.create_subprocess_exec(
-        *docker_cmd,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
+    proc, cancelled = await start_process(docker_cmd)
 
     stdout_buf = bytearray()
     stderr_buf = bytearray()
@@ -249,45 +255,22 @@ async def run_command_in_docker(
     killed_container = False
 
     try:
-        await asyncio.wait_for(proc.wait(), timeout=timeout_sec)
-        await asyncio.gather(stdout_task, stderr_task)
-    except asyncio.CancelledError:
-        # 客户端断连或外层取消：必须先强杀远端容器，再清理本机 docker CLI 进程
-        force_remove_container(container_name)
-        kill_process_tree(proc.pid)
+        if cancelled:
+            raise asyncio.CancelledError
+        async with asyncio.timeout(timeout_sec):
+            await proc.wait()
+            await asyncio.gather(stdout_task, stderr_task)
+    except (asyncio.CancelledError, asyncio.TimeoutError) as exc:
+        timed_out = isinstance(exc, asyncio.TimeoutError)
         try:
-            proc.kill()
-        except ProcessLookupError:
-            pass
-        stdout_task.cancel()
-        stderr_task.cancel()
-        try:
-            await asyncio.wait_for(proc.wait(), timeout=3.0)
-        except (asyncio.TimeoutError, Exception):  # noqa: BLE001
-            pass
-        await asyncio.gather(stdout_task, stderr_task, return_exceptions=True)
-        raise
-    except asyncio.TimeoutError:
-        timed_out = True
-        killed_container = force_remove_container(container_name)
-        kill_process_tree(proc.pid)
-        try:
-            proc.kill()
-        except ProcessLookupError:
-            pass
-        try:
-            await asyncio.wait_for(proc.wait(), timeout=5.0)
-        except asyncio.TimeoutError:
-            pass
-        try:
-            await asyncio.wait_for(
-                asyncio.gather(stdout_task, stderr_task, return_exceptions=True),
-                timeout=1.0,
-            )
-        except asyncio.TimeoutError:
-            stdout_task.cancel()
-            stderr_task.cancel()
-            await asyncio.gather(stdout_task, stderr_task, return_exceptions=True)
+            # CLI 也独占进程组，先阻止继续创建，再按本次唯一名称清理守护进程。
+            await reap_process(proc, (stdout_task, stderr_task), kill_tree=kill_process_tree, drain=timed_out)
+        finally:
+            killed_container = await asyncio.to_thread(force_remove_container, container_name)
+            if not killed_container:
+                raise ProcessCleanupError("无法确认沙盒容器已删除") from exc
+        if not timed_out:
+            raise
 
     duration_ms = round((time.perf_counter() - started) * 1000.0, 2)
     return CommandResult(

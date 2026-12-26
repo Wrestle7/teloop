@@ -17,7 +17,9 @@ from agent_harness.loop.llm import LLMResponse
 from agent_harness.loop.verifier import VerificationResult
 from agent_harness.plan import PlanChangeSummary, PlanItem, PlanState
 from agent_harness.sandbox.candidate import freeze_candidate, tree_hashes
-from agent_harness.sandbox.patch import FrozenDelivery, change_hashes, checked_path, freeze_delivery, manifest_digest
+from agent_harness.sandbox.patch import (
+    FrozenDelivery, change_hashes, checked_path, freeze_delivery, manifest_digest, private_storage_path,
+)
 from agent_harness.sandbox.workspace import SandboxWorkspace
 from agent_harness.schemas import BudgetState
 
@@ -254,9 +256,8 @@ class Checkpoint:
         if self.path.is_relative_to(box.root):
             raise ValueError("检查点不能位于模型的工作目录内")
         source = box.source_repo.resolve()
-        if (self.path.is_relative_to(source)
-                and self.path.relative_to(source).parts[:1] not in {("runs",), (".agent_harness",)}):
-            raise ValueError("检查点请放在源仓库之外或其 runs 子目录内")
+        if not private_storage_path(self.path, source):
+            raise ValueError("检查点请放在源仓库之外或其 runs、.private、.agent_harness 子目录内")
         if self.path.is_dir():
             raise ValueError("检查点需要文件路径")
         self.box = box
@@ -275,6 +276,10 @@ class Checkpoint:
         self._published: str | None = None
         self._finished = False
         self.baseline_digest = ""
+        self.before_dispatch: Callable[[str], None] | None = None
+        self.discard_in_flight: str | None = None
+        self.resolution_seq = 0
+        self.retry_ids: frozenset[str] = frozenset()
 
     def stage_control(self, seq: int) -> bool:
         """返回 False 时该序号已经处理或正在等待当前工具落盘。"""
@@ -325,6 +330,11 @@ class Checkpoint:
             if state.upgraded_from and not self.path.name.endswith(".v2"):
                 self.path = _upgrade_path(self.path)
             self._published = _sha(self.path.read_bytes())
+            if self.discard_in_flight is not None:
+                if (state.in_flight != self.discard_in_flight
+                        or not state.in_flight.startswith(("run_pytest:", "verification:"))):
+                    raise NeedsReconciliation("待处置动作已经变化，拒绝复用旧决定")
+                state = state.model_copy(update={"in_flight": None})
             for rel, item in state.file_hashes.items():
                 if files.get(rel) != item["before"]:
                     raise ValueError("文件首次编辑前摘要与仓库不符")
@@ -361,16 +371,31 @@ class Checkpoint:
         current = _sha(self.path.read_bytes()) if self.path.is_file() else None
         if current != self._published:
             raise RuntimeError("检查点已由其他写入者更新，拒绝旧状态覆盖")
+        if in_flight and self.before_dispatch:
+            # 可丢弃测试的重试从上个已确认位置开始，不能重复追加 assistant 请求和历史。
+            prior = load_snapshot(self.path)
+            if isinstance(prior, SnapshotV2) and response is not None and prior.response == response:
+                cursor = prior.cursor
+            self.before_dispatch(in_flight)
         if not self.root_run_id:
             self.root_run_id = run_id
         candidate = freeze_candidate(self.box)
         delivery = (freeze_delivery(candidate, run_id=run_id, stop_reason=stop, closeout=cursor.closeout)
                     if stop else None)
+        # 丢弃只在新快照替代了旧未确认标记后生效。重发仅预留额度时尚未派发。
+        confirmed = self.control_seq if in_flight else self._pending_seq
+        if self.resolution_seq > self.control_seq and (
+            self.discard_in_flight is not None or any(
+                item.get("sent") and item.get("retry_of") in self.retry_ids
+                for item in (ledger or {}).get("records", ())
+            )
+        ):
+            confirmed = max(confirmed, self.resolution_seq)
         snapshot = SnapshotV2(
             task=task, run_id=run_id, budget=budget, cursor=cursor, binding=self.binding,
             root_run_id=self.root_run_id, parent_run_id=self.parent_run_id,
             sequence=self.sequence + 1,
-            control_seq=self.control_seq if in_flight else self._pending_seq, upgraded_from=self._upgraded_from,
+            control_seq=confirmed, upgraded_from=self._upgraded_from,
             tool_cursor=len(cursor.receipts), in_flight=in_flight, ledger=ledger or {},
             baseline_digest=self.baseline_digest, file_hashes=change_hashes(dict(candidate.changes)),
             files={k: after.decode("utf8") for k, (_, after) in candidate.changes.items()},
@@ -385,6 +410,7 @@ class Checkpoint:
         self.sequence = snapshot.sequence
         if self.control_seq != snapshot.control_seq:
             self.control_seq = snapshot.control_seq
+            self._pending_seq = max(self._pending_seq, self.control_seq)
             if self.on_control_persisted is not None:
                 self.on_control_persisted(snapshot.control_seq)
         return snapshot

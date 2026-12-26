@@ -90,6 +90,14 @@ class Verification:
     requirements: dict[str, str] = field(default_factory=dict)
     reason: str = ""
 
+    @classmethod
+    def from_delivery(cls, delivery: FrozenDelivery) -> Verification:
+        """托管正常结束、脱机恢复均以同一冻结结果及原因构造公开判定。"""
+        return cls(
+            revision=delivery.revision, public=_checked(delivery.public, delivery.verification_reason),
+            requirements=dict(delivery.requirements), reason=delivery.verification_reason,
+        )
+
 
 @dataclass(slots=True)
 class RunOutcome:
@@ -164,9 +172,9 @@ class RunSession:
                 self.spec.checkpoint_path, self.sandbox, resume=self.spec.resume,
                 binding_context=self.effective_config(), on_control_persisted=self._on_control_persisted,
             )
-        with checkpoint.lock if checkpoint else nullcontext():
-            if checkpoint and self._checkpoint_init:
+            if self._checkpoint_init:
                 self._checkpoint_init(checkpoint)
+        with checkpoint.lock if checkpoint else nullcontext():
             return await self._run_locked(checkpoint)
 
     async def _run_locked(self, checkpoint: Checkpoint | None) -> RunOutcome:
@@ -306,12 +314,15 @@ async def open_run(
     on_control_persisted: Callable[[int], None] | None = None,
     checkpoint_init: Callable[[Checkpoint], None] | None = None,
     register_delivery: RegisterDelivery | None = None,
+    work_parent: Path | None = None,
 ) -> AsyncIterator[RunSession]:
     """共享沙盒和验收器，按打开的逆序释放部分初始化或中途取消的资源。"""
     if retry_request is not None and not spec.resume:
         raise ValueError("仅续跑时可显式核对未知请求")
     cfg = spec.config
-    with SandboxWorkspace(spec.repo, mode=cfg.sandbox_mode.value, docker_image=cfg.docker_image) as box:
+    with SandboxWorkspace(
+        spec.repo, mode=cfg.sandbox_mode.value, docker_image=cfg.docker_image, work_parent=work_parent,
+    ) as box:
         box.freeze_baseline(development=spec.development)
         if on_sandbox_created is not None:
             on_sandbox_created(box.root)

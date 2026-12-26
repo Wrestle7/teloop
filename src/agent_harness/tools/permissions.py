@@ -18,6 +18,19 @@ from pydantic import BaseModel, ConfigDict
 
 
 WriteGuardFn = Callable[[str, dict[str, Any]], str | None]
+PYTEST_SCOPES = frozenset({"self_test", "submission", "proactive", "limit", "requirement_coverage"})
+
+
+def execution_purpose(name: str, args: dict[str, Any]) -> str:
+    """自测来自强类型工具参数。其余目的只能由执行器在独立验收时指定。"""
+    if name == "run_pytest":
+        purpose = args.get("purpose", "self_test")
+        if purpose not in PYTEST_SCOPES:
+            raise ValueError("托管任务不允许此测试目的")
+        return purpose
+    if name == "run_command":
+        return "command"
+    raise ValueError("托管任务未登记该高风险工具")
 
 
 class PermissionLevel(StrEnum):

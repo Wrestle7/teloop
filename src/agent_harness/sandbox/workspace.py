@@ -70,6 +70,7 @@ class SandboxWorkspace:
         ignore_names: frozenset[str] = DEFAULT_IGNORE_NAMES,
         mode: str = "local",
         docker_image: str = DEFAULT_DOCKER_IMAGE,
+        work_parent: Path | None = None,
         _existing_root: Path | None = None,
     ) -> None:
         if mode not in {"local", "docker"}:
@@ -79,6 +80,7 @@ class SandboxWorkspace:
         self.ignore_names = ignore_names
         self.mode = mode
         self.docker_image = docker_image
+        self.work_parent = work_parent
         self._temp_root: Path | None = None
         self._repo_root: Path | None = _existing_root.resolve() if _existing_root else None
         self._owns_dir = _existing_root is None
@@ -100,6 +102,7 @@ class SandboxWorkspace:
         *,
         mode: str = "local",
         docker_image: str = DEFAULT_DOCKER_IMAGE,
+        work_parent: Path | None = None,
     ) -> SandboxWorkspace:
         """基于已有隔离目录构造沙盒（cleanup 不会删除该目录，便于测试与外部托管）。"""
         root_path = Path(root)
@@ -109,6 +112,7 @@ class SandboxWorkspace:
             source_repo=root_path,
             mode=mode,
             docker_image=docker_image,
+            work_parent=work_parent,
             _existing_root=root_path,
         )
 
@@ -136,7 +140,7 @@ class SandboxWorkspace:
                         or (os.name == "nt" and os.lstat(Path(folder) / n).st_file_attributes
                             & stat.FILE_ATTRIBUTE_REPARSE_POINT)}
 
-            temp_dir = Path(tempfile.mkdtemp(prefix=self.prefix))
+            temp_dir = Path(tempfile.mkdtemp(prefix=self.prefix, dir=self.work_parent))
             self._temp_root = temp_dir
             repo_copy = temp_dir / "repo"
             shutil.copytree(
@@ -162,7 +166,8 @@ class SandboxWorkspace:
         self._repo_root = None
         self.baseline = None
 
-        if not target.exists():
+        # 托管目录仅由持有对应根锁的服务校验并统一清理，包含验收副本。
+        if self.work_parent is not None or not target.exists():
             return
 
         # Windows 上子进程刚被强杀时，文件句柄释放可能有几十毫秒延迟，做有限次短重试
@@ -232,7 +237,7 @@ class SandboxWorkspace:
                 env={"TMP": path, "TEMP": path, "TMPDIR": path},
                 max_stream_bytes=max_stream_bytes,
             )
-        with tempfile.TemporaryDirectory(prefix=".teloop-pytest-") as path:
+        with tempfile.TemporaryDirectory(prefix=".teloop-pytest-", dir=self.work_parent) as path:
             env = {"TMP": path, "TEMP": path, "TMPDIR": path}
             options = ["-m", "pytest", "-o", f"cache_dir={path}/pytest_cache", *pytest_args]
             return await run_subprocess_in_sandbox(

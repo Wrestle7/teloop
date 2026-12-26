@@ -13,12 +13,17 @@ import os
 import signal
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 DEFAULT_MAX_STREAM_BYTES = 512 * 1024  # 单流最多保留 512KB，防止失控输出撑爆内存
+
+
+class ProcessCleanupError(RuntimeError):
+    """进程树或容器的退出无法确认，不能将该次取消记作回收成功。"""
 
 
 class CommandResult(BaseModel):
@@ -44,12 +49,14 @@ def kill_process_tree(pid: int) -> bool:
             ["taskkill", "/F", "/T", "/PID", str(pid)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            timeout=5,
             check=False,
         )
         return result.returncode == 0
 
     try:
-        os.killpg(os.getpgid(pid), signal.SIGKILL)
+        # 启动时已独占进程组。即使组长刚退出也要杀掉仍持有管道的子进程。
+        os.killpg(pid, signal.SIGKILL)
         return True
     except ProcessLookupError:
         return False
@@ -59,6 +66,56 @@ def kill_process_tree(pid: int) -> bool:
             return True
         except OSError:
             return False
+
+
+async def start_process(cmd: list[str], **kwargs) -> tuple[asyncio.subprocess.Process, bool]:
+    """即便取消与启动重叠，也取回 OS 进程句柄交由调用方清理。"""
+    if os.name == "nt":
+        kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kwargs["start_new_session"] = True
+    launching = asyncio.create_task(asyncio.create_subprocess_exec(
+        *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, **kwargs,
+    ))
+    try:
+        return await asyncio.shield(launching), False
+    except asyncio.CancelledError:
+        return await launching, True
+
+
+async def reap_process(
+    proc: asyncio.subprocess.Process,
+    readers: tuple[asyncio.Task, asyncio.Task],
+    *,
+    kill_tree: Callable[[int], bool] = kill_process_tree,
+    drain: bool = False,
+) -> bool:
+    """回收已启动进程和两个读取任务。保留真实失败供上层判定终态。"""
+    killed = False
+    try:
+        if proc.returncode is None or os.name != "nt":
+            try:
+                killed = await asyncio.to_thread(kill_tree, proc.pid)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        unconfirmed = not killed and proc.returncode is None
+        try:
+            if proc.returncode is None:
+                proc.kill()
+        except ProcessLookupError:
+            unconfirmed = False
+        await asyncio.wait_for(proc.wait(), timeout=5.0)
+        if unconfirmed:
+            raise ProcessCleanupError("无法确认整棵进程树退出")
+        if drain:
+            await asyncio.wait(readers, timeout=1.0)
+        return killed
+    except (OSError, TimeoutError) as exc:
+        raise ProcessCleanupError("子进程回收失败") from exc
+    finally:
+        for reader in readers:
+            reader.cancel()
+        await asyncio.gather(*readers, return_exceptions=True)
 
 
 async def _read_stream_capped(
@@ -103,20 +160,7 @@ async def run_subprocess_in_sandbox(
     if env:
         merged_env.update(env)
 
-    extra_kwargs: dict[str, object] = {}
-    if os.name == "nt":
-        extra_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
-    else:
-        extra_kwargs["start_new_session"] = True
-
-    proc = await asyncio.create_subprocess_exec(
-        *cmd,
-        cwd=str(cwd),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-        env=merged_env,
-        **extra_kwargs,  # type: ignore[arg-type]
-    )
+    proc, cancelled = await start_process(cmd, cwd=str(cwd), env=merged_env)
 
     stdout_buf = bytearray()
     stderr_buf = bytearray()
@@ -131,45 +175,17 @@ async def run_subprocess_in_sandbox(
     killed_tree = False
 
     try:
-        await asyncio.wait_for(proc.wait(), timeout=timeout_sec)
-        await asyncio.gather(stdout_task, stderr_task)
+        if cancelled:
+            raise asyncio.CancelledError
+        async with asyncio.timeout(timeout_sec):
+            await proc.wait()
+            await asyncio.gather(stdout_task, stderr_task)
     except asyncio.CancelledError:
-        # 客户端断连或外层任务取消时，必须立即强杀整棵子进程树并释放管道，
-        # 否则 Windows 上残留的孙进程会锁死沙盒临时目录句柄导致目录无法删除。
-        kill_process_tree(proc.pid)
-        try:
-            proc.kill()
-        except ProcessLookupError:
-            pass
-        stdout_task.cancel()
-        stderr_task.cancel()
-        try:
-            await asyncio.wait_for(proc.wait(), timeout=3.0)
-        except (asyncio.TimeoutError, Exception):  # noqa: BLE001
-            pass
-        await asyncio.gather(stdout_task, stderr_task, return_exceptions=True)
+        await reap_process(proc, (stdout_task, stderr_task))
         raise
     except asyncio.TimeoutError:
         timed_out = True
-        killed_tree = kill_process_tree(proc.pid)
-        try:
-            proc.kill()
-        except ProcessLookupError:
-            pass
-        try:
-            await asyncio.wait_for(proc.wait(), timeout=5.0)
-        except asyncio.TimeoutError:
-            pass
-        # 给输出读取协程极短时间排空缓冲区，防止孙进程未退出导致挂起
-        try:
-            await asyncio.wait_for(
-                asyncio.gather(stdout_task, stderr_task, return_exceptions=True),
-                timeout=1.0,
-            )
-        except asyncio.TimeoutError:
-            stdout_task.cancel()
-            stderr_task.cancel()
-            await asyncio.gather(stdout_task, stderr_task, return_exceptions=True)
+        killed_tree = await reap_process(proc, (stdout_task, stderr_task), drain=True)
 
     duration_ms = round((time.perf_counter() - started) * 1000.0, 2)
     return CommandResult(

@@ -1,19 +1,13 @@
-"""FastAPI + SSE 服务化入口（含仓库白名单、并发限流、心跳保活与客户端断连全链路清理）。
-
-核心架构：
-- POST /api/v1/runs/stream：启动独立后台 asyncio.Task 跑 AgentLoop，经 on_event 回调实时推入
-  asyncio.Queue，SSE 生成器按短超时轮询队列与 request.is_disconnected()；
-- 一旦客户端断连或流提前关闭，finally 立即 cancel() 后台任务并等待清理完成：
-  强杀子进程树 -> 自动删除 SandboxWorkspace 临时目录 -> 关闭 LLMClient 连接池 -> SQLite 标 cancelled。
-- GET /health、GET /api/v1/runs、GET /api/v1/runs/{run_id}：健康检查与持久化运行历史查询。
-"""
+"""v1 的流拥有执行任务。显式登记的 v2 仓库由服务托管，断开订阅不会取消任务。"""
 
 from __future__ import annotations
 
 import asyncio
 import json
+from math import isfinite
+import re
 import time
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,7 +15,8 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from agent_harness import __version__
@@ -31,14 +26,29 @@ from agent_harness.loop import LLMClient
 from agent_harness.runtime import RunSpec, open_run
 from agent_harness.runtime.budget import ModelRequestPool, RequestUncertain
 from agent_harness.sandbox import DockerAvailability, check_docker_available
+from agent_harness.sandbox.patch import private_storage_path
 from agent_harness.schemas import StopReason, TraceEvent
+from agent_harness.server.access import LocalAccess, LocalGuard
+from agent_harness.server.artifacts import Artifacts
+from agent_harness.server.managed_store import StoreError
+from agent_harness.server.service import ManagedRunService
 from agent_harness.server.storage import RunRecord, SQLiteRunStore, utc_now_iso
+from agent_harness.server.v2 import build_router
 
 
 LLMFactory = Callable[[AgentConfig], LLMClient]
 SandboxHook = Callable[[Path], None]
 DockerChecker = Callable[[str], DockerAvailability]
 WEB_MAX_STEPS = 50
+
+
+def _docker_detail(status: DockerAvailability) -> str:
+    """公开启动条件，避免把 Docker 的原始错误和宿主路径带出服务。"""
+    if not status.cli_installed:
+        return "未安装 Docker CLI"
+    if not status.daemon_running:
+        return "Docker 守护进程未启动或连接失败"
+    return "可用" if status.image_ready else "指定的沙盒镜像不可用"
 
 
 class RunStreamRequest(BaseModel):
@@ -90,17 +100,17 @@ def resolve_allowed_repo(repo_path: str, allowed_roots: tuple[Path, ...]) -> Pat
     try:
         resolved = candidate.resolve(strict=False)
     except OSError as exc:
-        raise HTTPException(status_code=400, detail=f"非法仓库路径: {exc}") from exc
+        raise HTTPException(status_code=400, detail="非法仓库路径") from exc
 
     if not any(resolved.is_relative_to(root) for root in allowed_roots):
         raise HTTPException(
             status_code=403,
-            detail=f"禁止访问白名单目录之外的仓库路径: `{repo_path}`",
+            detail="禁止访问白名单目录之外的仓库",
         )
     if not resolved.exists() or not resolved.is_dir():
         raise HTTPException(
             status_code=404,
-            detail=f"目标仓库目录不存在: `{repo_path}`",
+            detail="目标仓库目录不存在",
         )
     return resolved
 
@@ -117,12 +127,42 @@ def create_app(
     llm_factory: LLMFactory | None = None,
     on_sandbox_created: SandboxHook | None = None,
     docker_checker: DockerChecker | None = None,
+    registered_repos: Mapping[str, str | Path] | None = None,
+    managed_root: str | Path | None = None,
+    credential_path: str | Path | None = None,
+    approval_timeout_sec: float = 300,
+    pairing_ttl_sec: float = 120,
+    session_ttl_sec: float = 43200,
+    preview_ttl_sec: float = 120,
 ) -> FastAPI:
     """构造可测试、可注入依赖的 FastAPI + SSE 服务应用。"""
     resolved_roots = tuple(Path(r).resolve() for r in allowed_repo_roots)
     store = SQLiteRunStore(db_path)
     max_slots = max(1, max_concurrent_runs)
     requests = request_pool or ModelRequestPool()
+    access = managed = artifacts = None
+    if registered_repos is not None or managed_root is not None or credential_path is not None:
+        if any(not isfinite(n) or n <= 0 for n in (pairing_ttl_sec, session_ttl_sec, preview_ttl_sec,
+                                                   poll_interval_sec, heartbeat_interval_sec)):
+            raise ValueError("本机服务时限与订阅间隔必须为正数")
+        repos = {}
+        root = Path(managed_root or store.db_path.parent / "managed").resolve()
+        token = Path(credential_path or store.db_path.parent / ".private" / "cli.token").absolute()
+        for name, path in (registered_repos or {}).items():
+            if not re.fullmatch(r"[\w-][\w.-]{0,99}", name):
+                raise ValueError("仓库别名仅支持文字、数字、短横线、下划线及非首位的点")
+            repo = Path(path).resolve()
+            for private in (root, token, store.db_path):
+                if not private_storage_path(private.resolve(), repo):
+                    raise ValueError("请将服务私有材料存放在登记仓库之外或受排除的私有目录中")
+            repos[name] = repo
+        access = LocalAccess(store, token, pairing_ttl_sec=pairing_ttl_sec, session_ttl_sec=session_ttl_sec)
+        managed = ManagedRunService(
+            store, base_config=base_config or AgentConfig.from_env(), repos=repos, root=root, max_active=max_slots,
+            request_pool=requests, llm_factory=llm_factory, on_sandbox_created=on_sandbox_created,
+            approval_timeout_sec=approval_timeout_sec,
+        )
+        artifacts = Artifacts(managed, store, preview_ttl_sec=preview_ttl_sec)
     active_tasks: dict[str, asyncio.Task[Any]] = {}
     slot_lock = asyncio.Lock()
     effective_docker_checker: DockerChecker = docker_checker or (
@@ -148,9 +188,15 @@ def create_app(
     @asynccontextmanager
     async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
         await store.init()
+        if managed:
+            await access.start()
+            await artifacts.start()
+            await managed.start()
         try:
             yield
         finally:
+            if managed:
+                await managed.shutdown()
             # 服务优雅退出时取消所有在途 Agent 任务，避免残留子进程与临时目录
             for task_obj in list(active_tasks.values()):
                 if not task_obj.done():
@@ -166,11 +212,30 @@ def create_app(
     )
     app.state.run_store = store
     app.state.active_tasks = active_tasks
+    app.state.access = access
+    app.state.managed_service = managed
+    app.add_middleware(LocalGuard, access=access)
+    if managed:
+        app.include_router(build_router(
+            managed, access, artifacts, docker_status=_get_docker_status, poll_interval_sec=poll_interval_sec,
+            heartbeat_interval_sec=heartbeat_interval_sec,
+        ))
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # 请求体可含配对码、写回凭据和用户输入。返回字段位置，禁止回显原始值。
+        fields = [e["loc"][:2] for e in exc.errors() if e.get("type") != "extra_forbidden"]
+        return JSONResponse({"detail": "请求参数无效或含未允许的字段", "fields": fields}, status_code=422)
+
+    @app.exception_handler(StoreError)
+    async def store_error(_: Request, exc: StoreError) -> JSONResponse:
+        return JSONResponse({"detail": exc.detail, "current": exc.current}, status_code=exc.status_code)
 
     @app.get("/", include_in_schema=False)
     def console() -> FileResponse:
         index = Path(__file__).with_name("static") / "index.html"
-        return FileResponse(index, media_type="text/html; charset=utf-8")
+        return FileResponse(index, media_type="text/html; charset=utf-8",
+                            headers={"Content-Security-Policy": "frame-ancestors 'none'"})
 
     def _has_benchmarks(root: Path) -> bool:
         return root.is_dir() and any(root.glob("task_*/task.json"))
@@ -186,12 +251,17 @@ def create_app(
             for task in load_benchmark_tasks(root):
                 if task.task_id in seen_ids:
                     continue
+                if managed and task.repo_path.resolve() not in managed.repos.values():
+                    continue
                 seen_ids.add(task.task_id)
                 resolved_repo = task.repo_path.resolve()
-                try:
-                    repo_rel = resolved_repo.relative_to(project_root).as_posix()
-                except ValueError:
-                    repo_rel = resolved_repo.as_posix()
+                if managed:
+                    repo_rel = next(k for k, v in managed.repos.items() if v == resolved_repo)
+                else:
+                    try:
+                        repo_rel = resolved_repo.relative_to(project_root).as_posix()
+                    except ValueError:
+                        repo_rel = resolved_repo.as_posix()
                 items.append(
                     {
                         **task.model_dump(mode="json", exclude={"repo_path"}),
@@ -219,28 +289,38 @@ def create_app(
                 "benchmarks_present": benchmarks_present,
             },
             "docker_available": docker_status.ready,
-            "docker_detail": docker_status.detail,
+            "docker_detail": _docker_detail(docker_status),
             "active_runs": len(active_tasks),
             "max_concurrent_runs": max_slots,
-            "allowed_repo_roots": [str(r) for r in resolved_roots],
+            "allowed_repo_roots": [] if managed else [r.name for r in resolved_roots],
         }
+
+    def public_record(record: RunRecord) -> RunRecord:
+        return record.model_copy(update={
+            "repo_path": Path(record.repo_path).name,
+            "trace_path": Path(record.trace_path).name if record.trace_path else None,
+            "error": "任务未正常结束，请在本机核对记录" if record.error else None,
+        })
 
     @app.get("/api/v1/runs", response_model=list[RunRecord])
     async def list_runs(limit: int = Query(default=20, ge=1, le=100)) -> list[RunRecord]:
         await store.init()
-        return await store.list_runs(limit=limit)
+        return [public_record(r) for r in await store.list_runs(limit=limit)]
 
     @app.get("/api/v1/runs/{run_id}", response_model=RunRecord)
     async def get_run(run_id: str) -> RunRecord:
         await store.init()
         rec = await store.get_run(run_id)
         if rec is None:
-            raise HTTPException(status_code=404, detail=f"未找到运行记录: {run_id}")
-        return rec
+            raise HTTPException(status_code=404, detail="未找到运行记录")
+        return public_record(rec)
 
     @app.post("/api/v1/runs/stream")
     async def stream_run(req: RunStreamRequest, request: Request) -> StreamingResponse:
-        repo_dir = resolve_allowed_repo(req.repo_path, resolved_roots)
+        target = managed.repos.get(req.repo_path, req.repo_path) if managed else req.repo_path
+        repo_dir = resolve_allowed_repo(str(target), resolved_roots)
+        if managed and repo_dir not in managed.repos.values():
+            raise HTTPException(status_code=403, detail="仓库未登记")
         run_id = f"srv-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}-{uuid4().hex[:6]}"
         try:
             config = base_config or AgentConfig.from_env()
@@ -260,7 +340,7 @@ def create_app(
             if not docker_status.ready:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Docker 沙盒不可用：{docker_status.detail}",
+                    detail=f"Docker 沙盒不可用，{_docker_detail(docker_status)}",
                 )
 
         if llm_factory is None and not cfg.has_api_key:

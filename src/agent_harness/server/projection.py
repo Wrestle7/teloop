@@ -1,0 +1,349 @@
+"""从私有的追加式 Trace 生成公开查询视图。回调只负责唤醒，断点和事件同事务提交。"""
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+from math import isfinite
+import os
+from pathlib import Path
+import re
+import sqlite3
+from typing import Any
+
+from agent_harness.schemas import BudgetState, TokenUsage, TraceEvent
+from agent_harness.server.managed_store import ManagedStoreMixin, attempt, encode, now
+from agent_harness.tools.permissions import PYTEST_SCOPES
+
+
+_MAX_LINE = 4 * 1024 * 1024
+_BATCH = 256
+_ID = re.compile(r"[a-zA-Z0-9_-]{1,128}")
+_EVENT = re.compile(r"[a-z][a-z0-9_]{0,63}")
+_MODEL = re.compile(r"(?:(?:Qwen|deepseek-ai)/)?[a-zA-Z][a-zA-Z0-9_-]*(?:\.[0-9][a-zA-Z0-9_-]*)*")
+_EFFECTIVE = {
+    "max_steps", "max_requests", "max_output_tokens", "max_cost_usd", "effective_input_bound",
+    "assistant_max_output_tokens", "main_cost_reserve_usd", "approval_timeout_sec", "tool_timeout_sec",
+    "use_mcp", "auto_approve_pytest", "allow_commands", "enable_plan_tool", "enable_memory",
+    "enable_observation_masking", "explore", "requirements_count", "request_limit",
+}
+_DIGESTS = {
+    "candidate_digest", "baseline_digest", "changes_digest", "tests_digest", "environment_digest",
+    "mapping_digest", "input_digest", "pricing_digest", "arguments_digest", "digest",
+}
+_NUMBERS = {
+    "revision", "attempt", "attempts", "passed", "public", "accepted", "net_files", "steps_used",
+    "total_tokens", "total_cost_usd", "physical_requests", "reserved_cost_usd", "reserve_usd",
+    "input_bound", "output_limit", "sequence", "control_seq", "tool_cursor", "operation_index",
+    "duration_ms", "exit_code", "success", "is_error", "baseline_checked", "coverage_runs",
+    "public_runs", "last_public_step", "last_edit", "final_public", "step", "seq", "ran", "ok",
+    "trace_truncated", "original_chars", "checked", "public_denied", "coverage_denied",
+}
+_CODES = {
+    "node", "status", "phase", "purpose", "state", "tool", "tool_name", "name", "stop_reason",
+    "reason", "acceptance_reason", "final_reason", "artifact", "kind", "decision", "type", "provider",
+    "error_type", "tool_call_id",
+}
+_REQUEST_PHASES = {"reserved": 0, "sent": 1, "unknown": 2, "released": 2, "settled": 2}
+_KNOWN = {
+    "run_started", "run_resumed", "run_cancelled", "run_finished", "needs_reconciliation",
+    "checkpoint_saved", "llm_request", "llm_response", "llm_error", "response_recovered",
+    "tool_call", "tool_failure", "tool_result", "verifier_check", "public_check", "revision_changed",
+    "coverage_check", "guardrail_triggered", "explorer_started", "explorer_finished", "explorer_error",
+    "review_skipped", "test_observation",
+    *("request_" + phase for phase in _REQUEST_PHASES),
+}
+
+
+def code(value: Any) -> str | None:
+    return value if isinstance(value, str) and _ID.fullmatch(value) else None
+
+
+def _numbers(data: dict, keys) -> dict:
+    return {key: value for key, value in data.items()
+            if key in keys and (isinstance(value, int) or isinstance(value, float) and isfinite(value))}
+
+
+def _ids(values: Any) -> list[str]:
+    return [value for value in values if code(value)] if isinstance(values, (tuple, list)) else []
+
+
+def safe_budget(budget: dict) -> dict:
+    result = _numbers(budget, BudgetState.model_fields)
+    if "unknown_request_ids" in budget:
+        result["unknown_request_ids"] = _ids(budget["unknown_request_ids"])
+    return result
+
+
+def _model(value: Any) -> str | None:
+    # 允许本项目所用的模型 ID 和供应商命名空间。拒绝路径、域名、地址和凭据样式。
+    if (isinstance(value, str) and len(value) <= 128 and _MODEL.fullmatch(value)
+            and not value.lower().startswith(("sk-", "sk_", "api-", "token-", "bearer-", "localhost"))):
+        return value
+    return None
+
+
+def safe_effective(config: dict) -> dict:
+    public = _numbers(config, _EFFECTIVE)
+    for key in ("mode", "provider", "sandbox_mode", "pricing_mode"):
+        if code(config.get(key)):
+            public[key] = config[key]
+    if "model" in config:
+        public["model"] = _model(config["model"])
+    if "pytest_scopes" in config:
+        public["pytest_scopes"] = sorted(PYTEST_SCOPES.intersection(config["pytest_scopes"]))
+    for key in ("pricing_digest", "requirements_digest"):
+        if isinstance(config.get(key), str) and re.fullmatch("[a-f0-9]{64}", config[key]):
+            public[key] = config[key]
+    if isinstance(config.get("closeout"), dict):
+        opts = config["closeout"]
+        public["closeout"] = _numbers(opts, {"hint", "coverage", "early_coverage"})
+        if opts.get("budget") in {"off", "fixed", "adaptive"}:
+            public["closeout"]["budget"] = opts["budget"]
+    return public
+
+
+def _usage(data: dict) -> dict:
+    usage = _numbers(data, TokenUsage.model_fields)
+    if "served_model" in data:
+        usage["served_model"] = _model(data["served_model"])
+    return usage
+
+
+def safe_fields(data: dict) -> dict:
+    """先选择明确公开的字段与类型。任意文本、工具正文、参数、原始异常和提示词均不进入投影。"""
+    result = _numbers(data, _NUMBERS)
+    for key in (_CODES | {"id", "request_id", "retry_of", "response_id"}) & data.keys():
+        if code(data[key]):
+            result[key] = data[key]
+    for key in _DIGESTS & data.keys():
+        if isinstance(data[key], str) and re.fullmatch("[0-9a-f]{64}", data[key]):
+            result[key] = data[key]
+    if isinstance(data.get("usage"), dict):
+        result["usage"] = _usage(data["usage"])
+    if isinstance(data.get("budget"), dict):
+        result["budget"] = safe_budget(data["budget"])
+    for key in ("public", "hidden"):
+        if code(data.get(key)):
+            result[key] = data[key]
+    if isinstance(data.get("requirements"), dict):
+        result["requirements"] = {k: v for k, v in data["requirements"].items() if code(k) and code(v)}
+    if isinstance(data.get("verification"), dict):
+        result["verification"] = safe_fields(data["verification"])
+    if "retry_request" in data:
+        result["retry_request"] = _ids(data["retry_request"])
+    return result
+
+
+def safe_requirements(evidence: dict) -> dict:
+    """保留逐项判定、原始来源摘要与参数实例计数。参数值本身可能包含用户材料。"""
+    result = {}
+    for key, value in evidence.items():
+        if not code(key) or not isinstance(value, dict):
+            continue
+        requirement = safe_fields(value)
+        checks = []
+        for item in value.get("checks") or ():
+            if not isinstance(item, dict):
+                continue
+            check = safe_fields(item)
+            expected, observed = item.get("expected"), item.get("observed")
+            if isinstance(expected, (tuple, list)) and isinstance(observed, (tuple, list)):
+                check.update(expected_count=len(expected), observed_count=len(observed))
+            node = item.get("node")
+            if (isinstance(node, str) and re.fullmatch(r"(?:[\w-]+/)*test_\w+\.py::test_\w+", node)
+                    and "hidden_tests" not in node.lower().split("/")):
+                check["node"] = node
+            checks.append(check)
+        requirement["checks"] = checks
+        result[key] = requirement
+    return result
+
+
+def record_verification(db: sqlite3.Connection, run_id: str, data: dict) -> None:
+    """快照可以重建最新验收。两次快照之间发生多次编辑，仍按每个版本保存 Trace 证据。"""
+    import json
+
+    revision = data.get("revision")
+    if type(revision) is not int or not 0 <= revision < 2**63:
+        return
+    old = db.execute("SELECT evidence_json FROM verification_results WHERE run_id=? AND revision=?",
+                     (run_id, revision)).fetchone()
+    merged = json.loads(old[0]) if old else {}
+    if checks := data.get("public_checks"):
+        data = {**data, "public_checks": {**merged.get("public_checks", {}), **checks}}
+    merged.update(data)
+    db.execute("INSERT INTO verification_results VALUES(?,?,?,?) ON CONFLICT(run_id,revision) "
+               "DO UPDATE SET candidate_digest=excluded.candidate_digest,evidence_json=excluded.evidence_json",
+               (run_id, revision, merged.get("candidate_digest"), encode(merged)))
+
+
+def record_usage(db: sqlite3.Connection, row: dict, info: dict, *, checkpoint: bool = False) -> None:
+    """同一物理请求按根任务去重。Trace 可补充进度，检查点可在重启后独立重建视图。"""
+    root, uid = row["root_run_id"], info.get("request_id")
+    phase = info.get("phase")
+    if not code(uid) or phase not in _REQUEST_PHASES or not code(info.get("node")):
+        return
+    prior = db.execute("SELECT * FROM run_usage WHERE root_run_id=? AND request_id=?", (root, uid)).fetchone()
+    usage = (info.get("response") or {}).get("usage") if checkpoint else info.get("usage")
+    usage_json = encode(_usage(usage)) if isinstance(usage, dict) else None
+    sent = info.get("sent", phase not in {"reserved", "released"})
+    if prior:
+        if not checkpoint and _REQUEST_PHASES[phase] <= _REQUEST_PHASES[prior["phase"]]:
+            return
+        db.execute("UPDATE run_usage SET phase=?,sent=?,usage_json=? WHERE root_run_id=? AND request_id=?",
+                   (phase, int(sent), usage_json, root, uid))
+    elif checkpoint or phase == "reserved" and isinstance(info.get("attempt"), int):
+        db.execute(
+            "INSERT INTO run_usage VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            (root, uid, row["run_id"], info["node"], info["step"], info["attempt"], phase, int(sent),
+             info.get("reserve_usd", 0), info.get("input_digest"), info.get("pricing_digest"), usage_json),
+        )
+
+
+@dataclass(frozen=True)
+class _Line:
+    offset: int
+    timestamp: str
+    event_type: str
+    step: int
+    payload: dict
+
+
+def _read(path: Path, identity: str, run_id: str, offset: int, limit: int) -> tuple[list[_Line], int, bool]:
+    lines = []
+    with path.open("rb") as stream:
+        stat = os.fstat(stream.fileno())
+        if identity != _identity(stat) or stat.st_size < offset:
+            raise ValueError("Trace 被替换或截断，无法从已确认的位置继续")
+        stream.seek(offset)
+        for _ in range(limit):
+            raw = stream.readline(_MAX_LINE)
+            if not raw:
+                break
+            oversized = False
+            while not raw.endswith(b"\n"):
+                if len(raw) < _MAX_LINE:
+                    return lines, offset, True
+                oversized = True
+                raw = stream.readline(_MAX_LINE)
+            try:
+                if oversized:
+                    raise ValueError
+                event = TraceEvent.model_validate_json(raw)
+                if event.run_id != run_id or event.step >= 2**63:
+                    raise ValueError
+                name = event.event_type if _EVENT.fullmatch(event.event_type) else "trace_event"
+                data = safe_fields(event.payload) if name in _KNOWN else {}
+                if name == "coverage_check" and isinstance(event.payload.get("evidence"), dict):
+                    data["requirements"] = safe_requirements(event.payload["evidence"])
+                lines.append(_Line(offset, event.timestamp.isoformat(), name, event.step, data))
+            except (ValueError, RecursionError):
+                lines.append(_Line(offset, now(), "trace_invalid", 0, {}))
+            offset = stream.tell()
+    return lines, offset, False
+
+
+def _identity(stat: os.stat_result) -> str:
+    return f"{stat.st_dev:x}-{stat.st_ino:x}"
+
+
+def _position(db, key: tuple) -> tuple[int, bool]:
+    position = db.execute("SELECT offset,incomplete FROM projection_offsets WHERE run_id=? AND source=? AND file_id=?",
+                          key).fetchone()
+    return (position[0], bool(position[1])) if position else (0, False)
+
+
+class TraceProjector:
+    def __init__(self, store: ManagedStoreMixin, run_id: str, generation: int, trace_dir: Path,
+                 *, batch_size: int = _BATCH):
+        if not 1 <= batch_size <= _BATCH:
+            raise ValueError("每批完整事件数必须在 1 到 256 之间")
+        self.batch_size = batch_size
+        self.store, self.run_id, self.generation = store, run_id, generation
+        self.trace_dir = Path(trace_dir).absolute()
+        self._lock, self._wake = asyncio.Lock(), asyncio.Event()
+        self._task: asyncio.Task | None = None
+        self._stopping = False
+
+    def start(self) -> None:
+        if self._task is None:
+            self._task = asyncio.create_task(self._work(), name=f"trace-{self.run_id}")
+
+    def notify(self, event: TraceEvent) -> None:
+        self._wake.set()
+
+    async def _work(self) -> None:
+        while not self._stopping:
+            self._wake.clear()
+            await self.flush()
+            try:
+                await asyncio.wait_for(self._wake.wait(), timeout=0.25)
+            except TimeoutError:
+                pass
+
+    async def close(self) -> None:
+        self._stopping = True
+        self._wake.set()
+        if self._task:
+            await self._task
+        await self.flush(final=True)
+
+    async def flush(self, *, final: bool = False) -> None:
+        async with self._lock:
+            for source, folder, uid in (
+                ("main", self.trace_dir, self.run_id),
+                ("explorer", self.trace_dir / "exploration", self.run_id + "-explorer"),
+            ):
+                path = folder / f"{uid}.jsonl"
+                if path.is_file():
+                    if path.resolve() != path or not path.is_relative_to(self.trace_dir):
+                        raise ValueError("Trace 不在任务目录内")
+                    await self._project(path, source, uid, final)
+
+    async def _project(self, path: Path, source: str, uid: str, final: bool) -> None:
+        identity = _identity(path.stat())
+        key = self.run_id, source, identity
+        while True:
+            position = await self.store.read(lambda db: _position(db, key))
+            offset, incomplete = position
+            lines, end, partial = await asyncio.to_thread(_read, path, identity, uid, offset, self.batch_size)
+            marker = partial and final and not incomplete
+            if not lines and not marker:
+                return
+
+            def commit(db):
+                row = attempt(db, self.run_id, generation=self.generation)
+                if _position(db, key) != position:
+                    return False
+                seq = row["last_seq"]
+                entries = []
+                for item in lines:
+                    seq += 1
+                    entries.append((self.run_id, seq, item.timestamp, item.event_type, item.step,
+                                    encode(item.payload), source, identity, item.offset))
+                    if item.event_type.startswith("request_"):
+                        record_usage(db, row, {**item.payload, "step": item.step, "phase": item.event_type[8:]})
+                    elif item.event_type in {"revision_changed", "coverage_check", "public_check"}:
+                        report = item.payload
+                        if item.event_type == "public_check":
+                            report = {k: v for k, v in item.payload.items() if k in _DIGESTS or k == "revision"}
+                            report["public_checks"] = {item.payload.get("purpose", "public"): item.payload}
+                        record_verification(db, self.run_id, report)
+                if lines:
+                    db.executemany("INSERT INTO run_events(run_id,seq,timestamp,event_type,step,payload_json,"
+                                   "source,file_id,line_offset) VALUES(?,?,?,?,?,?,?,?,?)", entries)
+                    db.execute("INSERT INTO run_nodes VALUES(?,?,?,?) ON CONFLICT(run_id,node_id) DO UPDATE "
+                               "SET status=excluded.status,step=MAX(step,excluded.step)",
+                               (self.run_id, source, lines[-1].event_type, max(item.step for item in lines)))
+                if marker:
+                    seq += 1
+                    db.execute("INSERT INTO run_events(run_id,seq,timestamp,event_type,step,payload_json,source) "
+                               "VALUES(?,?,?,'trace_incomplete',0,'{}',?)", (self.run_id, seq, now(), source))
+                db.execute("UPDATE run_control SET last_seq=? WHERE run_id=?", (seq, self.run_id))
+                db.execute("INSERT INTO projection_offsets VALUES(?,?,?,?,?) ON CONFLICT(run_id,source,file_id) "
+                           "DO UPDATE SET offset=excluded.offset,incomplete=excluded.incomplete",
+                           (*key, end, int(partial and final)))
+                return True
+
+            if await self.store.write(commit) and len(lines) < self.batch_size:
+                return

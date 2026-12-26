@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from base64 import b64decode, b64encode
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
@@ -25,6 +25,14 @@ if TYPE_CHECKING:
 Changes = dict[str, tuple[bytes | None, bytes]]
 PRIVATE_NAMES = frozenset({".git", ".env", ".private", "hidden_tests", ".tmp_sandbox"})
 PRIVATE_ROOTS = frozenset({"runs", "traces", ".agent_harness"})
+_PERSISTENT_ROOTS = frozenset({"runs", ".agent_harness", ".private"})
+
+
+def private_storage_path(path: Path, repo: Path) -> bool:
+    """传入已解析的宿主路径。仓库内持久化位置仅限工作副本会排除的专用目录。"""
+    if repo.is_relative_to(path):
+        return False
+    return not path.is_relative_to(repo) or path.relative_to(repo).parts[0] in _PERSISTENT_ROOTS
 
 
 def private_component(name: str, *, root: bool) -> bool:
@@ -306,7 +314,8 @@ class PatchReview:
 
 
 def reconcile_patch(repo: Path, patch: Path, *, write: bool = False,
-                    expected_candidate_digest: str | None = None) -> PatchReview:
+                    expected_candidate_digest: str | None = None,
+                    before_write: Callable[[], None] | None = None) -> PatchReview:
     """只有所有目标都在写前状态且显式授权，才写回已经逐字节验证的结果。"""
     root = repo.resolve(strict=True)
     if not root.is_dir():
@@ -338,6 +347,9 @@ def reconcile_patch(repo: Path, patch: Path, *, write: bool = False,
         if after:
             return PatchReview("after", tuple(changes), (), tuple(after), ())
         if write:
+            # 排队拿锁和预演均可能耗时，托管调用方在首次写入前再核对一次授权。
+            if before_write:
+                before_write()
             for rel, content in target.items():
                 if _read_target(root, rel) != content:
                     raise ValueError(f"预演期间基线发生变化 {rel}")
