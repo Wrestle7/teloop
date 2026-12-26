@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_02",
+  "repo": "flit",
+  "upstream": "pypa/flit",
+  "base": "13792b5748463f1f5d37bae954e4b44d4ccb341c",
+  "fix": "0ed0c7159f73116f68aec010f84b46d0b94cc04c",
+  "title": "带标点的资源文件应能从 wheel 清单中完整读回",
+  "prompt": "发布的 wheel 含文件名带逗号或双引号的资源时，安装工具按 CSV 读取 .dist-info/RECORD 会得到错误的路径或列数。请让普通和可编辑构建的清单都能正确读回每个归档路径、文件内容对应的 SHA-256 和字节长度。保留原始路径和内容，清单自身的摘要与长度两栏应为空。",
+  "kind": "build",
+  "include": ["flit_core/flit_core", "flit_core/pyproject.toml", "flit_core/LICENSE", "flit_core/README.rst"],
+  "changed": ["flit_core/flit_core/wheel.py"],
+  "requirements": [
+    {"id": "paths", "text": "含逗号和双引号的资源路径与内容在清单中无损，摘要和大小与包内实际字节一致。", "tests": ["requirements_public/test_requirements.py::test_paths"]},
+    {"id": "editable", "text": "可编辑构建中的许可证路径也可读回，清单自身仅列一次并保留两个空字段。", "tests": ["requirements_public/test_requirements.py::test_editable"]}
+  ]
+}

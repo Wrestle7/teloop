@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_15",
+  "repo": "attrs",
+  "upstream": "python-attrs/attrs",
+  "base": "f3bcc37c3d2dc3199715f825a86b748c3b3805f9",
+  "fix": "862696afb52fb7c0d47d45e05ec4feb844c11001",
+  "title": "字段转换器读不到默认构造参数名",
+  "prompt": "修复 attrs 的 field_transformer 看到的字段别名。转换器收到的每个字段都应带有可用的构造参数名，包括去掉前导下划线得到的默认名。通过 Attribute.alias_is_default 区分自动生成和调用方显式指定的别名。用 Attribute.evolve 改名时，默认别名随字段名更新，显式别名保持原值。转换器可以按别名筛选字段或重新指定别名，正常的构造和实例复制仍应可用。",
+  "kind": "behavior",
+  "include": ["src/attr", "src/attrs", "LICENSE"],
+  "changed": ["src/attr/_make.py"],
+  "requirements": [
+    {"id": "automatic", "text": "默认别名来源可查，重命名字段时同步更新构造参数名", "tests": ["requirements_public/test_requirements.py::test_automatic"]},
+    {"id": "explicit", "text": "主动指定的别名在字段改名时保持不变，即使它恰好等于默认名", "tests": ["requirements_public/test_requirements.py::test_explicit"]}
+  ]
+}

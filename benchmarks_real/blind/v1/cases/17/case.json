@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_17",
+  "repo": "marshmallow",
+  "upstream": "marshmallow-code/marshmallow",
+  "base": "bfd2593d4b416122e30cdefe0c72d322ef471611",
+  "fix": "d2a0cdb73807b2b28217850ee54edc29171e49cb",
+  "title": "时长序列化会丢失微秒或把负数截向零",
+  "prompt": "修复 marshmallow 的 TimeDelta 字段。序列化应按指定精度返回准确的整数单位数，不能因时长较大或临近单位边界而多算或少算。非整倍数向下取整，包括负时长。所有现有单位在字段和 Schema 导出时都应符合该规则，保留 None、整单位反序列化及无效精度的处理方式。",
+  "kind": "behavior",
+  "include": ["src/marshmallow", "LICENSE", "NOTICE"],
+  "changed": ["src/marshmallow/fields.py", "src/marshmallow/utils.py"],
+  "requirements": [
+    {"id": "floor", "text": "不足一个单位的负时长按向下取整计算，正时长按相同规则计算", "tests": ["requirements_public/test_requirements.py::test_floor"]},
+    {"id": "boundary", "text": "临近整天边界时，导出的天数和秒数都准确", "tests": ["requirements_public/test_requirements.py::test_boundary"]}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_09",
+  "repo": "tomlkit",
+  "upstream": "python-poetry/tomlkit",
+  "base": "56bf1586ea64019a6f59089c169fd94e69eee4f1",
+  "fix": "e67098d549788d7383064102ec38d82aaddfb09a",
+  "title": "更新配置中的字面量字符串会改变引号风格",
+  "prompt": "用普通 Python 字符串替换 tomlkit 文档、表和内联表中的单行单引号字符串时，只要新值仍能用这种字面量表达，就沿用原来的引号，保留周边格式。遇到单引号或换行等无法直接表达的内容时，应输出可以无损读回的基本字符串。调用方显式传入的 TOML 字符串对象应沿用其指定的引号。新增键及原有双引号字符串保持原行为。",
+  "kind": "integration",
+  "include": ["tomlkit", "LICENSE"],
+  "changed": ["tomlkit/container.py", "tomlkit/items.py"],
+  "requirements": [
+    {"id": "table", "text": "嵌套表替换普通字符串时保留单引号和尾部注释", "tests": ["requirements_public/test_requirements.py::test_table"]},
+    {"id": "fallback", "text": "无法放入单行字面量的值仍能按基本字符串无损读回", "tests": ["requirements_public/test_requirements.py::test_fallback"]}
+  ]
+}

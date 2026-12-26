@@ -1,0 +1,20 @@
+{
+  "id": "task_blind_24",
+  "repo": "installer",
+  "upstream": "pypa/installer",
+  "base": "33f3aeb4c2f6624c46132a04eed23dc228691330",
+  "fix": "587880a162db56e34013d139e662b75a2305b2a2",
+  "title": "跨平台读取以 Windows 路径记录的安装清单",
+  "prompt": "含 Windows 路径分隔符的 RECORD 在其他平台上无法与归档成员对应。请让清单读取接口统一返回用正斜杠分隔的路径，包括混合分隔符和清单自身的记录。文件顺序、原始摘要和长度字段应保持不变，已有的正斜杠路径应照常处理。wheel 的内容读取和清单核对也要能匹配真实成员。",
+  "kind": "compatibility",
+  "include": [
+    "LICENSE", "src/installer/__init__.py", "src/installer/__main__.py", "src/installer/_core.py",
+    "src/installer/_scripts/__init__.py", "src/installer/destinations.py", "src/installer/exceptions.py",
+    "src/installer/records.py", "src/installer/scripts.py", "src/installer/sources.py", "src/installer/utils.py"
+  ],
+  "changed": ["src/installer/records.py"],
+  "requirements": [
+    {"id": "mixed", "text": "混合分隔符下仍逐条保留路径各段、摘要、长度和顺序。", "tests": ["requirements_public/test_requirements.py::test_mixed"]},
+    {"id": "contents", "text": "从 wheel 读取实际成员时能找回清单中的摘要和长度，清单自身保留空字段。", "tests": ["requirements_public/test_requirements.py::test_contents"]}
+  ]
+}

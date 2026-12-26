@@ -1,0 +1,17 @@
+{
+  "id": "task_blind_20",
+  "repo": "flit",
+  "upstream": "pypa/flit",
+  "base": "76e685d5006507ed777f98a34f962546ac468d12",
+  "fix": "19781c425f56c9435dd17ead9a8d299f448de1b0",
+  "title": "统一可选依赖组的名称与安装条件",
+  "prompt": "构建出的 Provides-Extra 与 Requires-Dist 中 extra 条件有时使用不同拼写，安装选项因此容易失效。请在读取 [project.optional-dependencies] 和旧式 requires-extra 时统一组名，转换为小写并将连续的点、下划线与短横线合为一个短横线。拒绝非法组名及规范化后重名的组，保留已有依赖条件、普通依赖和合法的旧格式项目。",
+  "kind": "compatibility",
+  "include": ["flit_core/flit_core", "flit_core/pyproject.toml", "flit_core/LICENSE", "flit_core/README.rst"],
+  "changed": ["flit_core/flit_core/common.py", "flit_core/flit_core/config.py"],
+  "requirements": [
+    {"id": "markers", "text": "发行元数据中规范化的组名与条件标记一致，原有环境条件仍生效。", "tests": ["requirements_public/test_requirements.py::test_markers"]},
+    {"id": "reject", "text": "拒绝非法的组名和规范化后冲突的组名。", "tests": ["requirements_public/test_requirements.py::test_reject"]},
+    {"id": "old", "text": "旧式可选依赖使用同一命名规则，普通依赖仍可单独读取。", "tests": ["requirements_public/test_requirements.py::test_old"]}
+  ]
+}

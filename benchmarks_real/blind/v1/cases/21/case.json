@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_21",
+  "repo": "tomlkit",
+  "upstream": "python-poetry/tomlkit",
+  "base": "6746dc7dc41a54c3998fcd7701ef7ddfe3fb6c02",
+  "fix": "0666206d5267779966390f4ebfa22a45cdd3745a",
+  "title": "时区偏移含秒时写出的日期时间无法读回",
+  "prompt": "修复 tomlkit 序列化带时区日期时间的行为。偏移量不是整分钟时，应写成同一时刻的 UTC 日期时间，输出可被标准 TOML 解析器读取。正负偏移、跨日和微秒精度都要保留，不能改变原对象。普通 datetime、直接构造的 DateTime 以及运算或 replace 的结果都要适用。整分钟偏移和无时区值保留原有表示。",
+  "kind": "compatibility",
+  "include": ["tomlkit", "LICENSE"],
+  "changed": ["tomlkit/items.py"],
+  "requirements": [
+    {"id": "negative", "text": "直接构造的日期时间支持负的秒级偏移，写出时正确跨日", "tests": ["requirements_public/test_requirements.py::test_negative"]},
+    {"id": "arithmetic", "text": "时长运算的结果可按 UTC 读回，原始时区偏移和微秒不变", "tests": ["requirements_public/test_requirements.py::test_arithmetic"]}
+  ]
+}

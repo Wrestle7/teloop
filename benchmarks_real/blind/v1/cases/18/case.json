@@ -1,0 +1,20 @@
+{
+  "id": "task_blind_18",
+  "repo": "installer",
+  "upstream": "pypa/installer",
+  "base": "bf421486c48559f38566cce6af1a5397c1050fd0",
+  "fix": "0b003fab8e86fcf569ab7a6cbf9cf19b3a08f3f1",
+  "title": "允许用户显式选择覆盖已有安装文件",
+  "prompt": "重复安装同一个 wheel 时，默认应保持原有的文件冲突错误。请增加命令行 --overwrite-existing，并让 SchemeDictionaryDestination 支持对应的 overwrite_existing=True。显式启用后，已有脚本、模块和安装清单都要用本次安装结果更新，不能仅跳过已存在的文件。普通安装和指定暂存根目录时都需生效。",
+  "kind": "integration",
+  "include": [
+    "LICENSE", "src/installer/__init__.py", "src/installer/__main__.py", "src/installer/_core.py",
+    "src/installer/_scripts/__init__.py", "src/installer/destinations.py", "src/installer/exceptions.py",
+    "src/installer/records.py", "src/installer/scripts.py", "src/installer/sources.py", "src/installer/utils.py"
+  ],
+  "changed": ["src/installer/__main__.py", "src/installer/destinations.py"],
+  "requirements": [
+    {"id": "refresh", "text": "目标对象显式启用覆盖后会按当前解释器重建入口脚本并刷新对应的清单记录。", "tests": ["requirements_public/test_requirements.py::test_refresh"]},
+    {"id": "default", "text": "默认目标遇到已有文件仍抛出文件冲突异常，保留先前结果。", "tests": ["requirements_public/test_requirements.py::test_default"]}
+  ]
+}

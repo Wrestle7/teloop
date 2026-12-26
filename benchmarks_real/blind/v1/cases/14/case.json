@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_14",
+  "repo": "flit",
+  "upstream": "pypa/flit",
+  "base": "81ac51d4b858972c6951914422906b01320ab0a1",
+  "fix": "666e3c2aa432d3d9e97a0a30dae2c675d8b12855",
+  "title": "元数据读取器应能分别读出模块、命名空间和正文",
+  "prompt": "带有嵌套模块名的项目构建后，读取器把多个导入声明拼成了一个字段。请让预生成的 METADATA、wheel 元数据和源码包 PKG-INFO 都能独立解析 Import-Name 及每个 Import-Namespace，并能无缺损地读出后面的 README 正文。普通包的名称、版本与导入声明仍需保留。",
+  "kind": "compatibility",
+  "include": ["flit_core/flit_core", "flit_core/pyproject.toml", "flit_core/LICENSE", "flit_core/README.rst"],
+  "changed": ["flit_core/flit_core/common.py"],
+  "requirements": [
+    {"id": "description", "text": "预生成的普通包元数据有规范的头部与正文边界，README 完整保留。", "tests": ["requirements_public/test_requirements.py::test_description"]},
+    {"id": "namespaces", "text": "源码包中模块名完整，父命名空间各有独立字段。", "tests": ["requirements_public/test_requirements.py::test_namespaces"]}
+  ]
+}

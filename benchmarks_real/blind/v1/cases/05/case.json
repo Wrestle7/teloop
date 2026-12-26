@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_05",
+  "repo": "marshmallow",
+  "upstream": "marshmallow-code/marshmallow",
+  "base": "65374df0c31cdc45acc4435741779298201306a2",
+  "fix": "252090c7c707166cf4fcfcdc73eb4376b7bbc4b7",
+  "title": "重命名输入键后局部加载丢失嵌套路径",
+  "prompt": "修复 marshmallow 的嵌套局部加载。Nested 字段指定了 data_key 时，partial 中的点分路径仍按模式中声明的字段名逐层匹配。只允许省略指定字段，其他必填项正常校验。外部键仍用于读取输入和返回错误路径。validate 与 load 的结果应一致，也要支持多层嵌套和批量记录。",
+  "kind": "integration",
+  "include": ["src/marshmallow", "LICENSE", "NOTICE"],
+  "changed": ["src/marshmallow/schema.py"],
+  "requirements": [
+    {"id": "paths", "text": "局部加载只放行点分路径指定的子字段，缺失的其他字段仍按输入键报错", "tests": ["requirements_public/test_requirements.py::test_paths"]},
+    {"id": "external", "text": "外部输入键不能代替模式声明名放宽必填校验", "tests": ["requirements_public/test_requirements.py::test_external"]}
+  ]
+}

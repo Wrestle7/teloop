@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_07",
+  "repo": "marshmallow",
+  "upstream": "marshmallow-code/marshmallow",
+  "base": "bc5cde04330ae53f7a23e6990f9a0ce9d9891a4a",
+  "fix": "9cddff67b733987fedc0ae37c1a4ed2eb61e89cb",
+  "title": "批量加载会意外消费一次性迭代器",
+  "prompt": "统一 marshmallow 批量反序列化和有序字段的输入约定。Schema 的 many=True 加载与校验、Tuple 的输入值、Nested 的 only 和 exclude 都应接受非 str、非 bytes 的序列，拒绝生成器、其他一次性迭代器和无序集合。非法批量输入按既有模式级类型错误处理，不要先消费迭代器。Tuple 按无效元组报错，Nested 选项按 StringNotCollectionError 报错。保留合法序列的字段转换、索引错误和其他字段原先的迭代能力。",
+  "kind": "integration",
+  "include": ["src/marshmallow", "LICENSE", "NOTICE"],
+  "changed": ["src/marshmallow/fields.py", "src/marshmallow/schema.py", "src/marshmallow/utils.py"],
+  "requirements": [
+    {"id": "tuple", "text": "Tuple 拒绝无序集合并保持顺序输入的逐字段转换", "tests": ["requirements_public/test_requirements.py::test_tuple"]},
+    {"id": "nested", "text": "Nested 的 only、exclude 都拒绝一次性迭代器，并继续允许列表和元组", "tests": ["requirements_public/test_requirements.py::test_nested"]}
+  ]
+}

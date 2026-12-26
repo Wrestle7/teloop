@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_01",
+  "repo": "tomlkit",
+  "upstream": "python-poetry/tomlkit",
+  "base": "73078ea2b86cd7a89ee27d5be9232ae1b3e85409",
+  "fix": "7bf7284dbd622557d9909f8fee017a4cb169a139",
+  "title": "数组原地排序后写出的配置仍是旧顺序",
+  "prompt": "修复 tomlkit 数组的原地排序。对读入或新建的数组调用 sort() 后，列表、数组文本和文档写出的顺序应一致。保留原有间距、换行、各位置的注释和尾逗号，遵循列表排序的 key、reverse、稳定性和返回值约定。普通下标修改及空数组应继续可用。",
+  "kind": "behavior",
+  "include": ["tomlkit", "LICENSE"],
+  "changed": ["tomlkit/items.py"],
+  "requirements": [
+    {"id": "layout", "text": "对多行数组排序后保留原有各位置的排版和注释", "tests": ["requirements_public/test_requirements.py::test_layout"]},
+    {"id": "ordering", "text": "新建数组按给定键逆序稳定排序，返回 None 并写出相同顺序", "tests": ["requirements_public/test_requirements.py::test_ordering"]}
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "task_blind_16",
+  "repo": "installer",
+  "upstream": "pypa/installer",
+  "base": "65f78c1da2d9476165f731e9017190df15767ed2",
+  "fix": "7f25a1adbf76532fc20b7e55d2869a4607fd20d0",
+  "title": "安装后保留 wheel 所携带工具的可执行属性",
+  "prompt": "在 Linux 上，发行包自带的可执行工具安装后失去了执行位。请让安装器从 wheel 读取普通文件的可执行属性并传到文件写入端，模块内工具以及 .data 中按安装目录分发的工具都要保留该属性。文件字节和安装清单要对应，普通资源与 RECORD 不能变成可执行文件，生成的入口脚本仍然可执行。",
+  "kind": "integration",
+  "include": [
+    "LICENSE", "src/installer/__init__.py", "src/installer/_core.py", "src/installer/_scripts/__init__.py",
+    "src/installer/destinations.py", "src/installer/exceptions.py", "src/installer/records.py",
+    "src/installer/scripts.py", "src/installer/sources.py", "src/installer/utils.py"
+  ],
+  "changed": [
+    "src/installer/_core.py", "src/installer/destinations.py",
+    "src/installer/sources.py", "src/installer/utils.py"
+  ],
+  "requirements": [
+    {"id": "scripts", "text": "按脚本目录分发的可执行工具安装后仍可执行，清单可定位真实文件并记录其字节长度。", "tests": ["requirements_public/test_requirements.py::test_scripts"]},
+    {"id": "plain", "text": "可执行工具与普通资源可共存，生成的安装清单自身没有执行位。", "tests": ["requirements_public/test_requirements.py::test_plain"]}
+  ]
+}

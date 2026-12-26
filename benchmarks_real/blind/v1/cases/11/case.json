@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_11",
+  "repo": "attrs",
+  "upstream": "python-attrs/attrs",
+  "base": "ab7f8b2f4c0f747d5b1575247ce35e5adaad182e",
+  "fix": "af9c510912ce604a94896cc35c27368d5baf6ae6",
+  "title": "内层上下文结束后字段校验提前恢复",
+  "prompt": "修复 attrs.validators.disabled() 的嵌套行为。进入上下文时暂停校验，退出时恢复进入该层之前的状态。正常结束和异常退出都应如此，即使调用方已经手动关闭了校验。attr 和 attrs 两个入口要看到同一个状态。普通单层用法、字段转换和退出后的校验应照常工作。",
+  "kind": "behavior",
+  "include": ["src/attr", "src/attrs", "LICENSE"],
+  "changed": ["src/attr/validators.py"],
+  "requirements": [
+    {"id": "manual", "text": "上下文正常退出时保留调用方预先关闭校验的设置", "tests": ["requirements_public/test_requirements.py::test_manual"]},
+    {"id": "exception", "text": "内层转换抛出异常后，外层仍暂停校验且字段转换正常", "tests": ["requirements_public/test_requirements.py::test_exception"]}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "task_blind_12",
+  "repo": "flit",
+  "upstream": "pypa/flit",
+  "base": "02ccd28a020c23a2ee2eced6131cb4a4cecdf4c8",
+  "fix": "b7a4b876cca14b04872426a705710ddfbb66d425",
+  "title": "让只有类型存根的包也能完成发布构建",
+  "prompt": "已有类型存根包在项目根或 src 下只提供 __init__.pyi 和 py.typed，没有运行时代码。项目以 -stubs 结尾，版本和描述均已静态声明。请让构建依赖查询、wheel 和源码包都能处理这种项目，保留包目录末尾的 -stubs，名称主体中的普通连字符仍按原规则规范化。保持常规 Python 包的动态版本识别和打包行为。",
+  "kind": "build",
+  "include": ["flit_core/flit_core", "flit_core/pyproject.toml", "flit_core/LICENSE", "flit_core/README.rst"],
+  "changed": [
+    "flit_core/flit_core/buildapi.py", "flit_core/flit_core/common.py",
+    "flit_core/flit_core/config.py", "flit_core/flit_core/sdist.py"
+  ],
+  "requirements": [
+    {"id": "prepare", "text": "静态元数据的存根包查询构建需求时无需运行时入口或额外依赖。", "tests": ["requirements_public/test_requirements.py::test_prepare"]},
+    {"id": "archive", "text": "源码包保留 src 下的实际存根文件、类型标记和构建配置。", "tests": ["requirements_public/test_requirements.py::test_archive"]}
+  ]
+}

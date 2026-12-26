@@ -1,0 +1,20 @@
+{
+  "id": "task_blind_08",
+  "repo": "installer",
+  "upstream": "pypa/installer",
+  "base": "08f7789452bb648dd1cddb089b714529867ff080",
+  "fix": "a86f4f7cffab4d254d7b7ebb109d6a063c5a176f",
+  "title": "安装清单在输入次序不同时也应可复现",
+  "prompt": "相同文件按不同顺序交给安装器会产生不同的 RECORD，影响安装结果复现。请按每条记录本身的相对路径升序输出，再应用各安装目录的路径前缀。保留所有记录的原始摘要、长度和清单自身的空字段，继续支持一次性迭代器。",
+  "kind": "behavior",
+  "include": [
+    "LICENSE", "src/installer/__init__.py", "src/installer/__main__.py", "src/installer/_core.py",
+    "src/installer/_scripts/__init__.py", "src/installer/destinations.py", "src/installer/exceptions.py",
+    "src/installer/records.py", "src/installer/scripts.py", "src/installer/sources.py", "src/installer/utils.py"
+  ],
+  "changed": ["src/installer/utils.py"],
+  "requirements": [
+    {"id": "reproducible", "text": "同一组记录正序或逆序输入都输出完全相同的清单字节。", "tests": ["requirements_public/test_requirements.py::test_reproducible"]},
+    {"id": "installed", "text": "安装后的命令、模块与元数据按加前缀前的路径排列，前缀仍能定位实际文件。", "tests": ["requirements_public/test_requirements.py::test_installed"]}
+  ]
+}

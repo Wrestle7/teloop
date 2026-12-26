@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_22",
+  "repo": "flit",
+  "upstream": "pypa/flit",
+  "base": "53634707f58358b94a80614f16b212f8df4c8f38",
+  "fix": "d02b72eec545ecac8cf4031463f43e455f996e31",
+  "title": "许可证匹配规则应允许文件名和目录名包含空格",
+  "prompt": "项目在 [project].license-files 中列出含空格的许可证路径或通配符时，合法的规则被拒绝。请让这些路径在构建时正常匹配，wheel 中的许可证和 License-File 字段、源码包里的原路径都应与磁盘上的文件一致。重复匹配只计一次。保留普通规则以及对无匹配和非法字符的报错。",
+  "kind": "build",
+  "include": ["flit_core/flit_core", "flit_core/pyproject.toml", "flit_core/LICENSE", "flit_core/README.rst"],
+  "changed": ["flit_core/flit_core/config.py"],
+  "requirements": [
+    {"id": "patterns", "text": "目录名与文件名含空格的通配符可同时匹配多个文件，重复命中不会产生重复的声明。", "tests": ["requirements_public/test_requirements.py::test_patterns"]},
+    {"id": "errors", "text": "没有匹配或包含不受支持字符的规则继续被拒绝。", "tests": ["requirements_public/test_requirements.py::test_errors"]}
+  ]
+}

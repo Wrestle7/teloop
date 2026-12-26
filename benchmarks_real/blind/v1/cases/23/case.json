@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_23",
+  "repo": "marshmallow",
+  "upstream": "marshmallow-code/marshmallow",
+  "base": "0f073e6413f3ace8d44e3c7be55df02b696eb30f",
+  "fix": "94234acd1a98e5fd8b21ba3e8f78ac87a4996949",
+  "title": "批量加载时后处理新增的汇总行被截掉",
+  "prompt": "修复 marshmallow 批量加载时多个 post_load 钩子的衔接。批量钩子 pass_many=True 在转换后的记录末尾增加汇总项后，逐项钩子 pass_original=True 也应按顺序处理所有新增项。原记录仍对应转换前的输入，新增项没有对应原记录时传入 None。覆盖空批次、多条汇总、原地追加和返回新集合，保留普通单条加载以及没有新增项时的行为。",
+  "kind": "integration",
+  "include": ["src/marshmallow", "LICENSE", "NOTICE"],
+  "changed": ["src/marshmallow/schema.py"],
+  "requirements": [
+    {"id": "empty", "text": "即使原批次为空，汇总项也能进入逐条后处理且没有对应原记录", "tests": ["requirements_public/test_requirements.py::test_empty"]},
+    {"id": "multiple", "text": "多条新增项按顺序保留，原始输入与转换后的记录仍一一对应", "tests": ["requirements_public/test_requirements.py::test_multiple"]}
+  ]
+}

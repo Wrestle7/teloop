@@ -1,0 +1,2464 @@
+{
+  "version": "blind-v1",
+  "environment": {
+    "image_id": "sha256:1d7343d1f50c34ff098d20413db6addbbcdd36730874da96032b86f22350f99e",
+    "platform": "linux/amd64",
+    "python": "Python 3.11.16",
+    "pytest": "pytest 8.3.4",
+    "network": "none"
+  },
+  "summary": {
+    "total": 24,
+    "repositories": [
+      "attrs",
+      "flit",
+      "installer",
+      "marshmallow",
+      "tomlkit"
+    ],
+    "single": 12,
+    "cross": 12,
+    "three_plus": 6,
+    "cross_kinds": {
+      "behavior": 1,
+      "build": 2,
+      "compatibility": 4,
+      "integration": 5
+    },
+    "requirements": 50
+  },
+  "tasks": {
+    "task_blind_01": {
+      "source": "https://github.com/python-poetry/tomlkit/commit/7bf7284dbd622557d9909f8fee017a4cb169a139",
+      "case_sha256": "2f664cbdad8f74f30b107625e83c1864d9c66fae529e8dd282a3f341cf0996f4",
+      "implementation_files": 1,
+      "checks": {
+        "acceptance/test_public.py": "646df19cff1437f2c0983cfe768deb1e0d6363e694bdcf78e8ad562798cdba70",
+        "requirements_public/test_requirements.py": "d85b0cc8beb6f8a0cef8477e0ded9a4ea226c0d8fc79d8338ded1a7e5d054346",
+        "hidden_tests/test_hidden.py": "480074031c25a530da8fb50c41d6461cc3cbf9f54f6ba279a0b7b44c58328d57",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "aab41557b5ea38dc4c8e5892bf9b9b095ff2c0fcd16f229592009effed642ce4"
+      },
+      "production": {
+        "LICENSE": "f2f9b460ba719da6626add264d3782f275a4ff7aab677beda08b330911e23adb",
+        "tomlkit/__init__.py": "2a4876d4ff9d0050d76808f1cc06a6be09228127abf5b99c5ce6bdb307d7ed7d",
+        "tomlkit/_compat.py": "7a1521d5d7466e4e9f65cfd586de32fa6c87abef5c20ad14558063efd5c790e4",
+        "tomlkit/_types.py": "0611c08906a898981bfcd5511e777c50c656e9940ca4c20bddf7ddeae2486853",
+        "tomlkit/_utils.py": "69bc608004a59493d3c72eaf3d3c9db56137fe2a7a3a1d64a166b676463afdc5",
+        "tomlkit/api.py": "6f735c929a1294e947b58b0dad467182bc337312f4f5d1999b9bef4f42fc9937",
+        "tomlkit/container.py": "274497db9b4be5d1f92fc0272eef7188079eca3b4eebe09a2e2922fdc5988497",
+        "tomlkit/exceptions.py": "d5b58a0f077b65c93919b4d523380931f927c51a1a0752e570e900e598556e05",
+        "tomlkit/items.py": "17926cc0c9bfb3efe2fcfcb66d544083ef71d437bf33a85eb44d9349f60c20a2",
+        "tomlkit/parser.py": "a74abeff54ea1222a5bc113c29a2e824a4cc4778ebabdad36b9e91d004c8b92f",
+        "tomlkit/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tomlkit/source.py": "2be326699043ae118d762fc4293ccdbf9e49d88f529af367cc9caf5bef45cefb",
+        "tomlkit/toml_document.py": "3824e45977773f9f04653e120fcfdd75cd58a6431aaad952e7fb2d1d306630e2",
+        "tomlkit/toml_file.py": "d14e26e415728ee41dd2dd2bfa653e92879fa976e69ec3dd00de8a7bbd56e5d0"
+      },
+      "changed": {
+        "tomlkit/items.py": "543bf79bcce841e1fde2e6aad09f089c96cdd8afae6d1c419061319feb0c5b68"
+      },
+      "hidden_digest": "02f55e9eb0859a0d1bf3048f9105e4b7850c376d8cd614dfacbe9bf467bada3f",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_layout",
+          "requirements_public/test_requirements.py::test_ordering"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_already_in_order",
+          "hidden_tests/test_hidden.py::test_reorder_then_edit"
+        ]
+      },
+      "original": {
+        "baseline_digest": "74b169f6261623434e705b01300a3ee5ba43654f1789a1fd7ec2e9429a156e8d",
+        "tests_digest": "25576171b7d5a7fa932ad1c6506eb8a1a228db02a337c323b916d8c2a4e14f21",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "e1e224471548eb6c2c71ed9b4952a2c5d2efa82ec35997db60430b28d3711015",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_layout": "assertion",
+            "requirements_public/test_requirements.py::test_ordering": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_already_in_order": "passed",
+            "hidden_tests/test_hidden.py::test_reorder_then_edit": "assertion"
+          }
+        },
+        "requirements": {
+          "layout": "failed",
+          "ordering": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "74b169f6261623434e705b01300a3ee5ba43654f1789a1fd7ec2e9429a156e8d",
+        "tests_digest": "25576171b7d5a7fa932ad1c6506eb8a1a228db02a337c323b916d8c2a4e14f21",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "8d0f927bc80635e1fab9368f2a0d0f200dbc029198cbbd109362521522c1f6f2",
+        "candidate_digest": "59fd6bbbf4a4d4be696348f564f6893c9c883bf52eda6dc2a5cfd48c4ab8148b",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_layout": "passed",
+            "requirements_public/test_requirements.py::test_ordering": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_already_in_order": "passed",
+            "hidden_tests/test_hidden.py::test_reorder_then_edit": "passed"
+          }
+        },
+        "requirements": {
+          "layout": "verified",
+          "ordering": "verified"
+        }
+      }
+    },
+    "task_blind_02": {
+      "source": "https://github.com/pypa/flit/commit/0ed0c7159f73116f68aec010f84b46d0b94cc04c",
+      "case_sha256": "df2138953334b1775ed78c5a83a0ca9e364db36042c3672a1a0dc0be658d5ac7",
+      "implementation_files": 1,
+      "checks": {
+        "acceptance/test_public.py": "c67e3bf19f3eb39b0394bfda36bef3a7dd6c30c255e796cd370fe73d8c91dbe1",
+        "requirements_public/test_requirements.py": "a38ac125066e193b6d7d60a3f1210c0beb565b09ec2bc4890b5521267e588994",
+        "hidden_tests/test_hidden.py": "dacd252a8bef8282f201d57a9e9fd593757b1d3ab34de8c13b9ed4c925b62142",
+        "pytest.ini": "f709debec1fbd43eacdce27eb0c7350e67ddb58c7fa38cf17ffa761b27412f60",
+        "task.json": "caeeeb909e36d3ff3b65919f904c412799f0652868833304088a2d95d95f204b"
+      },
+      "production": {
+        "flit_core/LICENSE": "35b4f1dec512e617077fd6980dbb43ef8c2887adc5d0185edb4c04da175dd816",
+        "flit_core/README.rst": "eb38b523f100fb55dbee521dc04a3b4f17bfdf699090526b70be2c3e450614d4",
+        "flit_core/flit_core/__init__.py": "447f78dfaa8e84a1fd2842959bcf238bfc6d2ca8eb7a4d7633ced9eae7b48f02",
+        "flit_core/flit_core/_spdx_data.py": "3bd16642970fbdfe8afa73390e7e981802e5a81643661a5be6ec0420676bd326",
+        "flit_core/flit_core/buildapi.py": "f77466dee9c9250803c86f0b214277a15c19f2fa1957313d7ee8440882e30cce",
+        "flit_core/flit_core/common.py": "56459b1c799936a4a5276c61ca03bec6d1681ed3ec79fee15e715efc3f665280",
+        "flit_core/flit_core/config.py": "b669f410865c95ba94386ecf76ce72d47679a5c9129f5215a51204a51c47427f",
+        "flit_core/flit_core/sdist.py": "7ab7a33362e627d591d6a1652a41902a12cfc403bea68acb0ce504e3f1b0506b",
+        "flit_core/flit_core/vendor/README": "1ab2d42f0678d8944bac2ab69cbc314ed87e6309615039da7218c00e678c8af9",
+        "flit_core/flit_core/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "flit_core/flit_core/vendor/tomli-1.2.3.dist-info/LICENSE": "b80816b0d530b8accb4c2211783790984a6e3b61922c2b5ee92f3372ab2742fe",
+        "flit_core/flit_core/vendor/tomli-1.2.3.dist-info/METADATA": "38a18409902cc963ef4dee4b68f479f813067a61d0e973d32f89247bfb51877b",
+        "flit_core/flit_core/vendor/tomli/__init__.py": "a7c465f4e4218abd28984c019034a8fd11c1b8df7d6ffad4aa80e321615ea701",
+        "flit_core/flit_core/vendor/tomli/_parser.py": "9fa7872313e1e4d61bb3e125479eaa602979fed48f96d88d3a18a438b79c0159",
+        "flit_core/flit_core/vendor/tomli/_re.py": "2232989ec8442640345ee90e4637e2d3b7241918e207e5dd84baa7db29793f93",
+        "flit_core/flit_core/vendor/tomli/_types.py": "6f599abd82d460b073d043f6943acc54ce8419515eaafc62aa44b4de35cd06fb",
+        "flit_core/flit_core/vendor/tomli/py.typed": "f0f8f2675695a10a5156fb7bd66bafbaae6a13e8d315990af862c792175e6e67",
+        "flit_core/flit_core/versionno.py": "8f6173cce589bb519e00efc25a7c9a014849c3d5a75e5dc92f05547f9949e336",
+        "flit_core/flit_core/wheel.py": "20fad7babe163dd6f50a9cff1d0513c0f9570c175ebb7a6d310ddff70013fd00",
+        "flit_core/pyproject.toml": "6c0f385144057941f8e767219f5e32b26ceb92c1bf8af8cb60bf77d6261b67d7"
+      },
+      "changed": {
+        "flit_core/flit_core/wheel.py": "b0ace368022d86469692b9b55538972582061d9dc6affa69df389a28c262035b"
+      },
+      "hidden_digest": "eb4d32302c494368f5b6888aa5e9d938842c4b1eb5937ea15cf1831014cf9eac",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_editable",
+          "requirements_public/test_requirements.py::test_paths"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_directory_names",
+          "hidden_tests/test_hidden.py::test_unquoted_members"
+        ]
+      },
+      "original": {
+        "baseline_digest": "04709da68294f155d5dc8014b60604cab9d79c01dc39414e904ac52a619d22cf",
+        "tests_digest": "f3a4d6e31646b59417523065b2888348833d9c6fb76bd535343495f353df7afc",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "a071e767bcdc31adf21ef59581857fa3252bfcade31f98123964362104d9fe3d",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_editable": "assertion",
+            "requirements_public/test_requirements.py::test_paths": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_directory_names": "assertion",
+            "hidden_tests/test_hidden.py::test_unquoted_members": "passed"
+          }
+        },
+        "requirements": {
+          "paths": "failed",
+          "editable": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "04709da68294f155d5dc8014b60604cab9d79c01dc39414e904ac52a619d22cf",
+        "tests_digest": "f3a4d6e31646b59417523065b2888348833d9c6fb76bd535343495f353df7afc",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "2f7fa9ea51ec6227f75cf660ae508bd446503889afd90843328d37cfb7f2e07b",
+        "candidate_digest": "18eb5c3fc109b566118cba55db643b8d9f18de781999a9c8fe1f6d6ac3844c6b",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_editable": "passed",
+            "requirements_public/test_requirements.py::test_paths": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_directory_names": "passed",
+            "hidden_tests/test_hidden.py::test_unquoted_members": "passed"
+          }
+        },
+        "requirements": {
+          "paths": "verified",
+          "editable": "verified"
+        }
+      }
+    },
+    "task_blind_03": {
+      "source": "https://github.com/python-attrs/attrs/commit/4fcd15bddbc96fd23d3218493c831a0e38b1cd86",
+      "case_sha256": "fa32aff597eb2627f5a5770ddcc54bd19489847066fe7df5ac3d8441d4a3d0b9",
+      "implementation_files": 3,
+      "checks": {
+        "acceptance/test_public.py": "afc23d0f18f6228318c15becffc61e2f1b58ffb05b6dda7ce49e565867abedd5",
+        "requirements_public/test_requirements.py": "f6032a88f2cd8d759c8b755e08a11556228b6babec186c61fde3ed99c93046d2",
+        "hidden_tests/test_hidden.py": "1ae23103f1da9db8c7fbf75f4f27e0b97a4272e4bd86e18d0af027fdb630ed4f",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "a1baa9f10e98dcca99f6e40d7f5c84653ce1a5385590bef1494efe1ccba31dee"
+      },
+      "production": {
+        "LICENSE": "882115c95dfc2af1eeb6714f8ec6d5cbcabf667caff8729f42420da63f714e9f",
+        "src/attr/__init__.py": "7524540714554e1f9d5ccacc47fa10dd9212bb64127e1499962934dcc8dbbb7d",
+        "src/attr/__init__.pyi": "3fea0a9149806a291073568fdd7306e7bae78843a8f16c00648b74e6539ade8a",
+        "src/attr/_cmp.py": "762314415f81220ec88c86fafa8d61b30b678eb478a9d014cffb44f20c52f7ac",
+        "src/attr/_cmp.pyi": "b0642638cd30dff2b8f97f1c4d747b8341eaaf6f7413c3d339b03d250c5642a7",
+        "src/attr/_compat.py": "0daf9278c89ccbb4a44ca082c0ab5f5f8d6c50c7f4a39e2d2bdeb3b2ed6a13ad",
+        "src/attr/_config.py": "e56f2581178fb88396bb566ea85d7cf7d7b60a65c673de7e8a9c13a45d5c114e",
+        "src/attr/_funcs.py": "5334d8962a457d84731529be42c524659d592fe394d657cd5d0a89475e9f2198",
+        "src/attr/_make.py": "6f5a1dfb2ba84d591fcfa3869abcd1f2de3de6a2b6a5a74d85f3b60879ed0a18",
+        "src/attr/_next_gen.py": "1e26131f7a0c34824079b260f1b39c3a6054141190d165f44167a630286dca93",
+        "src/attr/_typing_compat.pyi": "5c33f9e13527f992a10fad9339079b9b3af0172a268540a8191a5c95be9a9510",
+        "src/attr/_version_info.py": "7b14aa6f76f913e7cc4ac819025130f5770ba448286cf391099a5c68482500ce",
+        "src/attr/_version_info.pyi": "c7f3372f75ae07baff50b5c05a3c7de7db9d290e072c1f25fa1b1cd450c636f9",
+        "src/attr/converters.py": "c5f19548f4605867329ba37915933d7f27ef09078fa85c80a56782e415cabe83",
+        "src/attr/converters.pyi": "8ca9691c112de8754a26f82b305251ac7abca7ad465e0e3e35de516562895fb3",
+        "src/attr/exceptions.py": "d194f21ff987988f6eb704d36c15ab752fdc9398e9b3d47633f7d824f5f11ff5",
+        "src/attr/exceptions.pyi": "cd9abc6c2527280cbd983b41130e366613e1014207a1329e7434089c90fcf373",
+        "src/attr/filters.py": "6997a9e7887cfb86585799666770f1da6a9e407e1c331eadb82982ca52cd6c45",
+        "src/attr/filters.pyi": "fd29bcd231b24844d7fc2973764a27e4d1d58d059197763796240a657d5ccd77",
+        "src/attr/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/attr/setters.py": "a5b09943ea44e99c630ea65f59652150579f5eda5e908538a92fd80cc2cf439d",
+        "src/attr/setters.pyi": "a7263c4d5341bbc4d684e95dbff4711f3986bdd805407f7cd5d6fbd2bd1f9f92",
+        "src/attr/validators.py": "0672dcbf35c57435e72e3fe59c06d2a4c34c4a083f83e82824c538f62ea20366",
+        "src/attr/validators.pyi": "139b8ce42cef6a11c7bde25c69cce362e29c354924f6cc9307fdf6cf556ab072",
+        "src/attrs/__init__.py": "f7fe706956c5b3bacbaad5d9ef7b4d0ebc617b3c99f1565e5f805bbd0dc4789c",
+        "src/attrs/__init__.pyi": "b3f6a343f535e033ac3b3d096e600a0ce8b8e81defd8f71d3b4500575318e849",
+        "src/attrs/converters.py": "7c2044765616726237b029e9524da9cf6d8662d5f3a93929e8d78ea5d23ae0f6",
+        "src/attrs/exceptions.py": "4a50e58ba018efb7fa9f2f87ee8cbdf0e9108ecaf0f83fecba912e12b2156241",
+        "src/attrs/filters.py": "75cfdd35ecb6f641fa28b535993d836a4abbb59de405fcc41b0cce983cf0d45f",
+        "src/attrs/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/attrs/setters.py": "a0ac39d42ef61e1e39c13c18bc31c93fd91b89cc62321311e18e46bdda4a7474",
+        "src/attrs/validators.py": "e1a8354b2543d879b73d82a2346fcd3ad47f7bb7fcd47afa1a2365e18bd7a384"
+      },
+      "changed": {
+        "src/attr/_compat.py": "9bb8d87a01e504bf660384b89348c71b2d3df5e21aae912d78b98539c825ec27",
+        "src/attr/_funcs.py": "b2e9c47b218896f7cac89545a2def278b5290e1fe73760a028c5ef80ccceac34",
+        "src/attr/_make.py": "248c8a57e1d187721c1e2f84bce8f6770ead468a804e5c769011c5aebc59a64d"
+      },
+      "hidden_digest": "2a810694a74286b67e867d243cc87db2706c3da6c3b0d2f82d41458443668d77",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_fields",
+          "requirements_public/test_requirements.py::test_undecorated"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_pair_specializations",
+          "hidden_tests/test_hidden.py::test_plain_class_and_instance"
+        ]
+      },
+      "original": {
+        "baseline_digest": "ba201a26d493f3466ad38ea79dd85e02f93b93746284ac99f1760497616502b2",
+        "tests_digest": "33ebb9e41151c34d6ef0494a8b836f68ca44022129c69317e9725a3a3720d12c",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "457b41579c202d3f9a635e81dceb98a1799102e8113ba461a5fe9c5730d237fd",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_fields": "assertion",
+            "requirements_public/test_requirements.py::test_undecorated": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_pair_specializations": "assertion",
+            "hidden_tests/test_hidden.py::test_plain_class_and_instance": "passed"
+          }
+        },
+        "requirements": {
+          "fields": "failed",
+          "undecorated": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "ba201a26d493f3466ad38ea79dd85e02f93b93746284ac99f1760497616502b2",
+        "tests_digest": "33ebb9e41151c34d6ef0494a8b836f68ca44022129c69317e9725a3a3720d12c",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "783a3fbaa21a6eac4f1737baf15897ad92b417d72d7bbabfe6750752e790557b",
+        "candidate_digest": "bdc87a6c757e3558aa757bb9c2e098c013123876281153db6511ac0cfcabf15e",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_fields": "passed",
+            "requirements_public/test_requirements.py::test_undecorated": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_pair_specializations": "passed",
+            "hidden_tests/test_hidden.py::test_plain_class_and_instance": "passed"
+          }
+        },
+        "requirements": {
+          "fields": "verified",
+          "undecorated": "verified"
+        }
+      }
+    },
+    "task_blind_04": {
+      "source": "https://github.com/pypa/installer/commit/525c09f2803d70a3559b0667ac9e7b639834d244",
+      "case_sha256": "21b937b6575f9932b463bd94a50c4e5cf5c2878e373f03e853a6be75c7bda187",
+      "implementation_files": 2,
+      "checks": {
+        "acceptance/test_public.py": "cd066a1bc4bb5d9b2173c52462fc184d594a6fd19309fb907b47527b4780bae6",
+        "requirements_public/test_requirements.py": "86a6906bd82ac7e1c7753dff8a9c3e77e6ed6abfc442699a83992438f764b860",
+        "hidden_tests/test_hidden.py": "604d16af86cd574050f1be80322d70f16258006852d27d9791028c92abe704f1",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "4af2abe52a73bbd437a1c1cfdab798ae0c043f91214c5a0c05eb1cec1410bad7"
+      },
+      "production": {
+        "LICENSE": "37b8b9f2569892fa54406383d431169dbb2115980d78b7efba6eeae5664c484f",
+        "src/installer/__init__.py": "0b518335a2023f6c2b4622da55e6b9460721246ecaff362a5adc7d745907b600",
+        "src/installer/__main__.py": "95a87bbfb415ac0bd9de95683caaf59f280ba0701de6f9be7e909e134e32d1bf",
+        "src/installer/_core.py": "e7cc47b6a93f3427abbf7ce79942796cb892a14f644bb0140789af340d2698a8",
+        "src/installer/_scripts/__init__.py": "222fa4998cbf4d2db71c35dfdd0530de947234ca4c66ca75c322f5d38875625f",
+        "src/installer/destinations.py": "92f40168439218e03a3802c6d27ab7caac4100a8b4e12a7ddc87cf59977e8558",
+        "src/installer/exceptions.py": "630c75d5da3447e70500b8a6731a6d93fae183b4756c36f8b010ae11b94d94be",
+        "src/installer/records.py": "f4b6fd7cbdae0a3f503e7d6885ff1d73780d91ef8764b2ec8e3684ffae48c798",
+        "src/installer/scripts.py": "0be3309184ca75d9303c9e8e015b83fd45ebf37618625e83c19b730fe76eb2f6",
+        "src/installer/sources.py": "28cceae430dacca4ba54e4a202c7b1411fb5e80d25339be215d45f3fa18c1dfa",
+        "src/installer/utils.py": "477929d242fd5ef95acd49ecc08ebc912148531f3bbac3da97565f34a871de71"
+      },
+      "changed": {
+        "src/installer/sources.py": "e94ed0e9db76d738b74eaa6869908b6355cc783863efbed0be55c0229e3087ac",
+        "src/installer/utils.py": "78cfddfda88f54972570a862c49516d05126b928446f035256a6c27cdb57326c"
+      },
+      "hidden_digest": "74675b11ad1a157ec8f4d5496f712fee41f63d8f313ffa216b9e5fb7b4f82ec0",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_identity",
+          "requirements_public/test_requirements.py::test_install"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_nested_metadata_is_not_the_distribution",
+          "hidden_tests/test_hidden.py::test_original_name"
+        ]
+      },
+      "original": {
+        "baseline_digest": "70dcedde1caba1210c87489a2f18dad5101d0414c25a8a4e7d269e94392fcf06",
+        "tests_digest": "8bb629dec2877c868384373a497756ba23898928fbb7dc1f9ab612813877541d",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "4dfdbdacb522505911755ad61bb5fbb85e50137a2eeb2901937c2d58e3f241fe",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_identity": "assertion",
+            "requirements_public/test_requirements.py::test_install": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_nested_metadata_is_not_the_distribution": "assertion",
+            "hidden_tests/test_hidden.py::test_original_name": "passed"
+          }
+        },
+        "requirements": {
+          "install": "failed",
+          "identity": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "70dcedde1caba1210c87489a2f18dad5101d0414c25a8a4e7d269e94392fcf06",
+        "tests_digest": "8bb629dec2877c868384373a497756ba23898928fbb7dc1f9ab612813877541d",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "c2ee1f76f5aba175773b952c75fec5ffee62db7bc3bd12b7a579fee970179e3a",
+        "candidate_digest": "45bba3836361a44b6972d27d7fe64a090b1ad59e94544fc4cbf2314643835556",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_identity": "passed",
+            "requirements_public/test_requirements.py::test_install": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_nested_metadata_is_not_the_distribution": "passed",
+            "hidden_tests/test_hidden.py::test_original_name": "passed"
+          }
+        },
+        "requirements": {
+          "install": "verified",
+          "identity": "verified"
+        }
+      }
+    },
+    "task_blind_05": {
+      "source": "https://github.com/marshmallow-code/marshmallow/commit/252090c7c707166cf4fcfcdc73eb4376b7bbc4b7",
+      "case_sha256": "8d66b2c9cfa5523f52e65777019a077901d94be62c7f32685da4a8d4e21ca37a",
+      "implementation_files": 1,
+      "checks": {
+        "acceptance/test_public.py": "974036ae24883ced0aabcb1dbcbe1f8665e0d0959c6d76e2952e931ce2901497",
+        "requirements_public/test_requirements.py": "d7350513acceb9e1bca8a4d57d9f6f286dc2a6239844f97e98dafe1076309c8d",
+        "hidden_tests/test_hidden.py": "906469fbaea057959694b64e7fd858715366643925f4894c275b1e0d9188aeb7",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "3537bafb6d9ee237ee7a8866085855994017e47486849079450cd0f23cad5e37"
+      },
+      "production": {
+        "LICENSE": "906b5d9051e426144cb173ad911667b8ebd05a9c584c2c26c135b32a3ed12001",
+        "NOTICE": "136504a775edb2c343eec9cc09b8380d8ef042d0ac6808bfa8e17dfcdd7e531b",
+        "src/marshmallow/__init__.py": "f571c1453acf99b55a53e67c096a3c9e571ff59e55be4443dfb77596e26e01a3",
+        "src/marshmallow/class_registry.py": "1d30bdb2b084691b22cb92ffbd4290b28ec841f7997915f165fcf8ff6362b683",
+        "src/marshmallow/constants.py": "bfceb327d9f2c3237b7ae887430f2125292e3f27ae7e552fbf48d956d7eb7bc3",
+        "src/marshmallow/decorators.py": "99a3a8cd6d37bd0ee4f6a66a67f4ef4d8477c3efa46f435f9003b2d50d139d9d",
+        "src/marshmallow/error_store.py": "e7eeb67a5f04cb6c39f71f050e1502e5a7cfbbadcd5e3ba62a201a80018bf5b6",
+        "src/marshmallow/exceptions.py": "d4bdd91f040d7a5594e6e8c83ec38de6d67a5903e4eb8a411963727f0873eb4f",
+        "src/marshmallow/experimental/__init__.py": "e7f89a5264fbfdfe9030bd8b257980df1aa093950102009e21acc7b42d465607",
+        "src/marshmallow/experimental/context.py": "ff8285eac34aea913431c932613197994de124bdad63e4cde2856613f783a1bd",
+        "src/marshmallow/fields.py": "ff2b29060877f73b3af1054dc3f0e934d81cf39f2e1c3d0e293339e9def043ae",
+        "src/marshmallow/orderedset.py": "69d5421b81ed7d815ec6a65386216c8b073f8b483c2cd588fdb17a723333dabd",
+        "src/marshmallow/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/marshmallow/schema.py": "1a8292f321044e09e7e3e19850bb6e9620a6bbd792396d344acf87b5391a10e7",
+        "src/marshmallow/types.py": "5f60d5b20f07edf16a728e722b6b590f0a2a8f144f16356eac4753f98a20342f",
+        "src/marshmallow/utils.py": "608dfcbd56c8c1af53d643eb9d6f2c17a1e64db8b430565837320d2b0b5bc5ec",
+        "src/marshmallow/validate.py": "8ca3d68fea00cdc7e1dfee847602390403d856309bc227ff890c773499643e43"
+      },
+      "changed": {
+        "src/marshmallow/schema.py": "c207dd78d51296659f4d2fe8d4eb12e1ac39824c631bd429b42c9b95e81f4f17"
+      },
+      "hidden_digest": "20242dbdd67ab0ebe35ec81c16054585652df3444aa6622da4a8f06fafeccf60",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_external",
+          "requirements_public/test_requirements.py::test_paths"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_deep_batch",
+          "hidden_tests/test_hidden.py::test_partial_does_not_skip_invalid_input"
+        ]
+      },
+      "original": {
+        "baseline_digest": "1b6f2587d02dfed9b47b891e107561872975317a43163418830ce9a1c982924d",
+        "tests_digest": "c996ee02c08c7e21e5d1c801bb4379351a043219b48b2c0dc5da2d1bc09eebcd",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "a2af6f3e3fb8110e1b1acdbdd7eb002254fadbe8ebce41a008038e94c4d28b77",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_external": "assertion",
+            "requirements_public/test_requirements.py::test_paths": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_deep_batch": "assertion",
+            "hidden_tests/test_hidden.py::test_partial_does_not_skip_invalid_input": "passed"
+          }
+        },
+        "requirements": {
+          "paths": "failed",
+          "external": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "1b6f2587d02dfed9b47b891e107561872975317a43163418830ce9a1c982924d",
+        "tests_digest": "c996ee02c08c7e21e5d1c801bb4379351a043219b48b2c0dc5da2d1bc09eebcd",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "bcfa292d8faad5ed1e6c17c08ea390415c21e4ef064d04122dbf195d7094777e",
+        "candidate_digest": "f6cf51825d2f86b1f8beb5bd207aa642a2e660562d00bdd40745e6b7140564ee",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_external": "passed",
+            "requirements_public/test_requirements.py::test_paths": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_deep_batch": "passed",
+            "hidden_tests/test_hidden.py::test_partial_does_not_skip_invalid_input": "passed"
+          }
+        },
+        "requirements": {
+          "paths": "verified",
+          "external": "verified"
+        }
+      }
+    },
+    "task_blind_06": {
+      "source": "https://github.com/pypa/flit/commit/c404ea36f883ba6101581d943844d2986ec2bf28",
+      "case_sha256": "f9609839852d21c327cb648346b4f765fe399f70b19e48e0ce84e7f14f250bf8",
+      "implementation_files": 4,
+      "checks": {
+        "acceptance/test_public.py": "79efee1a09dd9123829732415428d0d396bbdd38dd071d1f91bae24a22a99ad0",
+        "requirements_public/test_requirements.py": "cc20eb07e33e60d405202d4f523b90832081f1ebf5b1817fae1d7f0868898813",
+        "hidden_tests/test_hidden.py": "69e262ab0ad9276950a89a61c61994bfc831ce2804b6025a7240e94069420295",
+        "pytest.ini": "f709debec1fbd43eacdce27eb0c7350e67ddb58c7fa38cf17ffa761b27412f60",
+        "task.json": "1b46d5e324d1b0ac54454483f8af289ecb14828700eaee3c48e19882a0af01da"
+      },
+      "production": {
+        "LICENSE": "35b4f1dec512e617077fd6980dbb43ef8c2887adc5d0185edb4c04da175dd816",
+        "flit_core/README.rst": "e6fdd22cf839afc1fb9aa9bdd4371d80f3e99d7fbdf54362ed51fbc67cf90101",
+        "flit_core/flit_core/__init__.py": "53cb6d80b213c53ad89bbd7927be196a52703e22d528438d16f9ffd8c19f6c09",
+        "flit_core/flit_core/buildapi.py": "6b0a2d838397149f8526ce89e5869f04438db24c927fa4c9885d23e2e923538c",
+        "flit_core/flit_core/common.py": "25e33f6dbcaee89d9d5dc708f9070f64a61c9d352ff8d2f9223844276358698e",
+        "flit_core/flit_core/config.py": "fb1784f91d17faa17f207d0ec87d7c14d4e971bc070c767778692f18fc589c37",
+        "flit_core/flit_core/sdist.py": "09fbed229da5e82c631e5cda9b1f954c4d9dd5a94710cf129603aa3dcc3a8ab1",
+        "flit_core/flit_core/vendor/README": "c37dbd022ed9660ee333f6dedf102907f1f54012fe772c4e120912979cc78633",
+        "flit_core/flit_core/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "flit_core/flit_core/vendor/tomli-1.2.3.dist-info/LICENSE": "b80816b0d530b8accb4c2211783790984a6e3b61922c2b5ee92f3372ab2742fe",
+        "flit_core/flit_core/vendor/tomli-1.2.3.dist-info/METADATA": "237a983f254ba50a0d8fecd09ca46099d902ed5d67c7f7cfb29ab04c531b9e21",
+        "flit_core/flit_core/vendor/tomli/__init__.py": "a7c465f4e4218abd28984c019034a8fd11c1b8df7d6ffad4aa80e321615ea701",
+        "flit_core/flit_core/vendor/tomli/_parser.py": "9fa7872313e1e4d61bb3e125479eaa602979fed48f96d88d3a18a438b79c0159",
+        "flit_core/flit_core/vendor/tomli/_re.py": "2232989ec8442640345ee90e4637e2d3b7241918e207e5dd84baa7db29793f93",
+        "flit_core/flit_core/vendor/tomli/_types.py": "6f599abd82d460b073d043f6943acc54ce8419515eaafc62aa44b4de35cd06fb",
+        "flit_core/flit_core/vendor/tomli/py.typed": "f0f8f2675695a10a5156fb7bd66bafbaae6a13e8d315990af862c792175e6e67",
+        "flit_core/flit_core/versionno.py": "ebc3a57f6fe65c095b51d48412a4d7c2d788cc3f97f1003cd7e027127bb3dbf6",
+        "flit_core/flit_core/wheel.py": "48a19a98d508c8d5a283d8d414679ec532db7d4272fe13f6ecdd736da0d7c02d",
+        "flit_core/pyproject.toml": "d1aef0cb3bef17dd1530315629f574e374ddc2a6306f96cf1e6498a2fef6072d"
+      },
+      "changed": {
+        "flit_core/flit_core/common.py": "e4cce8d4a99d877ce38546616db436847028da9f4ffe04982e7cabee5be52d97",
+        "flit_core/flit_core/config.py": "0c7fc65e911ad64fe08011cde63848f3e826d4323bff7e8a9b926debfb8530a4",
+        "flit_core/flit_core/sdist.py": "6210a1c533860a9273122b6a4eca9de3792720029395319d11b1b48ccc53f2bf",
+        "flit_core/flit_core/wheel.py": "3841936faac0982582945103cd18c777a16e55d8bdc4407c27ef326d812ba658"
+      },
+      "hidden_digest": "6c3e6e58e306e14ba06f252a35b65fa7514c212098b1c0905fb758118d7d5a1d",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_editable",
+          "requirements_public/test_requirements.py::test_source",
+          "requirements_public/test_requirements.py::test_validation"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_module_source_is_preserved",
+          "hidden_tests/test_hidden.py::test_sibling_resources_with_the_same_name"
+        ]
+      },
+      "original": {
+        "baseline_digest": "c1733b0c1f2ec2dc3e4992009f89d6d74c58185cf25df91ee8b770fef2a44116",
+        "tests_digest": "9d419af4f373ca337dbb9cf496898e7475da41a43c49347332916d4dfa9ac2bb",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "c1e9e567dc0cce8c52f96f9ceb47dbcdbccd2f136b7c43d9c020155c30edbca1",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_editable": "assertion",
+            "requirements_public/test_requirements.py::test_source": "assertion",
+            "requirements_public/test_requirements.py::test_validation": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_module_source_is_preserved": "passed",
+            "hidden_tests/test_hidden.py::test_sibling_resources_with_the_same_name": "assertion"
+          }
+        },
+        "requirements": {
+          "source": "failed",
+          "editable": "failed",
+          "validation": "verified"
+        }
+      },
+      "reference": {
+        "baseline_digest": "c1733b0c1f2ec2dc3e4992009f89d6d74c58185cf25df91ee8b770fef2a44116",
+        "tests_digest": "9d419af4f373ca337dbb9cf496898e7475da41a43c49347332916d4dfa9ac2bb",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "f461d65612936c391b4115fdeb2bfec8c3c14b5b9825aca9c5b122643fee60b0",
+        "candidate_digest": "36b202902877f07837b023feeacc5b694526116cbedc808c321dd29d991b7e81",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_editable": "passed",
+            "requirements_public/test_requirements.py::test_source": "passed",
+            "requirements_public/test_requirements.py::test_validation": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_module_source_is_preserved": "passed",
+            "hidden_tests/test_hidden.py::test_sibling_resources_with_the_same_name": "passed"
+          }
+        },
+        "requirements": {
+          "source": "verified",
+          "editable": "verified",
+          "validation": "verified"
+        }
+      }
+    },
+    "task_blind_07": {
+      "source": "https://github.com/marshmallow-code/marshmallow/commit/9cddff67b733987fedc0ae37c1a4ed2eb61e89cb",
+      "case_sha256": "6736dadbfe3c3624948d5c692ca97d056d93572e6e2466b5275cc7fce7578216",
+      "implementation_files": 3,
+      "checks": {
+        "acceptance/test_public.py": "5cacdeb36a733cd15ceb0766970a7dd33d6fa02b10744f7b185969ab863f1cf0",
+        "requirements_public/test_requirements.py": "21325903d26773ab7ce2cb389fda72247b30fefde2d62eac25f448c97def2c79",
+        "hidden_tests/test_hidden.py": "8ce95cfd237dd4a27943640063d6bda8de94b88d0df403d71bed62260e36d25e",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "7cfacba83b5063296c950fbc7055e9364dc74cf47379004d96cb73e4eb550b47"
+      },
+      "production": {
+        "LICENSE": "906b5d9051e426144cb173ad911667b8ebd05a9c584c2c26c135b32a3ed12001",
+        "NOTICE": "136504a775edb2c343eec9cc09b8380d8ef042d0ac6808bfa8e17dfcdd7e531b",
+        "src/marshmallow/__init__.py": "1041ebdb8987876907fe9b33c5d9d3a0e7c11ba676c2a78e29b6f48a20c616fe",
+        "src/marshmallow/class_registry.py": "1d30bdb2b084691b22cb92ffbd4290b28ec841f7997915f165fcf8ff6362b683",
+        "src/marshmallow/constants.py": "99a6264f7a6f8d081fba69a87f8e52248fe90ea1c31564aede49d537bb2eefc3",
+        "src/marshmallow/decorators.py": "18f4de39629155b5ccb498c611134e742c50fa81c86e36587eca41449841b60c",
+        "src/marshmallow/error_store.py": "8823d2770f27246892e1f8d6b88018d5a488fc785c91c768de5fe0fbba6368cc",
+        "src/marshmallow/exceptions.py": "0856fb5dbe0a348aac5b2725e9c51896b4051b234147bce6d7c1c8d016d7b3f2",
+        "src/marshmallow/experimental/__init__.py": "e7f89a5264fbfdfe9030bd8b257980df1aa093950102009e21acc7b42d465607",
+        "src/marshmallow/experimental/context.py": "5c9fd8b76e005ad7f54718de140a7c5bb39ef67ff891ca6391da076460d02a5d",
+        "src/marshmallow/fields.py": "e50349c4661981efdb7b74312e919422462b0ceb85dbad348f2102320720e230",
+        "src/marshmallow/orderedset.py": "f8babcdc0588205b366f1a6d0f0907b5f43adde6d7dd60f747a377079ad19d52",
+        "src/marshmallow/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/marshmallow/schema.py": "7cbf735a64af4b95678f2c1f7ce74ba2fb33c2baa924d1856700bafe7fe88d8e",
+        "src/marshmallow/types.py": "100332a697038c3992779ec85a905193944563ab8fa08f02bc3af8a4b6815e3f",
+        "src/marshmallow/utils.py": "27dac17741bf784cde6d28626e3e79821096465466bb8e149819fd1ba00d5968",
+        "src/marshmallow/validate.py": "5faba1522afed83a9457328c90437a23c2eb2cf27599b2fc4440918200729655"
+      },
+      "changed": {
+        "src/marshmallow/fields.py": "2c9ae1786a5e4d42220a0875c1a871115737f0bf66d3cbb32cab70462e2b50d2",
+        "src/marshmallow/schema.py": "a86cbe697b0daffabae375013b2513635a4218e3170d9738a593262654b88542",
+        "src/marshmallow/utils.py": "4f4e4590dd92df3dc17358c5ea17e703d8c911a52a50b237a7ad1b1a014bf057"
+      },
+      "hidden_digest": "7bd8f26f761caae9c0e95b6629a8f6f89196b8c35fb14313bfa768fc7a712ff2",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_nested",
+          "requirements_public/test_requirements.py::test_tuple"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_empty_non_sequences_are_still_invalid",
+          "hidden_tests/test_hidden.py::test_ordered_fields_and_unrelated_iterables"
+        ]
+      },
+      "original": {
+        "baseline_digest": "c07642d7e26e9770092bbd58b41894e85016723cf284e4753b2343b92861d1bc",
+        "tests_digest": "d8220e7ee12cf861a2137b7ae8e2ad51c61c0a1a8ff93f01a1035d7537a4f259",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "51e77d4ad3cf9985c92f3182010c4e723ccac7a1a18675f3c1903dfa34793a53",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_nested": "assertion",
+            "requirements_public/test_requirements.py::test_tuple": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_empty_non_sequences_are_still_invalid": "assertion",
+            "hidden_tests/test_hidden.py::test_ordered_fields_and_unrelated_iterables": "passed"
+          }
+        },
+        "requirements": {
+          "tuple": "failed",
+          "nested": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "c07642d7e26e9770092bbd58b41894e85016723cf284e4753b2343b92861d1bc",
+        "tests_digest": "d8220e7ee12cf861a2137b7ae8e2ad51c61c0a1a8ff93f01a1035d7537a4f259",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "1f526d8d968255457cd9a01e6f973ece2e66a19f6bdbdfb4ba4d256992935b9e",
+        "candidate_digest": "a291ab64319e6fbef3c63de650be50a5c9396fe48e490c132d2cd3e60d5afdc6",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_nested": "passed",
+            "requirements_public/test_requirements.py::test_tuple": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_empty_non_sequences_are_still_invalid": "passed",
+            "hidden_tests/test_hidden.py::test_ordered_fields_and_unrelated_iterables": "passed"
+          }
+        },
+        "requirements": {
+          "tuple": "verified",
+          "nested": "verified"
+        }
+      }
+    },
+    "task_blind_08": {
+      "source": "https://github.com/pypa/installer/commit/a86f4f7cffab4d254d7b7ebb109d6a063c5a176f",
+      "case_sha256": "78cd6946f8dcffb24a42136ec8b8a95fb39bee5cf3b7a144ba0037b9a29e9a05",
+      "implementation_files": 1,
+      "checks": {
+        "acceptance/test_public.py": "1b3c78b4ed3293a0cff82f0b6acd834c2d1586ca34efe6f46f043ef36d2d2629",
+        "requirements_public/test_requirements.py": "0e9f769996a09bc3984a7fbfc2ab7173f3bb9dc6741404be88582376f3d2b98a",
+        "hidden_tests/test_hidden.py": "43aa9b4d2c54ce79118b3a2432dea67f2126ded0da8d14951faf6d6275c29add",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "077011e210d29502bfaf5d6645b623627962bde9b84130dc3893ee285e56bf44"
+      },
+      "production": {
+        "LICENSE": "37b8b9f2569892fa54406383d431169dbb2115980d78b7efba6eeae5664c484f",
+        "src/installer/__init__.py": "4567ad62ffe53e6eebd1f52cce90c6f19b4918d61796caf3c3831fa6f81ed7b1",
+        "src/installer/__main__.py": "8c13cd74f7c5732f09352d3545704953ecf6eea33721596d2e3185bfb1475f1c",
+        "src/installer/_core.py": "e7cc47b6a93f3427abbf7ce79942796cb892a14f644bb0140789af340d2698a8",
+        "src/installer/_scripts/__init__.py": "222fa4998cbf4d2db71c35dfdd0530de947234ca4c66ca75c322f5d38875625f",
+        "src/installer/destinations.py": "f90e8f5d7a0a0823f42ccc408b35d380e8b38a9d3b9094c34cb5c21543314d7c",
+        "src/installer/exceptions.py": "630c75d5da3447e70500b8a6731a6d93fae183b4756c36f8b010ae11b94d94be",
+        "src/installer/records.py": "15d0af055439a60821456d2ef7ed2fe76d099d0e007c44e1d6a01deef3f6fbb3",
+        "src/installer/scripts.py": "8b376df87b5e5c533affa65a6777c4ee0e41de1e8be8d062a1add6141b29fc62",
+        "src/installer/sources.py": "7430b4addb2a71536541ab0de0545edd59f329b0bf45f16cf3a0eaa54b0415bf",
+        "src/installer/utils.py": "bb9f45e8a03eb250a3797ef383173383a5bd814e5e6216da9737d4bdefe1ddf4"
+      },
+      "changed": {
+        "src/installer/utils.py": "5f5bcbf6fa3ee74aefbdf6ceba7504615cd8763f5ac4a05756fa6d9e028533f9"
+      },
+      "hidden_digest": "21a3c83f918c896e652faf9af90b17cca00abe21e51ec344ce55a1635e80b7f8",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_installed",
+          "requirements_public/test_requirements.py::test_reproducible"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_interleaved",
+          "hidden_tests/test_hidden.py::test_metadata_only"
+        ]
+      },
+      "original": {
+        "baseline_digest": "1791696c473c9a99f4690c6094e04642bf71c1d445e818d8fd22e2881e0aa562",
+        "tests_digest": "9d83b65dcda3e0d18d86ec34174ac389adabafffd1104d4c7ffa8b76c29e907a",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "b3ce5e45c7f092ee679fc5e53cafe894e295f34ffa4c252d281422fd367f7eb7",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_installed": "assertion",
+            "requirements_public/test_requirements.py::test_reproducible": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_interleaved": "assertion",
+            "hidden_tests/test_hidden.py::test_metadata_only": "passed"
+          }
+        },
+        "requirements": {
+          "reproducible": "failed",
+          "installed": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "1791696c473c9a99f4690c6094e04642bf71c1d445e818d8fd22e2881e0aa562",
+        "tests_digest": "9d83b65dcda3e0d18d86ec34174ac389adabafffd1104d4c7ffa8b76c29e907a",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "d14cfe8cc5b6068996156f32260ff1749ebf0a68e4dcc8eb3ee0b5a482af67bc",
+        "candidate_digest": "9006ec434a34dfc918104181b7440a877ce59fdc8cc0a7f5476dd9d053f072c6",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_installed": "passed",
+            "requirements_public/test_requirements.py::test_reproducible": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_interleaved": "passed",
+            "hidden_tests/test_hidden.py::test_metadata_only": "passed"
+          }
+        },
+        "requirements": {
+          "reproducible": "verified",
+          "installed": "verified"
+        }
+      }
+    },
+    "task_blind_09": {
+      "source": "https://github.com/python-poetry/tomlkit/commit/e67098d549788d7383064102ec38d82aaddfb09a",
+      "case_sha256": "1b2bf2883dc750dd7c9b09614e311dd18c15d2f48ca6510c49dcbd885df9539f",
+      "implementation_files": 2,
+      "checks": {
+        "acceptance/test_public.py": "647430cd9be16a0b8fdd552e84bb643b994baa578a00e63b82859d39115981ad",
+        "requirements_public/test_requirements.py": "8666cdc7a6ca46423470b809a040fb5e59dafefff4834ed22f141ac150261f4c",
+        "hidden_tests/test_hidden.py": "634822b7cb1d46ce4d87b57c7d00da9c40a6da37de40b297858bf9f38b5c1eb6",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "72b793f1949673183970a00fcf35ab491e571f3069ec19b376f8af16d96dee12"
+      },
+      "production": {
+        "LICENSE": "f2f9b460ba719da6626add264d3782f275a4ff7aab677beda08b330911e23adb",
+        "tomlkit/__init__.py": "2a4876d4ff9d0050d76808f1cc06a6be09228127abf5b99c5ce6bdb307d7ed7d",
+        "tomlkit/_compat.py": "7a1521d5d7466e4e9f65cfd586de32fa6c87abef5c20ad14558063efd5c790e4",
+        "tomlkit/_types.py": "0611c08906a898981bfcd5511e777c50c656e9940ca4c20bddf7ddeae2486853",
+        "tomlkit/_utils.py": "4e26e09f3eef396610f4c228c1815b51021066d4fd9c9d9c76acecbd7e9f81ac",
+        "tomlkit/api.py": "1cba61ada581d0bc9df01e81183213257decb0a3a1193ac2a930e43f8666b85f",
+        "tomlkit/container.py": "8d4315ba9d10e7fbc5b5460d124cf27cb73ff66a31b4b4dfdb8a66cebe93fcb6",
+        "tomlkit/exceptions.py": "d5b58a0f077b65c93919b4d523380931f927c51a1a0752e570e900e598556e05",
+        "tomlkit/items.py": "a350210851d669f29353bfd8148e9379d5b64b4b45c5269d42b5ee87925ef03b",
+        "tomlkit/parser.py": "a74abeff54ea1222a5bc113c29a2e824a4cc4778ebabdad36b9e91d004c8b92f",
+        "tomlkit/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tomlkit/source.py": "2be326699043ae118d762fc4293ccdbf9e49d88f529af367cc9caf5bef45cefb",
+        "tomlkit/toml_document.py": "3824e45977773f9f04653e120fcfdd75cd58a6431aaad952e7fb2d1d306630e2",
+        "tomlkit/toml_file.py": "d14e26e415728ee41dd2dd2bfa653e92879fa976e69ec3dd00de8a7bbd56e5d0"
+      },
+      "changed": {
+        "tomlkit/container.py": "0a9e1bff7d82f0541085902d7ebfb6027cecab796afd2483f69d326aef5cf7e1",
+        "tomlkit/items.py": "d7c2d3d6790f835ec943785447f65824617b8651f81dc8b9e9b19db978693d4b"
+      },
+      "hidden_digest": "5a8c3cf4deb2e92eda8d17d59d09f87cfc4822a728a0366a831320b31256edb3",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_fallback",
+          "requirements_public/test_requirements.py::test_table"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_explicit_style_wins",
+          "hidden_tests/test_hidden.py::test_inline_entry"
+        ]
+      },
+      "original": {
+        "baseline_digest": "a164914dd1b154f25b581dad929d13d53d750ea893ab6f94560baba02a9046c4",
+        "tests_digest": "15a906411693ca4acb48471360e5be4f99cbd7d7a168fc61ff0530bb2d94771b",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "38035bab3cc00395a836cab4e4ff329790fe1be1c11a4fc0731fc395ae7d4978",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_fallback": "passed",
+            "requirements_public/test_requirements.py::test_table": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_explicit_style_wins": "passed",
+            "hidden_tests/test_hidden.py::test_inline_entry": "assertion"
+          }
+        },
+        "requirements": {
+          "table": "failed",
+          "fallback": "verified"
+        }
+      },
+      "reference": {
+        "baseline_digest": "a164914dd1b154f25b581dad929d13d53d750ea893ab6f94560baba02a9046c4",
+        "tests_digest": "15a906411693ca4acb48471360e5be4f99cbd7d7a168fc61ff0530bb2d94771b",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "03115183f27bb3f0db8b7d347618db890ce432dc0ffe8fc9a5d21d9e13c84826",
+        "candidate_digest": "a06e1bc28b04e10e2c5a7f6f124314eb632958b1cf24e53a09cd2f306d138b8f",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_fallback": "passed",
+            "requirements_public/test_requirements.py::test_table": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_explicit_style_wins": "passed",
+            "hidden_tests/test_hidden.py::test_inline_entry": "passed"
+          }
+        },
+        "requirements": {
+          "table": "verified",
+          "fallback": "verified"
+        }
+      }
+    },
+    "task_blind_10": {
+      "source": "https://github.com/pypa/installer/commit/fcc0d6f14f99974316c2e490cead07a9a0b7a6ac",
+      "case_sha256": "0743b98159912b3e67c49dd1ca84bb1edb92afbd327a8227c5e4ff937aebe3da",
+      "implementation_files": 1,
+      "checks": {
+        "acceptance/test_public.py": "83e57f06dd4e4b88439cfa9f25e0b015ff8415e6babd7d43166adf424dbd318a",
+        "requirements_public/test_requirements.py": "842777ec825ef2ca62c26395e999e43e0e612302d155ebda54555546b4d5b546",
+        "hidden_tests/test_hidden.py": "cc185b8c062da5c5c5edbaecff4618cc08b943bb2d3513f470ec41f105952c9a",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "0a1d06a6a839b6d6a63218b7a2b54a968d0bb510abe0d0a62881a49b3ac8fecf"
+      },
+      "production": {
+        "LICENSE": "37b8b9f2569892fa54406383d431169dbb2115980d78b7efba6eeae5664c484f",
+        "src/installer/__init__.py": "4567ad62ffe53e6eebd1f52cce90c6f19b4918d61796caf3c3831fa6f81ed7b1",
+        "src/installer/__main__.py": "5c1eae8dbc3f8f85598453cf66e3fdd68382dfe2d79159ba5630699e70910635",
+        "src/installer/_core.py": "e7cc47b6a93f3427abbf7ce79942796cb892a14f644bb0140789af340d2698a8",
+        "src/installer/_scripts/__init__.py": "222fa4998cbf4d2db71c35dfdd0530de947234ca4c66ca75c322f5d38875625f",
+        "src/installer/destinations.py": "92f40168439218e03a3802c6d27ab7caac4100a8b4e12a7ddc87cf59977e8558",
+        "src/installer/exceptions.py": "630c75d5da3447e70500b8a6731a6d93fae183b4756c36f8b010ae11b94d94be",
+        "src/installer/records.py": "5faba611a35e5ca97b3d2652d0eaca14530789b85b53925038a6ac14c8a5787a",
+        "src/installer/scripts.py": "6465a40a0a6d3084635aa7ccdf01136bcc1aa17c692343d37d63bd3dfa911e3b",
+        "src/installer/sources.py": "7430b4addb2a71536541ab0de0545edd59f329b0bf45f16cf3a0eaa54b0415bf",
+        "src/installer/utils.py": "bb9f45e8a03eb250a3797ef383173383a5bd814e5e6216da9737d4bdefe1ddf4"
+      },
+      "changed": {
+        "src/installer/__main__.py": "f17611f1e9f5055021aab2675f3503386a7470c56b3fb8d30d8241c21807a0e8"
+      },
+      "hidden_digest": "d1d2b34f63dcb0c0abb4f020ae4347309acfd07069260046e42da305a310704e",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_options",
+          "requirements_public/test_requirements.py::test_records"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_reverse_order_in_staging_root",
+          "hidden_tests/test_hidden.py::test_single_package_staging"
+        ]
+      },
+      "original": {
+        "baseline_digest": "33e683ee7c1fbec9dc2bfa27cba2f74fc189437466c3dee59d5b2ce218c1aa6c",
+        "tests_digest": "6cb97156b264f7d4df5a8d62f751d0c02ca644bd66896ba0abd6976886b21e28",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "e65fe4e50f99abb56d1c0bd1a9cc993f019213ec99ba59a336d38b0ff32ee9b8",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_options": "assertion",
+            "requirements_public/test_requirements.py::test_records": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_reverse_order_in_staging_root": "assertion",
+            "hidden_tests/test_hidden.py::test_single_package_staging": "passed"
+          }
+        },
+        "requirements": {
+          "records": "failed",
+          "options": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "33e683ee7c1fbec9dc2bfa27cba2f74fc189437466c3dee59d5b2ce218c1aa6c",
+        "tests_digest": "6cb97156b264f7d4df5a8d62f751d0c02ca644bd66896ba0abd6976886b21e28",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "1bc8f4f7e3f7e1bdc1b60f9e57ec40caa322917cd66ab75cc089115504a0d0fc",
+        "candidate_digest": "c16390842c11a030bfe02c8aed0686b5d5befbf07d773f8d6ad9c2fcc869d081",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_options": "passed",
+            "requirements_public/test_requirements.py::test_records": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_reverse_order_in_staging_root": "passed",
+            "hidden_tests/test_hidden.py::test_single_package_staging": "passed"
+          }
+        },
+        "requirements": {
+          "records": "verified",
+          "options": "verified"
+        }
+      }
+    },
+    "task_blind_11": {
+      "source": "https://github.com/python-attrs/attrs/commit/af9c510912ce604a94896cc35c27368d5baf6ae6",
+      "case_sha256": "c0681ea7021cec0ec0091ed8498eb1e9a94065d66ee1f60f6f493443102432e6",
+      "implementation_files": 1,
+      "checks": {
+        "acceptance/test_public.py": "71e65faf6ef2943b2218e2245a506dced9005c313deb80a848ea5a68af1e1379",
+        "requirements_public/test_requirements.py": "2e01ceb548659dba326766f0ca43c28ad1bcfcee17e9204fbc783dbfcb206419",
+        "hidden_tests/test_hidden.py": "7b31ea161486a40716935b640d1616f7fc18ec291e3cf02985b2c318162dd766",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "ada69c90e1b0e96634c4bfc103ad3af555afbf576f92b4e00c19c4c1b0dda0d9"
+      },
+      "production": {
+        "LICENSE": "882115c95dfc2af1eeb6714f8ec6d5cbcabf667caff8729f42420da63f714e9f",
+        "src/attr/__init__.py": "7ce608bedd5e192a90adee2e092dec256299d26c00b82f140faa9b6b9392f7f5",
+        "src/attr/__init__.pyi": "219933223bed6d1a8358690304817d75dd761600dadfbf4962adc61e754ebc54",
+        "src/attr/_cmp.py": "dcd9f54e3c659546225ff9c9a159c4917a0393484cd4360a8f90c4ec665ee22d",
+        "src/attr/_cmp.pyi": "53efd153f5193b23d4110cd713a44c61041c8e4651636e704c7f7db0dd2cecc3",
+        "src/attr/_compat.py": "c7483b88450e9c15490bbdb3c850a06f578aab2c52fbb7f62c69cdc99febf79b",
+        "src/attr/_config.py": "746ab7c51e9f819105e9406dfcbd13f9e507201e22e37911987d0fdbcb09570f",
+        "src/attr/_funcs.py": "231e481134dfcf9174d45fb5d8c17f0921689889f687c6faec4555cf6802b411",
+        "src/attr/_make.py": "2f523d40e00bdfddf701610b07ff69420bf4d1d0bd7d4018e080d580b4e4184f",
+        "src/attr/_next_gen.py": "050b42525cf08368161d3617050beb118067cc152b0ef3b9eeed0fcba5023e17",
+        "src/attr/_typing_compat.pyi": "5c33f9e13527f992a10fad9339079b9b3af0172a268540a8191a5c95be9a9510",
+        "src/attr/_version_info.py": "c3847e1580b734afe43241945899583f87150251fd1d1682fae9b77dc8d89073",
+        "src/attr/_version_info.pyi": "c7f3372f75ae07baff50b5c05a3c7de7db9d290e072c1f25fa1b1cd450c636f9",
+        "src/attr/converters.py": "1a50de3b33de4c581e0412db8fd1b9ec4cf994093af2e85200b45827f7b17bce",
+        "src/attr/converters.pyi": "a2b5366df7fe56341ada4303caf9cc415ef7a094f6591c90bb0e19475ca6d5b1",
+        "src/attr/exceptions.py": "6f8bcc6e7a10dd5a7059986aad88bfb2c5d508af28d9ce074124b4f5c49433da",
+        "src/attr/exceptions.pyi": "cd9abc6c2527280cbd983b41130e366613e1014207a1329e7434089c90fcf373",
+        "src/attr/filters.py": "64188a58ba774742df099b2aed7d75a67f565fc36c952db05cce23b272ce19cf",
+        "src/attr/filters.pyi": "dc9e411be753c65b41935ffe46e351507aefdaabb5bfcbf868334043bfe689f0",
+        "src/attr/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/attr/setters.py": "e7e75c4fadc640adf938d1334a07d70a46c1ee93e4691faabf5e669b83d54b34",
+        "src/attr/setters.pyi": "367564685535041e0907c13826e5f2af34d482fb4ca63f29df005d258eee8b1e",
+        "src/attr/validators.py": "d419d8193b98bd2b9c1842388eef913cd26d795cc6d1995f5a92625a84851d0f",
+        "src/attr/validators.pyi": "80cd59987681724c98588d848aba51373aa6dc1d7d730e48aba0782a7a3d6023",
+        "src/attrs/__init__.py": "47168064dc1888487e7dcbc72d936943f0d62a78bbdccfe3c443c47ed8aad597",
+        "src/attrs/__init__.pyi": "da057bf60f54c49a69192338f2101927a87f3076fbd1d66824bdf564d25e6582",
+        "src/attrs/converters.py": "f244258eb5707d24d1bbc20dc0493c488d1e1abce659fb6c4fbaccd04ab2a213",
+        "src/attrs/exceptions.py": "0020829a0d7dfaf0c56833d8f6f165d7df523d709030dfdb10db380c02e3ce6b",
+        "src/attrs/filters.py": "54e50c66e83db8453a754b80d1d1758c89d42b43cbddf2e03f45414b977e0831",
+        "src/attrs/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/attrs/setters.py": "78bd5889d6105774f687dfd2608652651d4501c1c66f54ee093cb41342efd925",
+        "src/attrs/validators.py": "c5ccbac03e53b5391d086d5fe1759ba1c3d23b47da06393921f5497cfe92523d"
+      },
+      "changed": {
+        "src/attr/validators.py": "9b7411cd94c036be1fd82e1e55d528160d753605d66a4f166ade2a4131a1bdcb"
+      },
+      "hidden_digest": "3f78530e2ad88463b616706bcc2a7ce877f2649fbfd5227fdf00425ee4ade734",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_exception",
+          "requirements_public/test_requirements.py::test_manual"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_shared_state",
+          "hidden_tests/test_hidden.py::test_validate_after_exit"
+        ]
+      },
+      "original": {
+        "baseline_digest": "750de2fd00c79a12e09246d3cd8f88c7c79b702a7fcccbdb61aaff38b100eb09",
+        "tests_digest": "9a5fcd85cb8fa67f78d8fe9c6467a32dd8a83d0468ff7af39e958ba531c40603",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "21abdb6d22d6d9501bd107950193cbc1f5372600da09702a0fe838b92eccb368",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_exception": "assertion",
+            "requirements_public/test_requirements.py::test_manual": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_shared_state": "assertion",
+            "hidden_tests/test_hidden.py::test_validate_after_exit": "passed"
+          }
+        },
+        "requirements": {
+          "manual": "failed",
+          "exception": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "750de2fd00c79a12e09246d3cd8f88c7c79b702a7fcccbdb61aaff38b100eb09",
+        "tests_digest": "9a5fcd85cb8fa67f78d8fe9c6467a32dd8a83d0468ff7af39e958ba531c40603",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "b95db4683855b59688b22fb6dc5f0433667a705e022bb88fce76bae4bbf5bee5",
+        "candidate_digest": "eb09164de8c36af4880dbbd7e7f26757b57d793025d856b0b13e26be6cf6fcaa",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_exception": "passed",
+            "requirements_public/test_requirements.py::test_manual": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_shared_state": "passed",
+            "hidden_tests/test_hidden.py::test_validate_after_exit": "passed"
+          }
+        },
+        "requirements": {
+          "manual": "verified",
+          "exception": "verified"
+        }
+      }
+    },
+    "task_blind_12": {
+      "source": "https://github.com/pypa/flit/commit/b7a4b876cca14b04872426a705710ddfbb66d425",
+      "case_sha256": "58c8392f2d3c5f7e540da506920141ccfcb9256ed8bb834e81f015f7520697d7",
+      "implementation_files": 4,
+      "checks": {
+        "acceptance/test_public.py": "0a9139d3feb580c069ec27d852811a63e28e34a8fccea481a11d3cfa53a4d24d",
+        "requirements_public/test_requirements.py": "90092e4d61b6d12704c644df3d5072da012e3c804cadb011e9d88e3965b4e478",
+        "hidden_tests/test_hidden.py": "9058e7fabb9bf62845e659a3119d627130a4fc66b6241c587a0f0812cf15da8c",
+        "pytest.ini": "f709debec1fbd43eacdce27eb0c7350e67ddb58c7fa38cf17ffa761b27412f60",
+        "task.json": "2655df68feaeb8870d6123280eced9e91c7c3eeda1c1a807b275a6d64ef857f2"
+      },
+      "production": {
+        "flit_core/LICENSE": "35b4f1dec512e617077fd6980dbb43ef8c2887adc5d0185edb4c04da175dd816",
+        "flit_core/README.rst": "eb38b523f100fb55dbee521dc04a3b4f17bfdf699090526b70be2c3e450614d4",
+        "flit_core/flit_core/__init__.py": "447f78dfaa8e84a1fd2842959bcf238bfc6d2ca8eb7a4d7633ced9eae7b48f02",
+        "flit_core/flit_core/_spdx_data.py": "3bd16642970fbdfe8afa73390e7e981802e5a81643661a5be6ec0420676bd326",
+        "flit_core/flit_core/buildapi.py": "f77466dee9c9250803c86f0b214277a15c19f2fa1957313d7ee8440882e30cce",
+        "flit_core/flit_core/common.py": "56459b1c799936a4a5276c61ca03bec6d1681ed3ec79fee15e715efc3f665280",
+        "flit_core/flit_core/config.py": "cb4b38e4891503b28a457a0986b57dca0504f8d29c61f140f5c59f52d2f9bbe2",
+        "flit_core/flit_core/sdist.py": "50adaf01b61b17b1da365e42765245e0a4abcad91424f582031fb2e532790bc7",
+        "flit_core/flit_core/vendor/README": "1ab2d42f0678d8944bac2ab69cbc314ed87e6309615039da7218c00e678c8af9",
+        "flit_core/flit_core/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "flit_core/flit_core/vendor/tomli-1.2.3.dist-info/LICENSE": "b80816b0d530b8accb4c2211783790984a6e3b61922c2b5ee92f3372ab2742fe",
+        "flit_core/flit_core/vendor/tomli-1.2.3.dist-info/METADATA": "38a18409902cc963ef4dee4b68f479f813067a61d0e973d32f89247bfb51877b",
+        "flit_core/flit_core/vendor/tomli/__init__.py": "a7c465f4e4218abd28984c019034a8fd11c1b8df7d6ffad4aa80e321615ea701",
+        "flit_core/flit_core/vendor/tomli/_parser.py": "9fa7872313e1e4d61bb3e125479eaa602979fed48f96d88d3a18a438b79c0159",
+        "flit_core/flit_core/vendor/tomli/_re.py": "2232989ec8442640345ee90e4637e2d3b7241918e207e5dd84baa7db29793f93",
+        "flit_core/flit_core/vendor/tomli/_types.py": "6f599abd82d460b073d043f6943acc54ce8419515eaafc62aa44b4de35cd06fb",
+        "flit_core/flit_core/vendor/tomli/py.typed": "f0f8f2675695a10a5156fb7bd66bafbaae6a13e8d315990af862c792175e6e67",
+        "flit_core/flit_core/versionno.py": "8f6173cce589bb519e00efc25a7c9a014849c3d5a75e5dc92f05547f9949e336",
+        "flit_core/flit_core/wheel.py": "b0ace368022d86469692b9b55538972582061d9dc6affa69df389a28c262035b",
+        "flit_core/pyproject.toml": "6c0f385144057941f8e767219f5e32b26ceb92c1bf8af8cb60bf77d6261b67d7"
+      },
+      "changed": {
+        "flit_core/flit_core/buildapi.py": "7dd120ff74fdfeb299a90c3a133ab9b8f3b2804d0145495d9c123e8990708b92",
+        "flit_core/flit_core/common.py": "aed23bb8a1839b1996248d05896d634c0613262102b77609df9bebca4f3cf47f",
+        "flit_core/flit_core/config.py": "70ccd12c6023bb4271b825b58b8b7433dc0f8ff19141dd5e6240104008ba0a73",
+        "flit_core/flit_core/sdist.py": "acf5f54135f8883f9a7fca87db557358adce6cd1d06de37866346d54aea44780"
+      },
+      "hidden_digest": "925de4b13554d8ce610b7ba530bec2b455c7d24983dda0d390fa43209c78d231",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_archive",
+          "requirements_public/test_requirements.py::test_prepare"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_dynamic_metadata",
+          "hidden_tests/test_hidden.py::test_top_level_stubs"
+        ]
+      },
+      "original": {
+        "baseline_digest": "167294086fc4f1e50c3e57ae2ea50cf5464b3d7bdaaf52ce93248cfdf11c2b74",
+        "tests_digest": "18b31fd1d6b18d6c5fbd899fd0b3942a65ff9a17b51a9e03b28458656e425ffe",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "1996d978b340d0851ef64eab931060cbba7b983ed67bcebf076a93a5a9337e9f",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_archive": "assertion",
+            "requirements_public/test_requirements.py::test_prepare": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_dynamic_metadata": "passed",
+            "hidden_tests/test_hidden.py::test_top_level_stubs": "assertion"
+          }
+        },
+        "requirements": {
+          "prepare": "failed",
+          "archive": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "167294086fc4f1e50c3e57ae2ea50cf5464b3d7bdaaf52ce93248cfdf11c2b74",
+        "tests_digest": "18b31fd1d6b18d6c5fbd899fd0b3942a65ff9a17b51a9e03b28458656e425ffe",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "134ce92d68622da66ed4bed7a2c11daea99b077ec745724b0783dd3fcb1f5060",
+        "candidate_digest": "6a851ef925bd235f396c4ac6625123e7bd9b025beee61039913d300a6d7b6bd3",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_archive": "passed",
+            "requirements_public/test_requirements.py::test_prepare": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_dynamic_metadata": "passed",
+            "hidden_tests/test_hidden.py::test_top_level_stubs": "passed"
+          }
+        },
+        "requirements": {
+          "prepare": "verified",
+          "archive": "verified"
+        }
+      }
+    },
+    "task_blind_13": {
+      "source": "https://github.com/python-poetry/tomlkit/commit/669d4d625168998312f733a34bcb93d870a39d5a",
+      "case_sha256": "7fff94570341ad5bd8cf9198735c346ad36bb06befa816694570a59e833ab633",
+      "implementation_files": 3,
+      "checks": {
+        "acceptance/test_public.py": "8dcd608a83315fb373bd8ad2816cb1ae8c4215b864f55692a7906649d3a47674",
+        "requirements_public/test_requirements.py": "8e25588c7e470f40eeb1061ba502dc54753d280d278e8b29f0c44b9db06ba8c0",
+        "hidden_tests/test_hidden.py": "2c57c8a80815c1a0148bf6b7dd9424ea10e953fe868935c73c30d36e51dc0f1e",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "d8da568cede4fab9fd364ef0df4e4ab9d1704694a71e4993cff7852866e545b8"
+      },
+      "production": {
+        "LICENSE": "f2f9b460ba719da6626add264d3782f275a4ff7aab677beda08b330911e23adb",
+        "tomlkit/__init__.py": "2a4876d4ff9d0050d76808f1cc06a6be09228127abf5b99c5ce6bdb307d7ed7d",
+        "tomlkit/_compat.py": "7a1521d5d7466e4e9f65cfd586de32fa6c87abef5c20ad14558063efd5c790e4",
+        "tomlkit/_types.py": "0611c08906a898981bfcd5511e777c50c656e9940ca4c20bddf7ddeae2486853",
+        "tomlkit/_utils.py": "e1d1c1bcd7c013171233cb5a53d375d42706319330fe240e4876633053301585",
+        "tomlkit/api.py": "1cba61ada581d0bc9df01e81183213257decb0a3a1193ac2a930e43f8666b85f",
+        "tomlkit/container.py": "f4d996a0ccd906395335b38da3aa1fa26e464cc219d005d52bfb4aa84f6ff43d",
+        "tomlkit/exceptions.py": "d5b58a0f077b65c93919b4d523380931f927c51a1a0752e570e900e598556e05",
+        "tomlkit/items.py": "f2a3903c1cb20c598e6371456e94c13858e7036582dd1e77571618c80159909f",
+        "tomlkit/parser.py": "a74abeff54ea1222a5bc113c29a2e824a4cc4778ebabdad36b9e91d004c8b92f",
+        "tomlkit/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tomlkit/source.py": "2be326699043ae118d762fc4293ccdbf9e49d88f529af367cc9caf5bef45cefb",
+        "tomlkit/toml_document.py": "3824e45977773f9f04653e120fcfdd75cd58a6431aaad952e7fb2d1d306630e2",
+        "tomlkit/toml_file.py": "d14e26e415728ee41dd2dd2bfa653e92879fa976e69ec3dd00de8a7bbd56e5d0"
+      },
+      "changed": {
+        "tomlkit/_utils.py": "68bc1d4ea3beec8847e6e42433e1985e5f3d527e8ee09de8965201927a946883",
+        "tomlkit/api.py": "6f735c929a1294e947b58b0dad467182bc337312f4f5d1999b9bef4f42fc9937",
+        "tomlkit/items.py": "badacf61430f529868c84ded8de3225a07afc703430884aba8b55d106ea9ad66"
+      },
+      "hidden_digest": "14bd0d45816f27c940b3b72cec47f64c7c82c5be4c8ffc07280d00b0e7ff205f",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_array",
+          "requirements_public/test_requirements.py::test_item"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_comments_remain_parseable",
+          "hidden_tests/test_hidden.py::test_disallowed_characters"
+        ]
+      },
+      "original": {
+        "baseline_digest": "25edd2d6c59bebb7a9542e38d15e831593c3d7bd764e1a7b52c6cd87e66aacfd",
+        "tests_digest": "30d712d9e108f43459b40611b8cc4952c9d85ccfdba9b438733d5c18f061ca2b",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "b8a82b043e62f179389a7809b8490fb18f357b7f46c8b4ab74017e38dae8d83e",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_array": "assertion",
+            "requirements_public/test_requirements.py::test_item": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_comments_remain_parseable": "passed",
+            "hidden_tests/test_hidden.py::test_disallowed_characters": "assertion"
+          }
+        },
+        "requirements": {
+          "item": "failed",
+          "array": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "25edd2d6c59bebb7a9542e38d15e831593c3d7bd764e1a7b52c6cd87e66aacfd",
+        "tests_digest": "30d712d9e108f43459b40611b8cc4952c9d85ccfdba9b438733d5c18f061ca2b",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "53481c2f84ef9880b2b89171aa25be88e88627aa9d8b0a96043c1ffea804b486",
+        "candidate_digest": "fbf5dac23d8e9c2975383f19dc8ce7376af9d2fd49a81c7c5a065358742e7147",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_array": "passed",
+            "requirements_public/test_requirements.py::test_item": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_comments_remain_parseable": "passed",
+            "hidden_tests/test_hidden.py::test_disallowed_characters": "passed"
+          }
+        },
+        "requirements": {
+          "item": "verified",
+          "array": "verified"
+        }
+      }
+    },
+    "task_blind_14": {
+      "source": "https://github.com/pypa/flit/commit/666e3c2aa432d3d9e97a0a30dae2c675d8b12855",
+      "case_sha256": "f41d22a606b59236254df31953092b3d4ecdab4d4acc83b92accfe3861a33859",
+      "implementation_files": 1,
+      "checks": {
+        "acceptance/test_public.py": "afec9d7282108738b17e819d9bc861bb3ccb31fb9883181260c11b53a10eadea",
+        "requirements_public/test_requirements.py": "0e01077a1bddcae7b695345fc35a9d376c97e83fb830a60b0fbcbc70c1fcce8e",
+        "hidden_tests/test_hidden.py": "0598c9e59a4769aab3b6492c32a6256577593b6e2b1a1008d9537fbc41443952",
+        "pytest.ini": "f709debec1fbd43eacdce27eb0c7350e67ddb58c7fa38cf17ffa761b27412f60",
+        "task.json": "397318c747ebe4f2f1d55dda01654fc15288c06bb51d67db134709daf83f732a"
+      },
+      "production": {
+        "flit_core/LICENSE": "35b4f1dec512e617077fd6980dbb43ef8c2887adc5d0185edb4c04da175dd816",
+        "flit_core/README.rst": "eb38b523f100fb55dbee521dc04a3b4f17bfdf699090526b70be2c3e450614d4",
+        "flit_core/flit_core/__init__.py": "5ad7d05b3e9455d138bcf938f850770db81586e7ebe1383340946f34f1e89a90",
+        "flit_core/flit_core/_spdx_data.py": "3bd16642970fbdfe8afa73390e7e981802e5a81643661a5be6ec0420676bd326",
+        "flit_core/flit_core/buildapi.py": "7dd120ff74fdfeb299a90c3a133ab9b8f3b2804d0145495d9c123e8990708b92",
+        "flit_core/flit_core/common.py": "5ca34381864d6f5915c0bd079a0e04a370cbcb4f765dd13f994e71a6215747f3",
+        "flit_core/flit_core/config.py": "785bc3526a57dc286018eecb907ae3af6c91655335c5699ffea8f7fafa1fe8d7",
+        "flit_core/flit_core/sdist.py": "b3f7b5090e35c9faa3759081b1783c149bf412ec3aa5d522fc43df913cb2a54c",
+        "flit_core/flit_core/vendor/README": "1ab2d42f0678d8944bac2ab69cbc314ed87e6309615039da7218c00e678c8af9",
+        "flit_core/flit_core/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "flit_core/flit_core/vendor/tomli-1.2.3.dist-info/LICENSE": "b80816b0d530b8accb4c2211783790984a6e3b61922c2b5ee92f3372ab2742fe",
+        "flit_core/flit_core/vendor/tomli-1.2.3.dist-info/METADATA": "38a18409902cc963ef4dee4b68f479f813067a61d0e973d32f89247bfb51877b",
+        "flit_core/flit_core/vendor/tomli/__init__.py": "a7c465f4e4218abd28984c019034a8fd11c1b8df7d6ffad4aa80e321615ea701",
+        "flit_core/flit_core/vendor/tomli/_parser.py": "9fa7872313e1e4d61bb3e125479eaa602979fed48f96d88d3a18a438b79c0159",
+        "flit_core/flit_core/vendor/tomli/_re.py": "2232989ec8442640345ee90e4637e2d3b7241918e207e5dd84baa7db29793f93",
+        "flit_core/flit_core/vendor/tomli/_types.py": "6f599abd82d460b073d043f6943acc54ce8419515eaafc62aa44b4de35cd06fb",
+        "flit_core/flit_core/vendor/tomli/py.typed": "f0f8f2675695a10a5156fb7bd66bafbaae6a13e8d315990af862c792175e6e67",
+        "flit_core/flit_core/versionno.py": "8f6173cce589bb519e00efc25a7c9a014849c3d5a75e5dc92f05547f9949e336",
+        "flit_core/flit_core/wheel.py": "b0ace368022d86469692b9b55538972582061d9dc6affa69df389a28c262035b",
+        "flit_core/pyproject.toml": "e02bcd5a07994482f389ec8cb43d99387119ddd493932532fcf86ddc617dbdab"
+      },
+      "changed": {
+        "flit_core/flit_core/common.py": "9f81c685d7f7b1c01d9b99cfa2db2e1b25db4da4efa0a325bddac593c842291b"
+      },
+      "hidden_digest": "d4a4f3d3e913eb2f2247abf14206efa96ea75f37ae19e0621ac1c2c069f58256",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_description",
+          "requirements_public/test_requirements.py::test_namespaces"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_editable_retains_distribution_identity",
+          "hidden_tests/test_hidden.py::test_single_namespace_without_a_readme"
+        ]
+      },
+      "original": {
+        "baseline_digest": "a0880902abe96d77d4f4d530a3ea71ae8b62b647a1401875b505416c1d97c248",
+        "tests_digest": "c356358d8854cecc74661fb1e4c592575412ceda9188684674f43a1edc5fd544",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "fee12f803f2d11d74f587f22cc2989f965edf8c500123ade4e8e1ed54f9c6cbd",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_description": "assertion",
+            "requirements_public/test_requirements.py::test_namespaces": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_editable_retains_distribution_identity": "passed",
+            "hidden_tests/test_hidden.py::test_single_namespace_without_a_readme": "assertion"
+          }
+        },
+        "requirements": {
+          "description": "failed",
+          "namespaces": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "a0880902abe96d77d4f4d530a3ea71ae8b62b647a1401875b505416c1d97c248",
+        "tests_digest": "c356358d8854cecc74661fb1e4c592575412ceda9188684674f43a1edc5fd544",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "d64ad323f1a13c17440ed2758429f4f255b62979112b7b3fa152b283e3f69e3b",
+        "candidate_digest": "63603094f7a16d21a4bc354be42c978e434d3cf96ccef125792d0c40a801549b",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_description": "passed",
+            "requirements_public/test_requirements.py::test_namespaces": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_editable_retains_distribution_identity": "passed",
+            "hidden_tests/test_hidden.py::test_single_namespace_without_a_readme": "passed"
+          }
+        },
+        "requirements": {
+          "description": "verified",
+          "namespaces": "verified"
+        }
+      }
+    },
+    "task_blind_15": {
+      "source": "https://github.com/python-attrs/attrs/commit/862696afb52fb7c0d47d45e05ec4feb844c11001",
+      "case_sha256": "af4e609cb11221ca06dc28b49f18c9c44c3742017f26c707a52bfcc66a1f0e68",
+      "implementation_files": 1,
+      "checks": {
+        "acceptance/test_public.py": "db514e91f0d03ea047ba1cdee30a3a2eb39a445901ec0f447b001b35378967fb",
+        "requirements_public/test_requirements.py": "0952685ef7e20f1e578e8af610c966a99aaa924d0a856d3fa64d1cac70f673d5",
+        "hidden_tests/test_hidden.py": "08735b8425816bd891e7a12753f84df1f4e9d714a3ece4a761a67c787dee7f17",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "a31572691ee475b5b19f7f424604f38f463a04bf2e9be045ba8f824e30834c35"
+      },
+      "production": {
+        "LICENSE": "882115c95dfc2af1eeb6714f8ec6d5cbcabf667caff8729f42420da63f714e9f",
+        "src/attr/__init__.py": "7ce608bedd5e192a90adee2e092dec256299d26c00b82f140faa9b6b9392f7f5",
+        "src/attr/__init__.pyi": "219933223bed6d1a8358690304817d75dd761600dadfbf4962adc61e754ebc54",
+        "src/attr/_cmp.py": "dcd9f54e3c659546225ff9c9a159c4917a0393484cd4360a8f90c4ec665ee22d",
+        "src/attr/_cmp.pyi": "53efd153f5193b23d4110cd713a44c61041c8e4651636e704c7f7db0dd2cecc3",
+        "src/attr/_compat.py": "c7483b88450e9c15490bbdb3c850a06f578aab2c52fbb7f62c69cdc99febf79b",
+        "src/attr/_config.py": "746ab7c51e9f819105e9406dfcbd13f9e507201e22e37911987d0fdbcb09570f",
+        "src/attr/_funcs.py": "231e481134dfcf9174d45fb5d8c17f0921689889f687c6faec4555cf6802b411",
+        "src/attr/_make.py": "a36303438160cc6888d5af0c24cd7e53571ad9cc569d9da48d02ebdf58466f71",
+        "src/attr/_next_gen.py": "050b42525cf08368161d3617050beb118067cc152b0ef3b9eeed0fcba5023e17",
+        "src/attr/_typing_compat.pyi": "5c33f9e13527f992a10fad9339079b9b3af0172a268540a8191a5c95be9a9510",
+        "src/attr/_version_info.py": "c3847e1580b734afe43241945899583f87150251fd1d1682fae9b77dc8d89073",
+        "src/attr/_version_info.pyi": "c7f3372f75ae07baff50b5c05a3c7de7db9d290e072c1f25fa1b1cd450c636f9",
+        "src/attr/converters.py": "1a50de3b33de4c581e0412db8fd1b9ec4cf994093af2e85200b45827f7b17bce",
+        "src/attr/converters.pyi": "a2b5366df7fe56341ada4303caf9cc415ef7a094f6591c90bb0e19475ca6d5b1",
+        "src/attr/exceptions.py": "1d116ae22c9b9afefe0dc670ca397a3357ae33661e2552bf845c6e6811809e02",
+        "src/attr/exceptions.pyi": "cd9abc6c2527280cbd983b41130e366613e1014207a1329e7434089c90fcf373",
+        "src/attr/filters.py": "64188a58ba774742df099b2aed7d75a67f565fc36c952db05cce23b272ce19cf",
+        "src/attr/filters.pyi": "dc9e411be753c65b41935ffe46e351507aefdaabb5bfcbf868334043bfe689f0",
+        "src/attr/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/attr/setters.py": "e7e75c4fadc640adf938d1334a07d70a46c1ee93e4691faabf5e669b83d54b34",
+        "src/attr/setters.pyi": "367564685535041e0907c13826e5f2af34d482fb4ca63f29df005d258eee8b1e",
+        "src/attr/validators.py": "d419d8193b98bd2b9c1842388eef913cd26d795cc6d1995f5a92625a84851d0f",
+        "src/attr/validators.pyi": "7ed996de6e0a277a507085c08fe05e8d3ec163865faab0b51bee56ed7be83ddb",
+        "src/attrs/__init__.py": "47168064dc1888487e7dcbc72d936943f0d62a78bbdccfe3c443c47ed8aad597",
+        "src/attrs/__init__.pyi": "da057bf60f54c49a69192338f2101927a87f3076fbd1d66824bdf564d25e6582",
+        "src/attrs/converters.py": "f244258eb5707d24d1bbc20dc0493c488d1e1abce659fb6c4fbaccd04ab2a213",
+        "src/attrs/exceptions.py": "0020829a0d7dfaf0c56833d8f6f165d7df523d709030dfdb10db380c02e3ce6b",
+        "src/attrs/filters.py": "54e50c66e83db8453a754b80d1d1758c89d42b43cbddf2e03f45414b977e0831",
+        "src/attrs/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/attrs/setters.py": "78bd5889d6105774f687dfd2608652651d4501c1c66f54ee093cb41342efd925",
+        "src/attrs/validators.py": "c5ccbac03e53b5391d086d5fe1759ba1c3d23b47da06393921f5497cfe92523d"
+      },
+      "changed": {
+        "src/attr/_make.py": "2f523d40e00bdfddf701610b07ff69420bf4d1d0bd7d4018e080d580b4e4184f"
+      },
+      "hidden_digest": "f581079e72e8f55240a4904f19f13cb514059d94fa1bd7c88714e4c4899139e9",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_automatic",
+          "requirements_public/test_requirements.py::test_explicit"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_explicit_constructor_parameter",
+          "hidden_tests/test_hidden.py::test_transform_by_alias"
+        ]
+      },
+      "original": {
+        "baseline_digest": "ecd122c5fdf87a0e974fbf87cbed5b552a598b81551bfdf7db0164ace5d2dd7f",
+        "tests_digest": "e2311407fad719fb9fa5ae6eff7194f1e6584fc3e773537d55400649124b4050",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "5fb9e607a8a6bd2c26013a134c5a998611f8b5ff15f85cdc2773106b7c9a8325",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_automatic": "assertion",
+            "requirements_public/test_requirements.py::test_explicit": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_explicit_constructor_parameter": "passed",
+            "hidden_tests/test_hidden.py::test_transform_by_alias": "assertion"
+          }
+        },
+        "requirements": {
+          "automatic": "failed",
+          "explicit": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "ecd122c5fdf87a0e974fbf87cbed5b552a598b81551bfdf7db0164ace5d2dd7f",
+        "tests_digest": "e2311407fad719fb9fa5ae6eff7194f1e6584fc3e773537d55400649124b4050",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "54d561affb19d78a47d0eac96524b97bbc5f54c60a0cfe26551162ea26c2d758",
+        "candidate_digest": "600eabf740eddda06cc69df5adf07b95f88a07e225ad9ce3b563f8b961c79e6e",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_automatic": "passed",
+            "requirements_public/test_requirements.py::test_explicit": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_explicit_constructor_parameter": "passed",
+            "hidden_tests/test_hidden.py::test_transform_by_alias": "passed"
+          }
+        },
+        "requirements": {
+          "automatic": "verified",
+          "explicit": "verified"
+        }
+      }
+    },
+    "task_blind_16": {
+      "source": "https://github.com/pypa/installer/commit/7f25a1adbf76532fc20b7e55d2869a4607fd20d0",
+      "case_sha256": "ab0341c8d3c5a5369e63289ca7b4094fd3a31b19ad0611281e532e14ebce13c8",
+      "implementation_files": 4,
+      "checks": {
+        "acceptance/test_public.py": "5f5b83ad4194baf2d13e141f3e7a48132bd2b6aaea733a170de67e4aa6ecbfa2",
+        "requirements_public/test_requirements.py": "014ae08715400f573f4cee3357acf01a2921281165a23d911bfc4741d01c9a9d",
+        "hidden_tests/test_hidden.py": "e6a852786d784fbc7e47c6dd33830ddf1bcea0da0bacbf67e1b98b7e04ce1b85",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "6f07341abef5d34857aa918995f0779fd940d50bab3cf9112ad08729bf9b7835"
+      },
+      "production": {
+        "LICENSE": "37b8b9f2569892fa54406383d431169dbb2115980d78b7efba6eeae5664c484f",
+        "src/installer/__init__.py": "690d85a89a1649b545065fe4a3cea67ca23cbca9219c7d9e90b53593c0458640",
+        "src/installer/_core.py": "c529dea00ba86d80a67ca4b6d19ba582e218b00b94598d168df2d4aee4b1733c",
+        "src/installer/_scripts/__init__.py": "222fa4998cbf4d2db71c35dfdd0530de947234ca4c66ca75c322f5d38875625f",
+        "src/installer/destinations.py": "f37407a53a1c89929e45f30d5c39c54a142f9f55fc2306e7ccace2cb40e5bed4",
+        "src/installer/exceptions.py": "630c75d5da3447e70500b8a6731a6d93fae183b4756c36f8b010ae11b94d94be",
+        "src/installer/records.py": "62f66504e29875713ce91a34d38abdd22dbf635ff0824f629fae78826076e9d9",
+        "src/installer/scripts.py": "0be3309184ca75d9303c9e8e015b83fd45ebf37618625e83c19b730fe76eb2f6",
+        "src/installer/sources.py": "f68e62da6ce5d9c35cd8ae744e12c2222402195b6dcf767402e41d3d4c687861",
+        "src/installer/utils.py": "fd178cccfb5ca1d5100bae619e356b5cc1528f38f42df023e24c5012fab49e28"
+      },
+      "changed": {
+        "src/installer/_core.py": "55ded0344238e5fd042677c58107fa0e999f99dd54502ef9b08988ec4537553e",
+        "src/installer/destinations.py": "afe160a91d266c4ddd71a024883f3ba72de5a2e94eb6bfd91de634fb3308ebc9",
+        "src/installer/sources.py": "4ac7d9ad517231913c750ed8500908e2eb4fcd7b1d4175e8b3cbd85b6175b8a0",
+        "src/installer/utils.py": "dfbaf615b764af7674d8afa8358fc870999e1c1653ad92194af813fc642ff70e"
+      },
+      "hidden_digest": "254bf7ab7d129855b3285c72dd1dc28de696e3f91a815b3f9912bacd8621296e",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_plain",
+          "requirements_public/test_requirements.py::test_scripts"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_data_tool_outside_site_packages",
+          "hidden_tests/test_hidden.py::test_standard_package_metadata"
+        ]
+      },
+      "original": {
+        "baseline_digest": "0994f6142dcffe750b26f6031dfc4e7ae37a951adf71b3b753cd85989c06471d",
+        "tests_digest": "084a3faf1ee4bb5d1bb91caa3ac16043d06ec6d4ede8a6d9bb19ee9eb5f24fd9",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "c916d8c0cdb9bc05d640c1cb3c3f286c8758d30442bcf84a106b63247566cef3",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_plain": "passed",
+            "requirements_public/test_requirements.py::test_scripts": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_data_tool_outside_site_packages": "assertion",
+            "hidden_tests/test_hidden.py::test_standard_package_metadata": "passed"
+          }
+        },
+        "requirements": {
+          "scripts": "failed",
+          "plain": "verified"
+        }
+      },
+      "reference": {
+        "baseline_digest": "0994f6142dcffe750b26f6031dfc4e7ae37a951adf71b3b753cd85989c06471d",
+        "tests_digest": "084a3faf1ee4bb5d1bb91caa3ac16043d06ec6d4ede8a6d9bb19ee9eb5f24fd9",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "b9d7d31e889b49bcf006cf357435316348b20d90d60ff9b7bca55309c8ac724a",
+        "candidate_digest": "cc1dcdef363dcda56a76c33e812724ae5449a5eb938c5a68a11673ba8a63bc7d",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_plain": "passed",
+            "requirements_public/test_requirements.py::test_scripts": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_data_tool_outside_site_packages": "passed",
+            "hidden_tests/test_hidden.py::test_standard_package_metadata": "passed"
+          }
+        },
+        "requirements": {
+          "scripts": "verified",
+          "plain": "verified"
+        }
+      }
+    },
+    "task_blind_17": {
+      "source": "https://github.com/marshmallow-code/marshmallow/commit/d2a0cdb73807b2b28217850ee54edc29171e49cb",
+      "case_sha256": "8a32e5b157091b1455604d04b4a4ce92932c402f103f0b6cdee6aca180ee02b6",
+      "implementation_files": 2,
+      "checks": {
+        "acceptance/test_public.py": "2130047b30e978eb7bacf9289faff74a2544ddbc5b1b492242c923e802df483f",
+        "requirements_public/test_requirements.py": "2a4d84308795616e1f2d4e13674fcfad75d3a8ddb0294af2380b492cf6ad99f6",
+        "hidden_tests/test_hidden.py": "25c31de31437cedae0193feee52876377de11220bb424bc4b087cf8073f1b032",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "334d02c40ec243082017ad398e6a189df06949b5a57fbb0eabfa312d927ee0c9"
+      },
+      "production": {
+        "LICENSE": "759dc79c383ad79340c6e41f712e80407fe0d2cb3cbaad1ed98aa9c3e28a602c",
+        "NOTICE": "136504a775edb2c343eec9cc09b8380d8ef042d0ac6808bfa8e17dfcdd7e531b",
+        "src/marshmallow/__init__.py": "57fb35491eb83c78c31d4442701baf25ef75903ab161cffe4d434012bfab20ae",
+        "src/marshmallow/base.py": "61fdc2111b5cbd987b68651bfbed0efae0991b2fc962af7cfabb44f6c2a58ff7",
+        "src/marshmallow/class_registry.py": "5069e316584f4d79904f832627a65a7b4ad7a104d3676a17cc7f736aed682c4d",
+        "src/marshmallow/decorators.py": "1bd5de58048bbf46967e6b83145d2f98cfea77abf95091cd59ede9230a3ff295",
+        "src/marshmallow/error_store.py": "03b03180b330f5f7d299ac511f8c77c1c05689bc7e0ee187e0bc120e9567e742",
+        "src/marshmallow/exceptions.py": "51afa8601d2a5e2d0b700652fddaa25dea1847bda68ca064ac5034ed4abacedb",
+        "src/marshmallow/fields.py": "ee4be72c91a7c0915a348cfdb19dad92bfa45e4686e6722aefc48ba4c674e3c9",
+        "src/marshmallow/orderedset.py": "0b66801bac357da20bd698629db025b5b7b701402717930dea7edfcc448d0e12",
+        "src/marshmallow/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/marshmallow/schema.py": "c09c2528aa750ddfc9204b57dc6a0ead2a1bb7f96632af69feaa85d415c9fdaf",
+        "src/marshmallow/types.py": "451429cfdd0fcb028788d7c5a61375a44e4e8fa2fb3b694e6cd8fde72cb199fe",
+        "src/marshmallow/utils.py": "6389771a573c857c1ca957a23135188eb2bcbaca90c259806c4a853b93df1503",
+        "src/marshmallow/validate.py": "68c4203e23136a5632e4d65a25bcd46a85547205c96b458e6a2c9dca2c1b3482",
+        "src/marshmallow/warnings.py": "bc742eec096eb96a8b86f970e67a17b5659bc9ad77cc35d8e8931a552533983b"
+      },
+      "changed": {
+        "src/marshmallow/fields.py": "ff49a02eb1c8b4ed1a50b8199ad3c0c1b6df90a6b42629491deb67400757711a",
+        "src/marshmallow/utils.py": "d03017d830e284a92bd21ee3db597468e0c5a2811dee0f1c268ab072206675ca"
+      },
+      "hidden_digest": "e365359172adf22a31b878a973395d142c558beee2ef4f1cd580aa680b6b43ab",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_boundary",
+          "requirements_public/test_requirements.py::test_floor"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_extremes_across_units",
+          "hidden_tests/test_hidden.py::test_unit_options"
+        ]
+      },
+      "original": {
+        "baseline_digest": "950dad9858b88ab5c6306fe7853bb586ebd6f31917be101a0c8bba1c48655e66",
+        "tests_digest": "ee8678c8461180b7871373370cffed3713f825de8ec50366377ace27d76bf98a",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "698dc1e845cef0e7e88426559f9e687e5a32420dc2384acd5da617946db2b57a",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_boundary": "assertion",
+            "requirements_public/test_requirements.py::test_floor": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_extremes_across_units": "assertion",
+            "hidden_tests/test_hidden.py::test_unit_options": "passed"
+          }
+        },
+        "requirements": {
+          "floor": "failed",
+          "boundary": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "950dad9858b88ab5c6306fe7853bb586ebd6f31917be101a0c8bba1c48655e66",
+        "tests_digest": "ee8678c8461180b7871373370cffed3713f825de8ec50366377ace27d76bf98a",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "f1211356dd2702cdb5c1e56c708b4ab0b9f771abdcde93095d21880d8bfe7c17",
+        "candidate_digest": "489df31b94b7d56291c8ee41fbe70359d76bc1f46cb6b49d290552797080c5d4",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_boundary": "passed",
+            "requirements_public/test_requirements.py::test_floor": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_extremes_across_units": "passed",
+            "hidden_tests/test_hidden.py::test_unit_options": "passed"
+          }
+        },
+        "requirements": {
+          "floor": "verified",
+          "boundary": "verified"
+        }
+      }
+    },
+    "task_blind_18": {
+      "source": "https://github.com/pypa/installer/commit/0b003fab8e86fcf569ab7a6cbf9cf19b3a08f3f1",
+      "case_sha256": "dc7222c2e787cd4bbf3d68ef26c9b9c537ca73417962755c0acdf4abc2806a1f",
+      "implementation_files": 2,
+      "checks": {
+        "acceptance/test_public.py": "0c4c87a774a95e75fd7c81c7091fdb41cfe6270eec534645c963ff3f6d0b5f09",
+        "requirements_public/test_requirements.py": "71ef03586e724c28a77ef3ce4b47c61dcb17d6c1d5323d7b0e1e419bc0b16c0a",
+        "hidden_tests/test_hidden.py": "fe6150544d48ead891cf98d7ba92e3ebccc47edade3439a09825425bcc33939c",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "4eb9549fab48e58e293d6fb96daba02cf64575599b9ccc7f94d33ec68e1deed5"
+      },
+      "production": {
+        "LICENSE": "37b8b9f2569892fa54406383d431169dbb2115980d78b7efba6eeae5664c484f",
+        "src/installer/__init__.py": "4567ad62ffe53e6eebd1f52cce90c6f19b4918d61796caf3c3831fa6f81ed7b1",
+        "src/installer/__main__.py": "f17611f1e9f5055021aab2675f3503386a7470c56b3fb8d30d8241c21807a0e8",
+        "src/installer/_core.py": "e7cc47b6a93f3427abbf7ce79942796cb892a14f644bb0140789af340d2698a8",
+        "src/installer/_scripts/__init__.py": "222fa4998cbf4d2db71c35dfdd0530de947234ca4c66ca75c322f5d38875625f",
+        "src/installer/destinations.py": "cc8ff18053d90fa3ce62ff8566e62a16c1b65de11491d617e143c3dbd287df23",
+        "src/installer/exceptions.py": "630c75d5da3447e70500b8a6731a6d93fae183b4756c36f8b010ae11b94d94be",
+        "src/installer/records.py": "e7db3443d975df805b1b5b1b0e6b351ad8c4626182839f88d65ad46e680c8b87",
+        "src/installer/scripts.py": "6ee3278dfb110d566b079ff973f530c795bfdda60620ef2bf8ad48af543f6895",
+        "src/installer/sources.py": "7430b4addb2a71536541ab0de0545edd59f329b0bf45f16cf3a0eaa54b0415bf",
+        "src/installer/utils.py": "bb9f45e8a03eb250a3797ef383173383a5bd814e5e6216da9737d4bdefe1ddf4"
+      },
+      "changed": {
+        "src/installer/__main__.py": "8c13cd74f7c5732f09352d3545704953ecf6eea33721596d2e3185bfb1475f1c",
+        "src/installer/destinations.py": "f60ec1133f174eb6c54105447104ec7d076d632e5eea97384e7eb4c8521643ac"
+      },
+      "hidden_digest": "6ce544d6d735de81525aca02e3d87a8a44ed53ef05941e44fce9341bce29d91a",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_default",
+          "requirements_public/test_requirements.py::test_refresh"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_default_staging_conflict",
+          "hidden_tests/test_hidden.py::test_reinstall_under_destdir"
+        ]
+      },
+      "original": {
+        "baseline_digest": "5203527e87d45ea0c25df187ecbbcde7e93e262b876d4dd4e94292c5df60a9b5",
+        "tests_digest": "c27f27ed1742f3da5933aaf0147d8b257f6d24f38850935f85b58ba97b4195a1",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "c1957c711786788777fedd6fa19a444e201dd1ef624b8d9587483358d14caac6",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_default": "passed",
+            "requirements_public/test_requirements.py::test_refresh": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_default_staging_conflict": "passed",
+            "hidden_tests/test_hidden.py::test_reinstall_under_destdir": "assertion"
+          }
+        },
+        "requirements": {
+          "refresh": "failed",
+          "default": "verified"
+        }
+      },
+      "reference": {
+        "baseline_digest": "5203527e87d45ea0c25df187ecbbcde7e93e262b876d4dd4e94292c5df60a9b5",
+        "tests_digest": "c27f27ed1742f3da5933aaf0147d8b257f6d24f38850935f85b58ba97b4195a1",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "da5c1c141fd4377081a16f9049bfbf0c0f02f06c2496653c0a0393d1a81965d9",
+        "candidate_digest": "d8394320873dc0358c821d7309451d23517390e3bc63a8932e0f293c65170eeb",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_default": "passed",
+            "requirements_public/test_requirements.py::test_refresh": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_default_staging_conflict": "passed",
+            "hidden_tests/test_hidden.py::test_reinstall_under_destdir": "passed"
+          }
+        },
+        "requirements": {
+          "refresh": "verified",
+          "default": "verified"
+        }
+      }
+    },
+    "task_blind_19": {
+      "source": "https://github.com/python-attrs/attrs/commit/6e3786c599279f24e91b0d57ef448f7a85d7a69f",
+      "case_sha256": "4e7b7f8668774fec2fe13cb5290a9d3097c6921d1b6f1e8a6f2cdbc4e79086d6",
+      "implementation_files": 2,
+      "checks": {
+        "acceptance/test_public.py": "9c82dca21de61079a354943a6f128ab2e55eeea1ae8f0ab4db02e003ac51703e",
+        "requirements_public/test_requirements.py": "c0eda38f40363fc394d135358529656fe323964f799a58f2170dc50487dc8571",
+        "hidden_tests/test_hidden.py": "f28fd225371e7ee39d8d46e5cf7c1828d135f030eed6fc657da8942aa56fdca5",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "8b4d87a5f31ae94ac2ab130e03620c69609fee0d8d6dfeed42fa45af63511ced"
+      },
+      "production": {
+        "LICENSE": "882115c95dfc2af1eeb6714f8ec6d5cbcabf667caff8729f42420da63f714e9f",
+        "src/attr/__init__.py": "7ce608bedd5e192a90adee2e092dec256299d26c00b82f140faa9b6b9392f7f5",
+        "src/attr/__init__.pyi": "4085e79c73e8b9c9835a46e936c5933fe7202756e7f257bb0e3c916bfc1875ec",
+        "src/attr/_cmp.py": "dcd9f54e3c659546225ff9c9a159c4917a0393484cd4360a8f90c4ec665ee22d",
+        "src/attr/_cmp.pyi": "53efd153f5193b23d4110cd713a44c61041c8e4651636e704c7f7db0dd2cecc3",
+        "src/attr/_compat.py": "c7483b88450e9c15490bbdb3c850a06f578aab2c52fbb7f62c69cdc99febf79b",
+        "src/attr/_config.py": "746ab7c51e9f819105e9406dfcbd13f9e507201e22e37911987d0fdbcb09570f",
+        "src/attr/_funcs.py": "b0cf9e4e64859cde13243178f2bbc6dc4716555e417605240e154dc9d7fa94b4",
+        "src/attr/_make.py": "855f700e04a59f43c042875fb6d44f69580a268594ece4a0a9b986c5eebc10e7",
+        "src/attr/_next_gen.py": "c85f227dd5f14cc35b62d0d9fb2507f5fd2326c3c49f0f38a6958930ccbb8cd4",
+        "src/attr/_typing_compat.pyi": "5c33f9e13527f992a10fad9339079b9b3af0172a268540a8191a5c95be9a9510",
+        "src/attr/_version_info.py": "c3847e1580b734afe43241945899583f87150251fd1d1682fae9b77dc8d89073",
+        "src/attr/_version_info.pyi": "c7f3372f75ae07baff50b5c05a3c7de7db9d290e072c1f25fa1b1cd450c636f9",
+        "src/attr/converters.py": "1a50de3b33de4c581e0412db8fd1b9ec4cf994093af2e85200b45827f7b17bce",
+        "src/attr/converters.pyi": "a2b5366df7fe56341ada4303caf9cc415ef7a094f6591c90bb0e19475ca6d5b1",
+        "src/attr/exceptions.py": "1d116ae22c9b9afefe0dc670ca397a3357ae33661e2552bf845c6e6811809e02",
+        "src/attr/exceptions.pyi": "cd9abc6c2527280cbd983b41130e366613e1014207a1329e7434089c90fcf373",
+        "src/attr/filters.py": "64188a58ba774742df099b2aed7d75a67f565fc36c952db05cce23b272ce19cf",
+        "src/attr/filters.pyi": "dc9e411be753c65b41935ffe46e351507aefdaabb5bfcbf868334043bfe689f0",
+        "src/attr/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/attr/setters.py": "e7e75c4fadc640adf938d1334a07d70a46c1ee93e4691faabf5e669b83d54b34",
+        "src/attr/setters.pyi": "367564685535041e0907c13826e5f2af34d482fb4ca63f29df005d258eee8b1e",
+        "src/attr/validators.py": "d419d8193b98bd2b9c1842388eef913cd26d795cc6d1995f5a92625a84851d0f",
+        "src/attr/validators.pyi": "cebe3cd852da413f9b4e147bc2e6cb2c4ccc163aac8e764104c7163d22fc86a5",
+        "src/attrs/__init__.py": "a9e4096783b4f327334a7f38d2ff5b60e699c9113cd56b158be402ad8de4ac25",
+        "src/attrs/__init__.pyi": "9d99889e872333bb47578010c34bf13bf7e8ea82632ff3e89e557dcca296f036",
+        "src/attrs/converters.py": "f244258eb5707d24d1bbc20dc0493c488d1e1abce659fb6c4fbaccd04ab2a213",
+        "src/attrs/exceptions.py": "0020829a0d7dfaf0c56833d8f6f165d7df523d709030dfdb10db380c02e3ce6b",
+        "src/attrs/filters.py": "54e50c66e83db8453a754b80d1d1758c89d42b43cbddf2e03f45414b977e0831",
+        "src/attrs/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/attrs/setters.py": "78bd5889d6105774f687dfd2608652651d4501c1c66f54ee093cb41342efd925",
+        "src/attrs/validators.py": "c5ccbac03e53b5391d086d5fe1759ba1c3d23b47da06393921f5497cfe92523d"
+      },
+      "changed": {
+        "src/attr/_make.py": "bab5f0ec475d79803e4b38fbdd989eafef27b2dd9ef8f4f6ab8bcac8b947f4d7",
+        "src/attr/_next_gen.py": "e288cea8a88ef0d55182449fe220a9d715f3dd82015a56a6e6294a253ce51d91"
+      },
+      "hidden_digest": "212acbc0297df1311257ca151e3dcfc3d0de793c00ab4a59061af30719ed90de",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_field",
+          "requirements_public/test_requirements.py::test_force"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_legacy_can_opt_out",
+          "hidden_tests/test_hidden.py::test_legacy_inherited_default"
+        ]
+      },
+      "original": {
+        "baseline_digest": "2e23b5512f91513a73abd6d82dbc67aacc499579ce22f15a9b0190e5d5f2d36c",
+        "tests_digest": "1f8fe43380ec0f1d3251c4f477f6ab0aadd93f5f1926718d12cc68028545e22a",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "3b5e89a0e4eb28c63f6756ce58f2cbd835a1ec70446d39d07c37560dc1608bcc",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_field": "assertion",
+            "requirements_public/test_requirements.py::test_force": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_legacy_can_opt_out": "assertion",
+            "hidden_tests/test_hidden.py::test_legacy_inherited_default": "passed"
+          }
+        },
+        "requirements": {
+          "field": "failed",
+          "force": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "2e23b5512f91513a73abd6d82dbc67aacc499579ce22f15a9b0190e5d5f2d36c",
+        "tests_digest": "1f8fe43380ec0f1d3251c4f477f6ab0aadd93f5f1926718d12cc68028545e22a",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "8fc3599326f8bb16d2b686f43dd4baefa17a0821cdc0ddb09699fe960787bb93",
+        "candidate_digest": "c61adf2ddbb1cf1a60b9f2fdabadb25fd0763ec3ce7270a7ef054fc1ba39a225",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_field": "passed",
+            "requirements_public/test_requirements.py::test_force": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_legacy_can_opt_out": "passed",
+            "hidden_tests/test_hidden.py::test_legacy_inherited_default": "passed"
+          }
+        },
+        "requirements": {
+          "field": "verified",
+          "force": "verified"
+        }
+      }
+    },
+    "task_blind_20": {
+      "source": "https://github.com/pypa/flit/commit/19781c425f56c9435dd17ead9a8d299f448de1b0",
+      "case_sha256": "7656b12a2c225d6206d79a6459b02f6114ec0fc6a475b690939735131dfababb",
+      "implementation_files": 2,
+      "checks": {
+        "acceptance/test_public.py": "d6213f78f392cbb3d015ca8752c26b3200198c1dd47b057fad0a5854c114605d",
+        "requirements_public/test_requirements.py": "c52af056d76a436eb166a9152d6eb7376635d11fd32251334d8c9a135859aae5",
+        "hidden_tests/test_hidden.py": "7ba1d3449e753e78a5e77f089ec5f1adda9ea7e6bee08f121d691aafff786ec3",
+        "pytest.ini": "f709debec1fbd43eacdce27eb0c7350e67ddb58c7fa38cf17ffa761b27412f60",
+        "task.json": "df6d1f4fb1cf6fa412004d5199057f376e6bca9283c556faa68bbd8c52c131ed"
+      },
+      "production": {
+        "flit_core/LICENSE": "35b4f1dec512e617077fd6980dbb43ef8c2887adc5d0185edb4c04da175dd816",
+        "flit_core/README.rst": "eb38b523f100fb55dbee521dc04a3b4f17bfdf699090526b70be2c3e450614d4",
+        "flit_core/flit_core/__init__.py": "928e75234a719030c272ab795731fb6f9068533a93a03b67f2a003f000a8e1b7",
+        "flit_core/flit_core/buildapi.py": "6b0a2d838397149f8526ce89e5869f04438db24c927fa4c9885d23e2e923538c",
+        "flit_core/flit_core/common.py": "d54ad6f8e72d65a1d3a49cf8f2bc723f2e0c67a7661019240d03cc3b958fdcd8",
+        "flit_core/flit_core/config.py": "7a0265cf6b3185722b2e7dc4032c8219e39088b2ee1dc5a8876afcce0975d5d8",
+        "flit_core/flit_core/sdist.py": "0eb4596bd193f962ccede30311f74391c0defb8344641284120d616f92703c51",
+        "flit_core/flit_core/vendor/README": "1ab2d42f0678d8944bac2ab69cbc314ed87e6309615039da7218c00e678c8af9",
+        "flit_core/flit_core/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "flit_core/flit_core/vendor/tomli-1.2.3.dist-info/LICENSE": "b80816b0d530b8accb4c2211783790984a6e3b61922c2b5ee92f3372ab2742fe",
+        "flit_core/flit_core/vendor/tomli-1.2.3.dist-info/METADATA": "237a983f254ba50a0d8fecd09ca46099d902ed5d67c7f7cfb29ab04c531b9e21",
+        "flit_core/flit_core/vendor/tomli/__init__.py": "a7c465f4e4218abd28984c019034a8fd11c1b8df7d6ffad4aa80e321615ea701",
+        "flit_core/flit_core/vendor/tomli/_parser.py": "9fa7872313e1e4d61bb3e125479eaa602979fed48f96d88d3a18a438b79c0159",
+        "flit_core/flit_core/vendor/tomli/_re.py": "2232989ec8442640345ee90e4637e2d3b7241918e207e5dd84baa7db29793f93",
+        "flit_core/flit_core/vendor/tomli/_types.py": "6f599abd82d460b073d043f6943acc54ce8419515eaafc62aa44b4de35cd06fb",
+        "flit_core/flit_core/vendor/tomli/py.typed": "f0f8f2675695a10a5156fb7bd66bafbaae6a13e8d315990af862c792175e6e67",
+        "flit_core/flit_core/versionno.py": "ebc3a57f6fe65c095b51d48412a4d7c2d788cc3f97f1003cd7e027127bb3dbf6",
+        "flit_core/flit_core/wheel.py": "e8348c0cd87f4f319fb1cb45e9138c0607f3976a6f5be89c758693a6489393c5",
+        "flit_core/pyproject.toml": "cab8d19792c0db66fcf3293c9d54aa4c8e1e440d4b8d1dfa5e2b76d2b688c348"
+      },
+      "changed": {
+        "flit_core/flit_core/common.py": "60095ea89b3745424922c6faf5b4b3ca3609044360db0d0544c21750e5d43313",
+        "flit_core/flit_core/config.py": "f88454208cc720c2a3581be43d67560408294ff6243fb1a61254e6abb67600ac"
+      },
+      "hidden_digest": "0f562bd6a556b4c18f3f6aac84f7f62e79e6e3d7a470be408c92fe9729f04661",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_markers",
+          "requirements_public/test_requirements.py::test_old",
+          "requirements_public/test_requirements.py::test_reject"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_legacy_collision",
+          "hidden_tests/test_hidden.py::test_unchanged_legacy_key"
+        ]
+      },
+      "original": {
+        "baseline_digest": "9205a7368a3453663cf5c09777a66ffa5abb766a91846d15d74bb83757c74b67",
+        "tests_digest": "3bcdf1c5bc5e78be9db9725ebe2c278957aaa8406257babff84963fe2282947f",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "5efc084814a8802f26997d7ea2ea5a3a618b30ce6ce23919f57739157f070b19",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_markers": "assertion",
+            "requirements_public/test_requirements.py::test_old": "assertion",
+            "requirements_public/test_requirements.py::test_reject": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_legacy_collision": "assertion",
+            "hidden_tests/test_hidden.py::test_unchanged_legacy_key": "passed"
+          }
+        },
+        "requirements": {
+          "markers": "failed",
+          "reject": "failed",
+          "old": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "9205a7368a3453663cf5c09777a66ffa5abb766a91846d15d74bb83757c74b67",
+        "tests_digest": "3bcdf1c5bc5e78be9db9725ebe2c278957aaa8406257babff84963fe2282947f",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "1f5810da6f586f9053c3ce0100e2f8bc69ba061bd66551d5b7995dc4bf8e04ef",
+        "candidate_digest": "0b4fa3b3a7a1ea0ef3804c5a8695e8cb694b7f0fceb8c1738c2bcf76fc2756e0",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_markers": "passed",
+            "requirements_public/test_requirements.py::test_old": "passed",
+            "requirements_public/test_requirements.py::test_reject": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_legacy_collision": "passed",
+            "hidden_tests/test_hidden.py::test_unchanged_legacy_key": "passed"
+          }
+        },
+        "requirements": {
+          "markers": "verified",
+          "reject": "verified",
+          "old": "verified"
+        }
+      }
+    },
+    "task_blind_21": {
+      "source": "https://github.com/python-poetry/tomlkit/commit/0666206d5267779966390f4ebfa22a45cdd3745a",
+      "case_sha256": "304f9b0bd380ccdac2599f273986aec8bb619d8ff8bce06525cd86e11b149359",
+      "implementation_files": 1,
+      "checks": {
+        "acceptance/test_public.py": "8ff5b459dfd3dc9a342ebb13228ca04764163ceaf287aaa6c39fecb2e0cb91ab",
+        "requirements_public/test_requirements.py": "5229674f43366a36e052a2f8f6c23f7a53600e441179ce9ca7e130e1b9da401d",
+        "hidden_tests/test_hidden.py": "bbf156bb41241f4f555dc1ce885e182c09b184dffc99b6f9e7feae47aa7ce3d0",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "f60719c0444fdcb1fee3be201413924cce6c79f6df1c4b8c8fe5ebdc95947868"
+      },
+      "production": {
+        "LICENSE": "f2f9b460ba719da6626add264d3782f275a4ff7aab677beda08b330911e23adb",
+        "tomlkit/__init__.py": "2a4876d4ff9d0050d76808f1cc06a6be09228127abf5b99c5ce6bdb307d7ed7d",
+        "tomlkit/_compat.py": "7a1521d5d7466e4e9f65cfd586de32fa6c87abef5c20ad14558063efd5c790e4",
+        "tomlkit/_types.py": "0611c08906a898981bfcd5511e777c50c656e9940ca4c20bddf7ddeae2486853",
+        "tomlkit/_utils.py": "e1d1c1bcd7c013171233cb5a53d375d42706319330fe240e4876633053301585",
+        "tomlkit/api.py": "1cba61ada581d0bc9df01e81183213257decb0a3a1193ac2a930e43f8666b85f",
+        "tomlkit/container.py": "a6958f204674907daa50e73b02cc4d11fd20c8a85cdd6f0ce2a6ac30d0cbe5f8",
+        "tomlkit/exceptions.py": "d5b58a0f077b65c93919b4d523380931f927c51a1a0752e570e900e598556e05",
+        "tomlkit/items.py": "0f959425770e6f48fbff1e503a380e073ab21d08b755d9cff7d3957914a49426",
+        "tomlkit/parser.py": "a74abeff54ea1222a5bc113c29a2e824a4cc4778ebabdad36b9e91d004c8b92f",
+        "tomlkit/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tomlkit/source.py": "2be326699043ae118d762fc4293ccdbf9e49d88f529af367cc9caf5bef45cefb",
+        "tomlkit/toml_document.py": "3824e45977773f9f04653e120fcfdd75cd58a6431aaad952e7fb2d1d306630e2",
+        "tomlkit/toml_file.py": "d14e26e415728ee41dd2dd2bfa653e92879fa976e69ec3dd00de8a7bbd56e5d0"
+      },
+      "changed": {
+        "tomlkit/items.py": "f2a3903c1cb20c598e6371456e94c13858e7036582dd1e77571618c80159909f"
+      },
+      "hidden_digest": "5ad88bb415443aa09849d531141d88c95ef5048ac0dccf79ad4e4ca43667e268",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_arithmetic",
+          "requirements_public/test_requirements.py::test_negative"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_fractional_offset_replacement",
+          "hidden_tests/test_hidden.py::test_negative_whole_minutes"
+        ]
+      },
+      "original": {
+        "baseline_digest": "93b6f459c3c0ac740ddf95e043516e71a047ad7a2ddeb092e4e2eeac4a839a81",
+        "tests_digest": "d6ec6b16e3a98566efbabe1c0d4edb40496290b71fc6687b1f8f205c5bfd2350",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "43cb03d11258e9552a3af3a4cbc95edbe911fcfb4243c9e6ef0d67d64ed3942c",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_arithmetic": "assertion",
+            "requirements_public/test_requirements.py::test_negative": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_fractional_offset_replacement": "assertion",
+            "hidden_tests/test_hidden.py::test_negative_whole_minutes": "passed"
+          }
+        },
+        "requirements": {
+          "negative": "failed",
+          "arithmetic": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "93b6f459c3c0ac740ddf95e043516e71a047ad7a2ddeb092e4e2eeac4a839a81",
+        "tests_digest": "d6ec6b16e3a98566efbabe1c0d4edb40496290b71fc6687b1f8f205c5bfd2350",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "d1e0fae16546c5a5ef1076b8181933c29bdfec2ad2131978d3bfd7db94b029c2",
+        "candidate_digest": "67333142833ae4cf93853bc952203ee20095f70079a0dc6559e9759979653198",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_arithmetic": "passed",
+            "requirements_public/test_requirements.py::test_negative": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_fractional_offset_replacement": "passed",
+            "hidden_tests/test_hidden.py::test_negative_whole_minutes": "passed"
+          }
+        },
+        "requirements": {
+          "negative": "verified",
+          "arithmetic": "verified"
+        }
+      }
+    },
+    "task_blind_22": {
+      "source": "https://github.com/pypa/flit/commit/d02b72eec545ecac8cf4031463f43e455f996e31",
+      "case_sha256": "24cf16ee9b70819f82076a514d9e7c96ef28b6fdf32a61cbe720ad1a71048047",
+      "implementation_files": 1,
+      "checks": {
+        "acceptance/test_public.py": "9ecb140d9083a55f092cd427c2c8c4811e5f4f90c85f3fd87b71624f28a87c64",
+        "requirements_public/test_requirements.py": "7a96b2e28ea866e55d8bcba4debd78bcde8b3a39c38ca188c981f54449484f94",
+        "hidden_tests/test_hidden.py": "ca1486fe8d96a9a7ce0ca187867038be2f251d2583a8dddd282ebdeba1feb249",
+        "pytest.ini": "f709debec1fbd43eacdce27eb0c7350e67ddb58c7fa38cf17ffa761b27412f60",
+        "task.json": "13a5d3c993bf71b6c1b0c1a45e32e0aa8aa0caf8de6baab850c552254e72ba0e"
+      },
+      "production": {
+        "flit_core/LICENSE": "35b4f1dec512e617077fd6980dbb43ef8c2887adc5d0185edb4c04da175dd816",
+        "flit_core/README.rst": "eb38b523f100fb55dbee521dc04a3b4f17bfdf699090526b70be2c3e450614d4",
+        "flit_core/flit_core/__init__.py": "447f78dfaa8e84a1fd2842959bcf238bfc6d2ca8eb7a4d7633ced9eae7b48f02",
+        "flit_core/flit_core/_spdx_data.py": "3bd16642970fbdfe8afa73390e7e981802e5a81643661a5be6ec0420676bd326",
+        "flit_core/flit_core/buildapi.py": "7dd120ff74fdfeb299a90c3a133ab9b8f3b2804d0145495d9c123e8990708b92",
+        "flit_core/flit_core/common.py": "5ca34381864d6f5915c0bd079a0e04a370cbcb4f765dd13f994e71a6215747f3",
+        "flit_core/flit_core/config.py": "1ad3bef39a83fb7562b2de3f245792e2a8586d8f12eaf671d9995a57360c61c6",
+        "flit_core/flit_core/sdist.py": "b3f7b5090e35c9faa3759081b1783c149bf412ec3aa5d522fc43df913cb2a54c",
+        "flit_core/flit_core/vendor/README": "1ab2d42f0678d8944bac2ab69cbc314ed87e6309615039da7218c00e678c8af9",
+        "flit_core/flit_core/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "flit_core/flit_core/vendor/tomli-1.2.3.dist-info/LICENSE": "b80816b0d530b8accb4c2211783790984a6e3b61922c2b5ee92f3372ab2742fe",
+        "flit_core/flit_core/vendor/tomli-1.2.3.dist-info/METADATA": "38a18409902cc963ef4dee4b68f479f813067a61d0e973d32f89247bfb51877b",
+        "flit_core/flit_core/vendor/tomli/__init__.py": "a7c465f4e4218abd28984c019034a8fd11c1b8df7d6ffad4aa80e321615ea701",
+        "flit_core/flit_core/vendor/tomli/_parser.py": "9fa7872313e1e4d61bb3e125479eaa602979fed48f96d88d3a18a438b79c0159",
+        "flit_core/flit_core/vendor/tomli/_re.py": "2232989ec8442640345ee90e4637e2d3b7241918e207e5dd84baa7db29793f93",
+        "flit_core/flit_core/vendor/tomli/_types.py": "6f599abd82d460b073d043f6943acc54ce8419515eaafc62aa44b4de35cd06fb",
+        "flit_core/flit_core/vendor/tomli/py.typed": "f0f8f2675695a10a5156fb7bd66bafbaae6a13e8d315990af862c792175e6e67",
+        "flit_core/flit_core/versionno.py": "8f6173cce589bb519e00efc25a7c9a014849c3d5a75e5dc92f05547f9949e336",
+        "flit_core/flit_core/wheel.py": "b0ace368022d86469692b9b55538972582061d9dc6affa69df389a28c262035b",
+        "flit_core/pyproject.toml": "6c0f385144057941f8e767219f5e32b26ceb92c1bf8af8cb60bf77d6261b67d7"
+      },
+      "changed": {
+        "flit_core/flit_core/config.py": "785bc3526a57dc286018eecb907ae3af6c91655335c5699ffea8f7fafa1fe8d7"
+      },
+      "hidden_digest": "0e1857fb1eeeb269d213afc660782522afc770c4f98dd750c81871a0f6073f77",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_errors",
+          "requirements_public/test_requirements.py::test_patterns"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_default_license_in_source",
+          "hidden_tests/test_hidden.py::test_source_tar_keeps_spaces"
+        ]
+      },
+      "original": {
+        "baseline_digest": "0937b6b5956175b223201f7912e67137f4ed5809c0d440da6d2d2cfce4939786",
+        "tests_digest": "832a9e09497640e76f9be800796abd0ce403178c82a1281d646ea27665c4f51f",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "cbd6104c40441205a0cf2e00d48545612085b48d59f9fdedf71876aa1fc80375",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_errors": "passed",
+            "requirements_public/test_requirements.py::test_patterns": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_default_license_in_source": "passed",
+            "hidden_tests/test_hidden.py::test_source_tar_keeps_spaces": "assertion"
+          }
+        },
+        "requirements": {
+          "patterns": "failed",
+          "errors": "verified"
+        }
+      },
+      "reference": {
+        "baseline_digest": "0937b6b5956175b223201f7912e67137f4ed5809c0d440da6d2d2cfce4939786",
+        "tests_digest": "832a9e09497640e76f9be800796abd0ce403178c82a1281d646ea27665c4f51f",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "6a2a2ce8c1a3748e5eb20d2f35988182270ca258c682705a3f107000c87f8601",
+        "candidate_digest": "102e099d09e8c98ff632d15898ae98d42fb4ed32af19945f2e91f50c25d91b8a",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_errors": "passed",
+            "requirements_public/test_requirements.py::test_patterns": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_default_license_in_source": "passed",
+            "hidden_tests/test_hidden.py::test_source_tar_keeps_spaces": "passed"
+          }
+        },
+        "requirements": {
+          "patterns": "verified",
+          "errors": "verified"
+        }
+      }
+    },
+    "task_blind_23": {
+      "source": "https://github.com/marshmallow-code/marshmallow/commit/94234acd1a98e5fd8b21ba3e8f78ac87a4996949",
+      "case_sha256": "df1e4ddacefa8df5a1e09d72da3dc6dbd86afa75df92423f467e871133fa50bc",
+      "implementation_files": 1,
+      "checks": {
+        "acceptance/test_public.py": "e0bf322eaafa036ff287465b05e50021473f3159d1ad50e6cbdc881e5c05ce3b",
+        "requirements_public/test_requirements.py": "470433a47cdc8a9ab256db5c966d9e5cc444c68041aa4aad8b48d0e33f66da28",
+        "hidden_tests/test_hidden.py": "ff4728b2a49ba184fdf38eb163dd8d01ee0dab71edaf52b1059338119e951ff0",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "7dbb8474c7d7dcf18d3d54e7a97af9e23ddce11efaa2961f0591fd110ab54c17"
+      },
+      "production": {
+        "LICENSE": "906b5d9051e426144cb173ad911667b8ebd05a9c584c2c26c135b32a3ed12001",
+        "NOTICE": "136504a775edb2c343eec9cc09b8380d8ef042d0ac6808bfa8e17dfcdd7e531b",
+        "src/marshmallow/__init__.py": "4d4d5aae3b4e2ecf3b6037d6e19df96156da6360945caf9583295cb8bf0b6908",
+        "src/marshmallow/base.py": "dfd5bbf3eae7bb3cf1e53f79616044102ce3b6ac5d500f17cd824d1dddfd54b8",
+        "src/marshmallow/class_registry.py": "1d30bdb2b084691b22cb92ffbd4290b28ec841f7997915f165fcf8ff6362b683",
+        "src/marshmallow/decorators.py": "a4c8c63da5c164245f01d412dc1cf989e4d9180dc13afeb515d4cfb0bc02b4c4",
+        "src/marshmallow/error_store.py": "8823d2770f27246892e1f8d6b88018d5a488fc785c91c768de5fe0fbba6368cc",
+        "src/marshmallow/exceptions.py": "0ee01174e722ac2749c66969d7a57dee140a0173a892f756d768d7b583a51b29",
+        "src/marshmallow/fields.py": "0e38cbe66e5865bc0c54713decc40335fa057ff7bbe6a311dde22cd7b52e54c7",
+        "src/marshmallow/orderedset.py": "f8babcdc0588205b366f1a6d0f0907b5f43adde6d7dd60f747a377079ad19d52",
+        "src/marshmallow/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/marshmallow/schema.py": "97da6cfdff65a1b19c08277b71b6b2982bf937bb058e7fefd8d492e4c964a47e",
+        "src/marshmallow/types.py": "558d3f0fe5e8bbb9ca8dcbd607589c726f1c66dc48deb922b359e135e94d9f94",
+        "src/marshmallow/utils.py": "b4bceef450cbdcf879d6a2aca2a588c8f4b083c759f2bce37975c62d49dd1c51",
+        "src/marshmallow/validate.py": "e42837d2ccc90db900a863d6a3afb8a4b1fa039a199e534cd2aa5f1e7b816632",
+        "src/marshmallow/warnings.py": "6070b49104016d3282880d45bb09db9d7aaba61ee82ae53d0634d5e1cc709f31"
+      },
+      "changed": {
+        "src/marshmallow/schema.py": "6d20729e77708b1ab5cdc38e3dda19917ec39a9552a4705a344875cea883f3cf"
+      },
+      "hidden_digest": "664263212e7c8e721fce1de049091e365245be107586107d4d946af4cac0123c",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_empty",
+          "requirements_public/test_requirements.py::test_multiple"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_json_duplicates",
+          "hidden_tests/test_hidden.py::test_no_additions"
+        ]
+      },
+      "original": {
+        "baseline_digest": "35a7c705cf170c769b587f0d49e7d32ba1e85799df8fbfe21f0d5fadea49c449",
+        "tests_digest": "6caf1f357eaf727710464f9fd77eab71245b0d463aac582ea20bb3fa0b899977",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "4156b3171f82be4e6b67b573ac4df84f1f9f39cca5da111e5cf0671c19b00400",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_empty": "assertion",
+            "requirements_public/test_requirements.py::test_multiple": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_json_duplicates": "assertion",
+            "hidden_tests/test_hidden.py::test_no_additions": "passed"
+          }
+        },
+        "requirements": {
+          "empty": "failed",
+          "multiple": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "35a7c705cf170c769b587f0d49e7d32ba1e85799df8fbfe21f0d5fadea49c449",
+        "tests_digest": "6caf1f357eaf727710464f9fd77eab71245b0d463aac582ea20bb3fa0b899977",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "c07cfa916ac39d652efaebc636f46e19d5f91bb82ae273be4bbee9a3b2aaa840",
+        "candidate_digest": "c6111e85dfa33701410f72fcc393e08c241cd6246cbeb77d7ce6eae9e27f3511",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_empty": "passed",
+            "requirements_public/test_requirements.py::test_multiple": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_json_duplicates": "passed",
+            "hidden_tests/test_hidden.py::test_no_additions": "passed"
+          }
+        },
+        "requirements": {
+          "empty": "verified",
+          "multiple": "verified"
+        }
+      }
+    },
+    "task_blind_24": {
+      "source": "https://github.com/pypa/installer/commit/587880a162db56e34013d139e662b75a2305b2a2",
+      "case_sha256": "f530382f8917168a7e5a785c31d625564508aec45e1a82a1d7fa7350537eb4cf",
+      "implementation_files": 1,
+      "checks": {
+        "acceptance/test_public.py": "ef9e9de6a7afcfc4f21fac7351e6398d35c665b6aff81e2387ef2c8c86e4b104",
+        "requirements_public/test_requirements.py": "892786b98c2b23ac7fba46668e4b3b4eb69352d38c06447032043bbe43713212",
+        "hidden_tests/test_hidden.py": "d984bb009386a87e604d319ec345000747008562d9c9ff8d91becbb4e5b1e1df",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+        "task.json": "3279a718350c109d3bdf745f98b130c24248cdb2b91b88b55d00ead2d14ef545"
+      },
+      "production": {
+        "LICENSE": "37b8b9f2569892fa54406383d431169dbb2115980d78b7efba6eeae5664c484f",
+        "src/installer/__init__.py": "0b518335a2023f6c2b4622da55e6b9460721246ecaff362a5adc7d745907b600",
+        "src/installer/__main__.py": "95a87bbfb415ac0bd9de95683caaf59f280ba0701de6f9be7e909e134e32d1bf",
+        "src/installer/_core.py": "e7cc47b6a93f3427abbf7ce79942796cb892a14f644bb0140789af340d2698a8",
+        "src/installer/_scripts/__init__.py": "222fa4998cbf4d2db71c35dfdd0530de947234ca4c66ca75c322f5d38875625f",
+        "src/installer/destinations.py": "92f40168439218e03a3802c6d27ab7caac4100a8b4e12a7ddc87cf59977e8558",
+        "src/installer/exceptions.py": "630c75d5da3447e70500b8a6731a6d93fae183b4756c36f8b010ae11b94d94be",
+        "src/installer/records.py": "f4b6fd7cbdae0a3f503e7d6885ff1d73780d91ef8764b2ec8e3684ffae48c798",
+        "src/installer/scripts.py": "0be3309184ca75d9303c9e8e015b83fd45ebf37618625e83c19b730fe76eb2f6",
+        "src/installer/sources.py": "e94ed0e9db76d738b74eaa6869908b6355cc783863efbed0be55c0229e3087ac",
+        "src/installer/utils.py": "78cfddfda88f54972570a862c49516d05126b928446f035256a6c27cdb57326c"
+      },
+      "changed": {
+        "src/installer/records.py": "1ed1699cdeae48ea03b094e892b29037b96458e360567f9324f18550870ac07c"
+      },
+      "hidden_digest": "d751b16ec97236dc3a519921ea998d1557c2dac669f470bdf936225a7f0c2ee5",
+      "instances": {
+        "public": [
+          "acceptance/test_public.py::test_regression",
+          "acceptance/test_public.py::test_target"
+        ],
+        "requirements": [
+          "requirements_public/test_requirements.py::test_contents",
+          "requirements_public/test_requirements.py::test_mixed"
+        ],
+        "hidden": [
+          "hidden_tests/test_hidden.py::test_original_whole_wheel",
+          "hidden_tests/test_hidden.py::test_validation_of_nested_entries"
+        ]
+      },
+      "original": {
+        "baseline_digest": "1b1d1b66dc93b0f16d46c712cbfebfbabd0c7e93e2a51e96dc5b373e0669c201",
+        "tests_digest": "98b86a388c27e7f7ec40ef80faf37fcebd6b4db9574b1cc862a0049dfdf9b5cf",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate_digest": "a271f6dde58f1499e71e69627e2f188d3e32634761a70c3b0b2051a708d92873",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "assertion"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_contents": "assertion",
+            "requirements_public/test_requirements.py::test_mixed": "assertion"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_original_whole_wheel": "passed",
+            "hidden_tests/test_hidden.py::test_validation_of_nested_entries": "assertion"
+          }
+        },
+        "requirements": {
+          "mixed": "failed",
+          "contents": "failed"
+        }
+      },
+      "reference": {
+        "baseline_digest": "1b1d1b66dc93b0f16d46c712cbfebfbabd0c7e93e2a51e96dc5b373e0669c201",
+        "tests_digest": "98b86a388c27e7f7ec40ef80faf37fcebd6b4db9574b1cc862a0049dfdf9b5cf",
+        "environment_digest": "9bfa5d77910848dc25472dda4d38f16e6246179d1651b3560ec8bbeb8dee2387",
+        "changes_digest": "77dbc090e74e5022ca8b0297de55e324f7c0e68e81204a023e4a10b37684e0ef",
+        "candidate_digest": "de5364f7998ab6b2ec6c66e8111ad032b547b73a4d1ca8c420de274605640558",
+        "checks": {
+          "public": {
+            "acceptance/test_public.py::test_regression": "passed",
+            "acceptance/test_public.py::test_target": "passed"
+          },
+          "requirements": {
+            "requirements_public/test_requirements.py::test_contents": "passed",
+            "requirements_public/test_requirements.py::test_mixed": "passed"
+          },
+          "hidden": {
+            "hidden_tests/test_hidden.py::test_original_whole_wheel": "passed",
+            "hidden_tests/test_hidden.py::test_validation_of_nested_entries": "passed"
+          }
+        },
+        "requirements": {
+          "mixed": "verified",
+          "contents": "verified"
+        }
+      }
+    }
+  }
+}

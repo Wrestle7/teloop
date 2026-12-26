@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_13",
+  "repo": "tomlkit",
+  "upstream": "python-poetry/tomlkit",
+  "base": "55d07680cabf023885d511d2bf2000963e4e3dc7",
+  "fix": "669d4d625168998312f733a34bcb93d870a39d5a",
+  "title": "写入注释时遗漏 TOML 不允许的控制字符",
+  "prompt": "让 tomlkit 的独立注释、值的行尾注释和数组 add_line 的注释都在写入前检查内容。禁止 U+0000 至 U+001F 中除水平制表和合法换行之外的控制字符，也禁止 U+007F。独立注释支持 LF 和 CRLF 分行，每一行仍为注释，不接受孤立回车。行尾注释和数组注释只允许单行。遇到非法内容抛出 ValueError，保持原有内容不变。",
+  "kind": "integration",
+  "include": ["tomlkit", "LICENSE"],
+  "changed": ["tomlkit/_utils.py", "tomlkit/api.py", "tomlkit/items.py"],
+  "requirements": [
+    {"id": "item", "text": "值的行尾注释拒绝控制字符、保留旧注释并继续允许制表符", "tests": ["requirements_public/test_requirements.py::test_item"]},
+    {"id": "array", "text": "数组行的非法注释不能写入或改变已有元素与排版", "tests": ["requirements_public/test_requirements.py::test_array"]}
+  ]
+}

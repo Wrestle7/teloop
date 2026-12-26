@@ -1,0 +1,20 @@
+{
+  "id": "task_blind_04",
+  "repo": "installer",
+  "upstream": "pypa/installer",
+  "base": "49a3540168a9b8e607945d9af670916aadda4b1e",
+  "fix": "525c09f2803d70a3559b0667ac9e7b639834d244",
+  "title": "让安装器识别包名大小写不同的 wheel 元数据",
+  "prompt": "当 wheel 文件名与内部项目名仅大小写不同，安装器找不到实际的 .dist-info。请让元数据查询、清单验证和安装使用归档内唯一的顶层 .dist-info，忽略依赖自带的嵌套目录。按 Python 项目名规则比较名称，不能把另一个项目的元数据当成本项目。保留正常 wheel 的读取与安装。",
+  "kind": "compatibility",
+  "include": [
+    "LICENSE", "src/installer/__init__.py", "src/installer/__main__.py", "src/installer/_core.py",
+    "src/installer/_scripts/__init__.py", "src/installer/destinations.py", "src/installer/exceptions.py",
+    "src/installer/records.py", "src/installer/scripts.py", "src/installer/sources.py", "src/installer/utils.py"
+  ],
+  "changed": ["src/installer/sources.py", "src/installer/utils.py"],
+  "requirements": [
+    {"id": "install", "text": "大小写等价的发行名可通过清单核验并安装到实际的元数据目录。", "tests": ["requirements_public/test_requirements.py::test_install"]},
+    {"id": "identity", "text": "归档顶层元数据所标示的项目与文件名确实不同时拒绝使用。", "tests": ["requirements_public/test_requirements.py::test_identity"]}
+  ]
+}

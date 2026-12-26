@@ -1,0 +1,20 @@
+{
+  "id": "task_blind_10",
+  "repo": "installer",
+  "upstream": "pypa/installer",
+  "base": "94dcce801251cad3e29b4a45b7a41ee0ef263883",
+  "fix": "fcc0d6f14f99974316c2e490cead07a9a0b7a6ac",
+  "title": "在一条安装命令中处理多个 wheel",
+  "prompt": "同一个发行环境需要一次安装多个本地 wheel。请让 python -m installer 接受一个或多个 wheel，逐包应用命令中的安装位置、清单验证和字节码选项。每个项目都要生成自己的安装记录和入口脚本。保留原来的单包命令，无输入时仍应拒绝。",
+  "kind": "integration",
+  "include": [
+    "LICENSE", "src/installer/__init__.py", "src/installer/__main__.py", "src/installer/_core.py",
+    "src/installer/_scripts/__init__.py", "src/installer/destinations.py", "src/installer/exceptions.py",
+    "src/installer/records.py", "src/installer/scripts.py", "src/installer/sources.py", "src/installer/utils.py"
+  ],
+  "changed": ["src/installer/__main__.py"],
+  "requirements": [
+    {"id": "records", "text": "一次安装的每个包均能读取自己的元数据和安装清单，入口脚本正确落盘。", "tests": ["requirements_public/test_requirements.py::test_records"]},
+    {"id": "options", "text": "显式的编译等级和前缀适用于全部输入，缺失输入时仍返回用法错误。", "tests": ["requirements_public/test_requirements.py::test_options"]}
+  ]
+}

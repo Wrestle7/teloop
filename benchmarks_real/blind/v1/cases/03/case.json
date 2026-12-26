@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_03",
+  "repo": "attrs",
+  "upstream": "python-attrs/attrs",
+  "base": "9cf2ed5a6b1c6977a7f545f84d87b3dd63befe0a",
+  "fix": "4fcd15bddbc96fd23d3218493c831a0e38b1cd86",
+  "title": "泛型类填入类型参数后无法识别字段",
+  "prompt": "对用 typing.Generic 定义的 attrs 类，给出类型参数后，has 和 fields 仍应像检查原类一样工作。fields 应保留原字段的顺序、名称访问、类型声明和默认值，调用结果不依赖先调用哪个接口。attr 与 attrs 两个入口都要可用。普通的未装饰泛型仍不属于 attrs 类，查询它的字段应报告 NotAnAttrsClassError。保留普通类和非法对象原有的处理方式。",
+  "kind": "compatibility",
+  "include": ["src/attr", "src/attrs", "LICENSE"],
+  "changed": ["src/attr/_compat.py", "src/attr/_funcs.py", "src/attr/_make.py"],
+  "requirements": [
+    {"id": "fields", "text": "直接按带类型参数的泛型查询，字段顺序、类型声明和默认值与原类相同", "tests": ["requirements_public/test_requirements.py::test_fields"]},
+    {"id": "undecorated", "text": "未装饰泛型保持不可识别，字段查询按未装饰类报告异常", "tests": ["requirements_public/test_requirements.py::test_undecorated"]}
+  ]
+}

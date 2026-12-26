@@ -1,0 +1,16 @@
+{
+  "id": "task_blind_19",
+  "repo": "attrs",
+  "upstream": "python-attrs/attrs",
+  "base": "af349876f4fb5df2b71a3f4878239b775bc89230",
+  "fix": "6e3786c599279f24e91b0d57ef448f7a85d7a69f",
+  "title": "子类要求关键字传参后继承字段也被改写",
+  "prompt": "让 attrs.define 和 attrs.frozen 的 kw_only=True 只为当前类未显式指定规则的字段设定默认值。继承字段沿用原来的传参方式，本类显式 kw_only=False 的字段仍可按位置传入。增加 force_kw_only 兼容选项，开启时配合 kw_only=True 可强制所有字段只能按关键字传入。旧入口 attr.s 默认仍按原来的强制规则工作，也能显式关闭该规则。构造调用和字段元数据应一致。",
+  "kind": "compatibility",
+  "include": ["src/attr", "src/attrs", "LICENSE"],
+  "changed": ["src/attr/_make.py", "src/attr/_next_gen.py"],
+  "requirements": [
+    {"id": "field", "text": "本类字段能显式选择位置参数，未指定的字段继续按类级规则传入", "tests": ["requirements_public/test_requirements.py::test_field"]},
+    {"id": "force", "text": "新入口可显式开启强制关键字模式，覆盖继承字段和本类字段的选择", "tests": ["requirements_public/test_requirements.py::test_force"]}
+  ]
+}

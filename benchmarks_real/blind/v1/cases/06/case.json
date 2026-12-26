@@ -1,0 +1,25 @@
+{
+  "id": "task_blind_06",
+  "repo": "flit",
+  "upstream": "pypa/flit",
+  "base": "811d9099a440da93ffa2c003861775b0178e4086",
+  "fix": "c404ea36f883ba6101581d943844d2986ec2bf28",
+  "title": "分发包应保留模块以外的共享资料",
+  "prompt": "项目在 [tool.flit.external-data] 中用 directory 指定了独立的资料目录。请让构建后端接受项目内的相对目录，将资料中的文件递归打进普通及可编辑 wheel 的 .data/data/ 下，并在源码包里保留从项目根开始的路径。保留层级和原始字节，跳过 __pycache__ 子目录。拒绝不存在的目录和普通文件，未配置该表的项目仍应照常打包。",
+  "kind": "build",
+  "include": [
+    "LICENSE", "flit_core/pyproject.toml", "flit_core/README.rst", "flit_core/flit_core/__init__.py",
+    "flit_core/flit_core/buildapi.py", "flit_core/flit_core/common.py", "flit_core/flit_core/config.py",
+    "flit_core/flit_core/sdist.py", "flit_core/flit_core/vendor", "flit_core/flit_core/versionno.py",
+    "flit_core/flit_core/wheel.py"
+  ],
+  "changed": [
+    "flit_core/flit_core/common.py", "flit_core/flit_core/config.py",
+    "flit_core/flit_core/sdist.py", "flit_core/flit_core/wheel.py"
+  ],
+  "requirements": [
+    {"id": "source", "text": "源码包保留资料目录和内部层级，跳过解释器的缓存目录。", "tests": ["requirements_public/test_requirements.py::test_source"]},
+    {"id": "editable", "text": "可编辑 wheel 同时提供模块路径与外部资源。", "tests": ["requirements_public/test_requirements.py::test_editable"]},
+    {"id": "validation", "text": "找不到指定目录或路径指向普通文件时，配置检查失败。", "tests": ["requirements_public/test_requirements.py::test_validation"]}
+  ]
+}
