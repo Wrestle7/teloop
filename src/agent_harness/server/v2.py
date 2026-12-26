@@ -11,36 +11,15 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool, StrictInt
 
+from agent_harness.capabilities import capabilities as build_capabilities, collaboration as _collaboration
 from agent_harness.closeout import CloseoutConfig
-from agent_harness.config import AgentConfig, LLMProvider, SandboxMode
-from agent_harness.runtime.budget import BudgetExceeded, BudgetLedger
-from agent_harness.schemas import BudgetState
+from agent_harness.config import LLMProvider, SandboxMode
 from agent_harness.server.access import COOKIE, LocalAccess
 from agent_harness.server.artifacts import Artifacts
+from agent_harness.server.lessons import lesson_router
 from agent_harness.server.managed_store import ACTIVE, StoreError
 from agent_harness.server.service import ManagedRunService
 from agent_harness.tools.permissions import PYTEST_SCOPES
-
-
-def _collaboration(config: AgentConfig, *, configured: bool, sandbox_ready: bool) -> dict:
-    """预算是派发前的必要条件。真实的工具、差异、自测、授权仍由运行中的节点判定。"""
-    ledger = BudgetLedger(config, BudgetState())
-    modes = {}
-    for flag, node in (("explore", "explorer"), ("explore_team", "explore_a"), ("review_diff", "review")):
-        reason = None
-        if not configured:
-            reason = "model_unavailable"
-        elif not sandbox_ready:
-            reason = "sandbox_unavailable"
-        else:
-            try:
-                ledger.assistant_admission(node)
-            except BudgetExceeded as exc:
-                reason = exc.reason
-        modes[flag] = {"enabled": getattr(config, flag), "available": reason is None, "reason": reason}
-    modes["explore_evidence"] = {**modes["explore"], "enabled": config.explore_evidence}
-    available = any(mode["available"] for mode in modes.values())
-    return {"available": available, "reason": None if available else modes["review_diff"]["reason"], **modes}
 
 
 class Input(BaseModel):
@@ -56,6 +35,7 @@ class Create(Input):
     task: str = Field(min_length=1, max_length=4000)
     mode: Literal["eval", "dev"] = "eval"
     provider: LLMProvider | None = None
+    model: str | None = Field(None, min_length=1, max_length=128)
     sandbox_mode: SandboxMode | None = None
     max_steps: StrictInt | None = Field(None, ge=1, le=200)
     max_requests: StrictInt | None = Field(None, ge=1, le=10000)
@@ -64,11 +44,13 @@ class Create(Input):
     enable_masking: StrictBool | None = None
     enable_plan: StrictBool | None = None
     enable_memory: StrictBool | None = None
+    enable_lessons: StrictBool | None = None
     explore: StrictBool | None = None
     explore_evidence: StrictBool | None = None
     explore_team: StrictBool | None = None
     review_diff: StrictBool | None = None
     use_mcp: StrictBool = False
+    mcp_servers: list[str] | None = Field(None, max_length=32)
     auto_approve_pytest: StrictBool = False
     allow_commands: StrictBool = False
     pytest_scopes: list[str] = Field(default_factory=list, max_length=len(PYTEST_SCOPES))
@@ -112,8 +94,8 @@ def _offset(request: Request, after: int | None) -> int:
     return int(values[0])
 
 
-def _event(event: dict) -> str:
-    kind = event["event_type"]
+def _event(event: dict, *, browser: bool = False) -> str:
+    kind = "message" if browser else event["event_type"]
     if not re.fullmatch(r"[a-zA-Z0-9_.-]+", kind):
         kind = "message"
     body = json.dumps(event, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
@@ -123,6 +105,7 @@ def _event(event: dict) -> str:
 def build_router(service: ManagedRunService, access: LocalAccess, artifacts: Artifacts, *,
                  docker_status, poll_interval_sec: float, heartbeat_interval_sec: float) -> APIRouter:
     api = APIRouter(prefix="/api/v2")
+    api.include_router(lesson_router(service))
     store = service.store
 
     @api.post("/pairing")
@@ -147,30 +130,20 @@ def build_router(service: ManagedRunService, access: LocalAccess, artifacts: Art
         return {"authenticated": False}
 
     @api.get("/capabilities")
-    async def capabilities():
+    async def capabilities(probe_mcp: bool = False):
+        from agent_harness.tools.mcp_catalog import mcp_capabilities
+
         cfg = service.base_config
         docker = await docker_status(cfg.docker_image)
-        providers = []
-        sandbox_ready = cfg.sandbox_mode != SandboxMode.DOCKER or docker.ready
-        for name, profile in cfg.profiles.items():
-            available = profile.has_api_key or service.llm_factory is not None
-            providers.append({"provider": name.value, "model": profile.model, "available": available,
-                              "collaboration": _collaboration(cfg.with_provider(name), configured=available,
-                                                              sandbox_ready=sandbox_ready)})
+        info = build_capabilities(cfg, docker_ready=docker.ready, custom_transport=service.llm_factory is not None,
+                                  models=service.models)
+        info["limits"].update(max_active=service.max_active, approval_timeout_sec=service.approval_timeout_sec)
+        info["memory"]["review_available"] = True
         return {
+            **info,
             "repositories": [{"repo_alias": name, "available": path.is_dir() and path.resolve() == path}
                              for name, path in service.repos.items()],
-            "providers": providers, "default_provider": cfg.provider.value,
-            "sandbox_modes": ["docker"] if cfg.sandbox_mode == SandboxMode.DOCKER else ["local", "docker"],
-            "default_sandbox_mode": cfg.sandbox_mode.value,
-            "limits": {"max_steps": cfg.max_steps, "max_requests": cfg.request_limit,
-                       "max_cost_usd": cfg.max_cost_usd, "max_output_tokens": cfg.max_output_tokens,
-                       "max_active": service.max_active, "approval_timeout_sec": service.approval_timeout_sec},
-            "docker": {"available": docker.ready, "reason": None if docker.ready else "容器引擎或指定镜像不可用"},
-            "mcp": {"available": True, "read_only": True},
-            "memory": {"available": True, "enabled": cfg.enable_memory},
-            "collaboration": next(p["collaboration"] for p in providers if p["provider"] == cfg.provider.value),
-            "pytest_scopes": sorted(PYTEST_SCOPES),
+            "mcp_servers": await mcp_capabilities(service.mcp_servers, probe=probe_mcp, work_parent=service.root),
         }
 
     @api.get("/runs")
@@ -185,7 +158,10 @@ def build_router(service: ManagedRunService, access: LocalAccess, artifacts: Art
     async def create(request: Request, body: Create, key: Annotated[str, Header(alias="Idempotency-Key", pattern=_KEY)]):
         if len(set(body.pytest_scopes)) != len(body.pytest_scopes):
             raise HTTPException(422, "自动授权范围不能重复")
-        row = await service.create(request.state.actor.owner_id, body.model_dump(mode="json", exclude_none=True), key=key)
+        public = body.model_dump(mode="json", exclude_none=True)
+        if not public.get("mcp_servers"):
+            public.pop("mcp_servers", None)
+        row = await service.create(request.state.actor.owner_id, public, key=key)
         return {**await detail(request, row["run_id"]), "replayed": bool(row.get("replayed"))}
 
     @api.post("/runs/{run_id}/cancel")
@@ -231,9 +207,19 @@ def build_router(service: ManagedRunService, access: LocalAccess, artifacts: Art
         return await artifacts.review(request.state.actor, run_id, body.artifact_id,
                                       confirmation=body.confirmation.get_secret_value())
 
+    @api.get("/runs/{run_id}/events/page")
+    async def page(request: Request, run_id: str, after: int = Query(0, ge=0, le=_MAX_SEQ),
+                   limit: int = Query(100, ge=1, le=200)):
+        owner = request.state.actor.owner_id
+        data = await store.events(owner, run_id, after=after, limit=limit)
+        row = await store.get_attempt(owner, run_id)
+        return {"events": data, "last_seq": row["last_seq"], "status": row["status"], "run_id": run_id}
+
+    @api.get("/runs/{run_id}/events/browser")
     @api.get("/runs/{run_id}/events")
     async def events(request: Request, run_id: str, after: int | None = Query(None, ge=0, le=_MAX_SEQ)):
         owner = request.state.actor.owner_id
+        browser = request.scope["path"].endswith("/events/browser")
         cursor = _offset(request, after)
         row = await store.get_attempt(owner, run_id)
         if cursor > row["last_seq"]:
@@ -251,7 +237,7 @@ def build_router(service: ManagedRunService, access: LocalAccess, artifacts: Art
                         yield "event: reset\ndata: {}\n\n"
                         return
                     cursor = event["seq"]
-                    yield _event(event)
+                    yield _event(event, browser=browser)
                 if not page:
                     current = await store.get_attempt(owner, run_id)
                     if current["status"] not in ACTIVE and current["last_seq"] <= cursor:

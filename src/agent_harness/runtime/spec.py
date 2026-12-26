@@ -7,9 +7,12 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 import json
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from agent_harness.config import AgentConfig, LLMProfile, SandboxMode
+
+if TYPE_CHECKING:
+    from agent_harness.tools.mcp_catalog import MCPServer
 
 
 RunSource = Literal["cli", "eval", "web", "managed"]
@@ -32,7 +35,8 @@ def validated_config(config: AgentConfig, overrides: Mapping[str, Any] | None = 
         # 缺失费率不能在嵌套重校验后变成“用户明确配置为零”。
         if isinstance(source.profiles, Mapping):
             values["profiles"] = {
-                provider: p.model_dump(mode="python", exclude_unset=True, warnings=False)
+                provider: {**p.model_dump(mode="python", exclude_unset=True, warnings=False),
+                           "model_source": p.model_source, "price_source": p.price_source}
                 if isinstance(p, LLMProfile) else p for provider, p in source.profiles.items()
             }
         return values
@@ -68,6 +72,7 @@ class RunSpec:
     memory_path: Path = field(repr=False)
     _settings: str = field(repr=False)
     _profiles: tuple[LLMProfile, ...] = field(repr=False)
+    mcp_servers: tuple[MCPServer, ...] = field(default=(), repr=False)
 
     @classmethod
     def create(
@@ -77,10 +82,11 @@ class RunSpec:
         allow_commands: bool = False, out_patch: Path | None = None, show_diff: bool = False,
         checkpoint_path: Path | None = None, resume: bool = False,
         overrides: Mapping[str, Any] | None = None,
+        mcp_servers: tuple[MCPServer, ...] = (),
     ) -> RunSpec:
         base = validated_config(config)
         remote = source in {"web", "managed"}
-        allowed = _REQUEST_FIELDS.union(COLLABORATION_FIELDS) if source == "managed" else _REQUEST_FIELDS
+        allowed = _REQUEST_FIELDS.union(COLLABORATION_FIELDS, {"enable_lessons"}) if source == "managed" else _REQUEST_FIELDS
         if remote and set(overrides or {}) - allowed:
             raise ValueError("请求包含服务不允许覆盖的配置")
         cfg = validated_config(base, overrides)
@@ -109,11 +115,20 @@ class RunSpec:
         if (cfg.explore or cfg.explore_evidence) and cfg.max_steps < 3:
             raise ValueError("探索至少需要 3 步总预算")
         root = Path(repo).resolve()
+        if mcp_servers:
+            from agent_harness.tools.mcp_catalog import MCPServer
+
+            if source not in {"cli", "managed"}:
+                raise ValueError("外部 MCP 只允许通过本地运行或托管任务登记")
+            mcp_servers = tuple(MCPServer.model_validate(s.model_dump(mode="python")) for s in mcp_servers)
+            if len({s.id for s in mcp_servers}) != len(mcp_servers):
+                raise ValueError("MCP 服务编号重复")
         # 保留 memory_file 的旧检查点表示，真正的读取位置在接单时固定。
         settings = cfg.model_dump(mode="json", exclude={"profiles"})
         settings["trace_dir"] = str(cfg.trace_dir.absolute())
         return cls(
             source=source, repo=root, repo_label=repo_label or root.name, task=task, run_id=run_id,
+            mcp_servers=mcp_servers,
             use_mcp=use_mcp, development=development, auto_approve_pytest=auto_approve_pytest,
             allow_commands=allow_commands, out_patch=out_patch.absolute() if out_patch else None, show_diff=show_diff,
             checkpoint_path=checkpoint_path.absolute() if checkpoint_path else None, resume=resume,
@@ -143,14 +158,19 @@ class RunSpec:
             pricing_digest=cfg.pricing_digest, pricing_mode=cfg.pricing_mode,
             request_limit=cfg.request_limit, effective_input_bound=cfg.input_bound,
         )
+        if self.mcp_servers:
+            public["mcp_servers"] = [s.id for s in self.mcp_servers]
         return public
 
     @property
     def binding_digest(self) -> str:
         # 运行尝试 ID、密钥和产物输出位置可变化。工作副本字节由检查点单独绑定。
         config = self.config
-        return _digest({
+        binding = {
             "repo": str(self.repo), "repo_label": self.repo_label, "task": self.task,
             "effective": self.public_config(), "memory_file": str(self.memory_path),
             "profile": config.active_profile.model_dump(mode="json", exclude={"api_key"}),
-        })
+        }
+        if self.mcp_servers:
+            binding["mcp_servers"] = [s.model_dump(mode="json") for s in self.mcp_servers]
+        return _digest(binding)

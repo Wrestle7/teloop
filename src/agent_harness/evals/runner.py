@@ -33,7 +33,7 @@ from agent_harness.runtime.budget import LedgerPersistenceError, ModelRequestPoo
 from agent_harness.sandbox import CommandResult, SandboxWorkspace
 from agent_harness.sandbox.candidate import Candidate, CandidateDrift, freeze_candidate, tree_hashes
 from agent_harness.sandbox.patch import manifest_digest
-from agent_harness.schemas import BudgetState, StopReason
+from agent_harness.schemas import BudgetState, LimitRecord, StopReason
 from agent_harness.tools.permissions import PermissionLevel
 
 
@@ -60,7 +60,7 @@ class BenchmarkTask(BaseModel):
         return CloseoutConfig(coverage=True, requirements=items).requirements
 
 
-class TrialResult(BaseModel):
+class TrialResult(LimitRecord):
     """单次任务运行试次的明细结果。"""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -442,6 +442,7 @@ async def run_single_trial(
             hidden_ms=hidden_ms,
             closeout=state,
             stop_reason=summary.stop_reason.value,
+            limit_reason=summary.limit_reason,
             verifier_reason=ver_reason,
             tampered_files=tampered,
             steps_used=summary.budget.steps_used,
@@ -502,7 +503,7 @@ def _classify_bad_case(trial: TrialResult) -> str:
     if trial.stop_reason == StopReason.MAX_STEPS.value:
         return "MAX_STEPS_EXHAUSTED"
     if trial.stop_reason == StopReason.MAX_COST.value:
-        return "MAX_COST_EXHAUSTED"
+        return trial.limit_reason.value.upper() if trial.limit_reason else "MAX_COST_EXHAUSTED"
     if trial.stop_reason == StopReason.VALIDATION_EXHAUSTED.value:
         return "TOOL_SCHEMA_ERROR"
     if trial.stop_reason == StopReason.VERIFIER_FAILED.value:

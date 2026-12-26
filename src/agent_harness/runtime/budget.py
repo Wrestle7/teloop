@@ -12,15 +12,15 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from agent_harness.config import AgentConfig
+from agent_harness.config import AgentConfig, public_model_id
 from agent_harness.loop.llm import LLMClient, LLMResponse, request_output_limit
-from agent_harness.schemas import BudgetState
+from agent_harness.schemas import BudgetState, LimitReason
 from agent_harness.trace import JsonlTraceWriter
 
 
 class BudgetExceeded(RuntimeError):
     def __init__(self, reason: str):
-        self.reason = reason
+        self.reason = LimitReason(reason)
         super().__init__(f"请求未获预算授权（{reason}）")
 
 
@@ -282,6 +282,10 @@ class BudgetLedger:
             elif entry.phase == "sent":
                 public["physical_requests"] = self.budget.physical_requests
             elif entry.response is not None:
+                served = public_model_id(entry.response.usage.served_model)
+                requested = public_model_id(self.config.model)
+                public.update(requested_model=requested,
+                              model_mismatch=(served != requested) if served and requested else None)
                 public.update(usage=entry.response.usage.model_dump(mode="json"),
                               total_tokens=self.budget.total_tokens, total_cost_usd=self.budget.total_cost_usd,
                               reserved_cost_usd=self.budget.reserved_cost_usd)

@@ -1,7 +1,8 @@
 """命令行入口（CLI）。
 
 当前提供：
-- `doctor`: 校验 Python 版本、双 API Profile 配置状态（DeepSeek / Qwen）与护栏阈值。
+- `doctor`: 校验实际模型、费用、沙盒、预算和只读工具能力。
+- `serve` 和 `managed`: 启动同机服务并在独立客户端中管理任务。
 - `run`: 支持选择 API（--provider 或交互式选择）并在执行前二次确认。
 """
 
@@ -18,8 +19,9 @@ from importlib.util import find_spec
 from pathlib import Path
 
 from agent_harness import __version__
-from agent_harness.closeout import CloseoutConfig
-from agent_harness.config import AgentConfig, LLMProvider, SandboxMode
+from agent_harness.capabilities import capabilities
+from agent_harness.config import AgentConfig, LLMProvider, SandboxMode, public_model_id
+from agent_harness.managed_args import add_managed, add_model_flags, model_id, read_closeout
 from agent_harness.evals import TrialResult, load_benchmark_tasks, render_markdown_report, run_eval_suite
 from agent_harness.loop.checkpoint import load_snapshot
 from agent_harness.runtime import RunSpec, open_run, validated_config
@@ -27,8 +29,9 @@ from agent_harness.runtime.delivery import check_output_paths, recover_delivery,
 from agent_harness.runtime.spec import COLLABORATION_FIELDS
 from agent_harness.sandbox import SandboxInitError, check_docker_available
 from agent_harness.sandbox.patch import reconcile_patch
-from agent_harness.schemas import BudgetState, RunSummary, StopReason, TraceEvent
+from agent_harness.schemas import BudgetState, LimitReason, RunSummary, StopReason, TraceEvent
 from agent_harness.trace import TraceEventCallback
+from agent_harness.tools.mcp_catalog import MCPServer, load_mcp_config, mcp_capabilities, resolve_mcp_servers
 
 
 def _format_key_status(configured: bool) -> str:
@@ -40,6 +43,7 @@ def select_and_confirm_provider(
     requested_provider: str | None = None,
     auto_confirm: bool = False,
     input_fn: Callable[[str], str] = input,
+    requested_model: str | None = None,
 ) -> AgentConfig | None:
     """选择要使用的 LLM API 并在启动前进行确认。
 
@@ -57,8 +61,8 @@ def select_and_confirm_provider(
             prof = config.profiles[prov]
             default_mark = " [默认]" if prov == config.provider else ""
             print(
-                f"  [{idx}] {prov.value:<8} | model={prof.model} | "
-                f"base_url={prof.base_url} | key={_format_key_status(prof.has_api_key)}{default_mark}"
+                f"  [{idx}] {prov.value:<8} | model={public_model_id(prof.model) or '未公开'} | "
+                f"key={_format_key_status(prof.has_api_key)}{default_mark}"
             )
         raw_choice = input_fn(f"请输入编号 (1-{len(providers)}) 或名称 [回车默认 {config.provider.value}]: ").strip().lower()
         if raw_choice == "ds":
@@ -73,12 +77,15 @@ def select_and_confirm_provider(
             print(f"无效选择: {raw_choice!r}，已取消运行。")
             return None
 
+    chosen_cfg = chosen_cfg.with_model(requested_model)
     active = chosen_cfg.active_profile
     print(
         f"\n即将使用 API -> provider={active.provider.value} | "
-        f"model={active.model} | base_url={active.base_url} | "
+        f"model={public_model_id(active.model) or '未公开'} | pricing={chosen_cfg.pricing_mode} | "
         f"key={_format_key_status(active.has_api_key)}"
     )
+    if chosen_cfg.pricing_mode == "unknown":
+        print("当前模型缺少可靠单价，实际费用未知。主请求会预留剩余额度。")
 
     if auto_confirm:
         return chosen_cfg
@@ -91,22 +98,33 @@ def select_and_confirm_provider(
     return None
 
 
-def cmd_doctor(env_file: str | None, provider: str | None) -> int:
+def cmd_doctor(env_file: str | None, provider: str | None, *, model: str | None = None,
+               mcp_config: Path | None = None, probe_mcp: bool = False, json_output: bool = False) -> int:
     """运行本地环境与 API 配置自检。"""
-    config = AgentConfig.from_env(env_file=env_file, provider=provider)
+    config = AgentConfig.from_env(env_file=env_file, provider=provider).with_model(model)
     trace_dir = Path(config.trace_dir)
+    docker_status = check_docker_available(config.docker_image, timeout_sec=2.0)
+    info = capabilities(config, docker_ready=docker_status.ready)
+    info["mcp_servers"] = asyncio.run(mcp_capabilities(load_mcp_config(mcp_config), probe=probe_mcp))
+    if json_output:
+        print(json.dumps(info, ensure_ascii=False, allow_nan=False))
+        return 0
 
     print(f"teloop v{__version__}")
     print(f"Python:        {platform.python_version()} ({sys.executable})")
-    print(f"Active API:    {config.provider.value} ({config.model})")
+    print(f"Active API:    {config.provider.value} ({public_model_id(config.model) or '未公开'})")
     print("Available APIs:")
-    for prov in LLMProvider:
-        prof = config.profiles[prov]
-        marker = "*" if prov == config.provider else " "
+    for item in info["providers"]:
+        marker = "*" if item["provider"] == config.provider else " "
         print(
-            f"  {marker} {prov.value:<8} | model={prof.model} | "
-            f"base_url={prof.base_url} | key={_format_key_status(prof.has_api_key)}"
+            f"  {marker} {item['provider']:<8} | model={item['model']} | source={item['model_source']} | "
+            f"key={_format_key_status(item['configured'])} | pricing={item['pricing_mode']} "
+            f"({item['price_source']}) | sandbox={item['sandbox_required'] or 'local/docker'} | "
+            f"status={item['reason'] or 'ready'}"
         )
+    for server in info["mcp_servers"]:
+        print(f"MCP {server['id']} | probed={server['probed']} | available={server['available']} "
+              f"| tools={','.join(server['tools'])} | reason={server['reason'] or '-'}")
     print(
         f"Guardrails:    max_steps={config.max_steps}, "
         f"max_cost=${config.max_cost_usd:.2f}, "
@@ -114,7 +132,6 @@ def cmd_doctor(env_file: str | None, provider: str | None) -> int:
         f"retries={config.max_validation_retries}, "
         f"loop_repeat={config.loop_repeat_threshold}"
     )
-    docker_status = check_docker_available(config.docker_image, timeout_sec=2.0)
     print(f"Sandbox:       default={config.sandbox_mode.value} | docker={docker_status.detail}")
     print(f"Trace Dir:     {trace_dir.resolve()}")
     print("Status:        OK")
@@ -138,8 +155,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="选择模型服务",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
+    parser.add_argument("--model", type=model_id, help="覆盖选中提供方的模型 ID")
 
-    subparsers.add_parser("doctor", help="Check Python environment, APIs, and guardrails")
+    add_managed(subparsers)
+    doctor = subparsers.add_parser("doctor", help="Check Python environment, APIs, and guardrails")
+    doctor.add_argument("--json", dest="json_output", action="store_true", help="仅输出可共享的能力 JSON")
+    doctor.add_argument("--probe-mcp", action="store_true", help="实际探测内置和登记的 MCP 服务")
     apply_parser = subparsers.add_parser("apply-patch", help="验证交付补丁和文件基线，显式 --write 才应用")
     apply_parser.add_argument("--repo", type=Path, required=True)
     apply_parser.add_argument("--patch", type=Path, required=True)
@@ -289,8 +310,28 @@ def build_parser() -> argparse.ArgumentParser:
     serve_parser = subparsers.add_parser(
         "serve", help="Start FastAPI + SSE service for streaming Agent runs"
     )
+    for mode in (doctor, run_parser, eval_parser, serve_parser):
+        add_model_flags(mode)
+    for mode in (doctor, run_parser, serve_parser):
+        mode.add_argument("--mcp-config", type=Path, help="管理员登记的只读 MCP JSON 文件")
+    run_parser.add_argument("--mcp-server", dest="mcp_servers", action="append", help="选择登记的服务 ID，可重复")
+    serve_parser.add_argument("--managed", action="store_true", help="启动同机托管服务，允许无仓库时先配对")
+    serve_parser.add_argument("--repo", action="append", metavar="ALIAS=PATH", help="登记托管仓库，可重复")
+    serve_parser.add_argument("--allow-model", action="append", metavar="PROVIDER=MODEL", help="登记额外可选模型 ID")
+    serve_parser.add_argument("--credential-path", type=Path, help="服务私有凭据，默认在数据库同目录的 .private 下")
+    serve_parser.add_argument("--managed-root", type=Path, help="托管快照、执行日志及产物根目录")
+    serve_parser.add_argument("--approval-timeout", type=float, default=300)
+    serve_parser.add_argument("--pairing-ttl", type=float, default=120)
+    serve_parser.add_argument("--session-ttl", type=float, default=43200)
+    serve_parser.add_argument("--preview-ttl", type=float, default=120)
+    serve_parser.add_argument("--sandbox", choices=["local", "docker"])
+    serve_parser.add_argument("--max-steps", type=int)
+    serve_parser.add_argument("--max-requests", type=int)
+    serve_parser.add_argument("--max-cost-usd", type=float)
+    serve_parser.add_argument("--max-output-tokens", type=int)
     run_parser.add_argument("--requirements", type=Path, help="读取公开需求 JSON 数组并开启覆盖检查")
     for entry in (run_parser, eval_parser):
+        entry.add_argument("--no-lessons", action="store_true", help="仅禁用历史经验，仍保留项目规则")
         entry.add_argument("--max-output-tokens", type=int, metavar="N", help="单次模型响应的 Token 上限")
         entry.add_argument("--max-requests", type=int, choices=range(1, 10001), metavar="N",
                            help="根任务物理请求总上限，含重试和助手")
@@ -364,6 +405,10 @@ def make_cli_event_printer(
         step = event.step
         p = event.payload
         etype = event.event_type
+
+        if etype == "request_settled" and p.get("model_mismatch") is True:
+            emit(f"[Step {step}] 服务返回的模型 ID 与请求不一致，费用仍按已冻结的请求配置估算。")
+            return
 
         if etype == "tool_call":
             tc_id = str(p.get("id", ""))
@@ -463,6 +508,7 @@ def build_cli_spec(
     *,
     auto_approve_pytest: bool = False,
     use_mcp: bool = False,
+    mcp_servers: tuple[MCPServer, ...] = (),
     out_patch: Path | None = None,
     development: bool = False,
     allow_commands: bool = False,
@@ -472,6 +518,7 @@ def build_cli_spec(
 ) -> RunSpec:
     return RunSpec.create(
         source="cli", config=config, repo=repo_path, task=task,
+        mcp_servers=mcp_servers,
         auto_approve_pytest=auto_approve_pytest, use_mcp=use_mcp, out_patch=out_patch,
         development=development, allow_commands=allow_commands, show_diff=show_diff,
         checkpoint_path=checkpoint_path, resume=resume,
@@ -485,6 +532,7 @@ async def _execute_agent_run(
     *,
     auto_approve_pytest: bool = False,
     use_mcp: bool = False,
+    mcp_servers: tuple[MCPServer, ...] = (),
     on_event: TraceEventCallback | None = None,
     out_patch: Path | None = None,
     development: bool = False,
@@ -497,6 +545,7 @@ async def _execute_agent_run(
     """保持单机调用约定，运行资源由共享会话管理。"""
     spec = build_cli_spec(
         config, repo_path, task, auto_approve_pytest=auto_approve_pytest, use_mcp=use_mcp,
+        mcp_servers=mcp_servers,
         out_patch=out_patch, development=development, allow_commands=allow_commands,
         show_diff=show_diff, checkpoint_path=checkpoint_path, resume=resume,
     )
@@ -513,11 +562,34 @@ async def _execute_agent_run(
     return outcome.summary
 
 
+def _print_limit(stop: str | None, reason: LimitReason | None) -> None:
+    if stop == StopReason.MAX_STEPS:
+        reason = LimitReason.STEP_LIMIT
+    if reason:
+        label = {
+            LimitReason.REQUEST_LIMIT: "物理请求次数已达上限",
+            LimitReason.COST_LIMIT: "费用已达上限或剩余额度不足以预占下一笔",
+            LimitReason.STEP_LIMIT: "逻辑步数已达上限",
+            LimitReason.NODE_STEP_LIMIT: "节点步数已达上限",
+            LimitReason.INPUT_TOO_LARGE: "单次请求输入超过上界",
+            LimitReason.UNKNOWN_INPUT_BOUND: "缺少可信的单次输入上界",
+            LimitReason.UNKNOWN_PRICE: "缺少可靠费率",
+            LimitReason.MAIN_RESERVE: "需要保留主任务预算",
+        }[reason]
+        print(f"限额明细 {reason.value}（{label}）")
+    elif stop == StopReason.MAX_COST:
+        print("预算限制触发，历史记录未保留具体类别")
+
+
 def _print_budget(budget: BudgetState) -> None:
-    print(f"累计步数 {budget.steps_used}，Token {budget.total_tokens}，估算费用 USD {budget.total_cost_usd:.8f}，"
+    partial = budget.unpriced_requests or budget.missing_usage_requests or budget.unknown_requests
+    total = (f"总费用未知，已估 USD {budget.total_cost_usd:.8f}" if partial
+             else f"估算费用 USD {budget.total_cost_usd:.8f}")
+    print(f"累计步数 {budget.steps_used}，Token {budget.total_tokens}，{total}，"
           f"已知物理请求 {budget.physical_requests}，在途预留 USD {budget.reserved_cost_usd:.8f}")
     print(f"本次请求 {budget.delta_requests}，新增 Token {budget.delta_tokens}，"
-          f"新增估算费用 USD {budget.delta_cost_usd:.8f}，缺失用量 {budget.missing_usage_requests} 次")
+          f"新增估算费用 USD {budget.delta_cost_usd:.8f}，缺失用量 {budget.missing_usage_requests} 次，"
+          f"未定价 {budget.unpriced_requests} 次")
     if not budget.physical_requests_complete:
         print("早期检查点未记录全部物理请求")
     if budget.unknown_request_ids:
@@ -544,6 +616,7 @@ def _export_finished(args: argparse.Namespace, path: Path, config: AgentConfig |
             state, receipt = recover_delivery(path, out_patch=args.out_patch, expected_task=expected_task)
             print("原公开验收", state.delivery.verification_reason or "未执行")
         print(f"原停止原因 {state.stop}，本次离线补交付未发起模型请求")
+        _print_limit(state.stop, state.cursor.limit_reason)
         if receipt is None:
             print("本次没有可导出的净修改")
         else:
@@ -568,12 +641,64 @@ def _collaboration_options(args: argparse.Namespace, parser: argparse.ArgumentPa
     return options
 
 
+def _service_app(args: argparse.Namespace):
+    from agent_harness.server import create_app
+
+    managed = bool(args.managed or args.repo)
+    if not managed and (args.credential_path or args.managed_root or args.allow_model or args.mcp_config):
+        raise ValueError("托管设置需要 --managed 或 --repo 别名=路径")
+    if managed and args.host not in {"127.0.0.1", "::1", "localhost"}:
+        raise ValueError("托管服务只允许本机回环地址")
+    if not 0 <= args.port <= 65535 or args.max_concurrency < 1:
+        raise ValueError("端口或任务容量不合法")
+    repos, models = {}, {}
+    for entry in args.repo or ():
+        alias, sep, root = entry.partition("=")
+        if (not sep or not alias or not root or alias in repos or not Path(root).is_dir()
+                or Path(root).is_symlink()):
+            raise ValueError("仓库登记需使用唯一别名和已有目录，格式为 --repo 别名=路径")
+        repos[alias] = Path(root).resolve()
+    for entry in args.allow_model or ():
+        provider, sep, model = entry.partition("=")
+        if not sep or not provider or not model:
+            raise ValueError("--allow-model 格式为 提供方=模型ID")
+        models.setdefault(provider, []).append(model)
+    cfg = AgentConfig.from_env(env_file=args.env_file, provider=args.provider, sandbox_mode=args.sandbox)
+    fields = ("max_steps", "max_requests", "max_cost_usd", "max_output_tokens")
+    config = validated_config(cfg.with_model(args.model),
+                              {k: getattr(args, k) for k in fields if getattr(args, k) is not None})
+    return create_app(
+        base_config=config, db_path=args.db_path, max_concurrent_runs=args.max_concurrency,
+        allowed_repo_roots=args.allowed_root or (tuple(repos.values()) if managed else ("benchmarks",)),
+        registered_repos=repos if managed else None, allowed_models=models, managed_root=args.managed_root,
+        credential_path=args.credential_path, approval_timeout_sec=args.approval_timeout,
+        pairing_ttl_sec=args.pairing_ttl, session_ttl_sec=args.session_ttl, preview_ttl_sec=args.preview_ttl,
+        mcp_servers=load_mcp_config(args.mcp_config),
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if args.command in {"serve", "managed"}:
+        required = ["fastapi", "uvicorn", "aiosqlite", "httpx_sse"]
+        if sys.platform == "win32" and (args.command == "managed" or args.managed or args.repo):
+            required.append("win32security")
+        missing = [name for name in required if find_spec(name) is None]
+        if missing:
+            parser.error(f"缺少服务依赖 {', '.join(missing)}，请安装 teloop[service]。")
+        if args.command == "managed":
+            from agent_harness.managed_client import run_command
+
+            return run_command(args)
+
     if args.command == "doctor":
-        return cmd_doctor(env_file=args.env_file, provider=args.provider)
+        try:
+            return cmd_doctor(args.env_file, args.provider, model=args.model, mcp_config=args.mcp_config,
+                              probe_mcp=args.probe_mcp, json_output=args.json_output)
+        except (OSError, ValueError):
+            parser.error("诊断失败，请检查配置、模型 ID、预算和 MCP 登记文件")
 
     if args.command == "export-patch":
         return _export_finished(args, args.checkpoint)
@@ -629,19 +754,13 @@ def main(argv: list[str] | None = None) -> int:
 
     features = {}
     if args.command in ("run", "eval"):
-        source = getattr(args, "requirements", None)
         try:
-            items = json.loads(source.read_text(encoding="utf-8-sig")) if source else ()
-            if source and (not isinstance(items, list) or not items):
-                parser.error("--requirements 应为非空 JSON 数组")
-            features["closeout"] = CloseoutConfig(
-                hint=args.completion_hint, coverage=args.coverage or args.early_coverage or source is not None,
-                early_coverage=args.early_coverage,
-                budget=args.tail_budget, requirements=items,
-            )
+            features["closeout"] = read_closeout(args)
         except (OSError, ValueError) as exc:
             parser.error(f"需求清单读取失败 {exc}")
-        if args.no_memory and (args.memory_file or args.memory_tag_pairs):
+        if args.no_lessons:
+            features["enable_lessons"] = False
+        if (args.no_memory or args.no_lessons) and (args.memory_file or args.memory_tag_pairs):
             parser.error("关闭记忆时不能同时指定经验文件或补充召回")
         if args.memory_file and not Path(args.memory_file).is_file():
             parser.error("指定的经验文件不存在")
@@ -678,9 +797,11 @@ def main(argv: list[str] | None = None) -> int:
         config = AgentConfig.from_env(env_file=args.env_file)
         if legacy_finished:
             confirmed = config.with_provider(args.provider) if args.provider else config
+            confirmed = confirmed.with_model(args.model)
         else:
             confirmed = select_and_confirm_provider(
                 config=config, requested_provider=args.provider, auto_confirm=args.yes,
+                requested_model=args.model,
             )
             if confirmed is None:
                 return 130
@@ -718,6 +839,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
 
         try:
+            selected_mcp = resolve_mcp_servers(load_mcp_config(args.mcp_config), args.mcp_servers)
             summary = asyncio.run(
                 _execute_agent_run(
                     config=confirmed,
@@ -725,6 +847,7 @@ def main(argv: list[str] | None = None) -> int:
                     task=args.task,
                     auto_approve_pytest=args.auto_approve_pytest,
                     use_mcp=args.use_mcp,
+                    mcp_servers=selected_mcp,
                     on_event=make_cli_event_printer(),
                     out_patch=args.out_patch,
                     development=args.mode == "dev",
@@ -744,6 +867,7 @@ def main(argv: list[str] | None = None) -> int:
 
         print(f"\n=== Agent Run Summary ({summary.run_id}) ===")
         print(f"Stop Reason: {summary.stop_reason.value}")
+        _print_limit(summary.stop_reason, summary.limit_reason)
         _print_budget(summary.budget)
         print(f"Trace File:  {summary.trace_path}")
         if summary.closeout and confirmed.closeout.enabled:
@@ -765,6 +889,7 @@ def main(argv: list[str] | None = None) -> int:
         confirmed = select_and_confirm_provider(
             config=config,
             requested_provider=args.provider,
+            requested_model=args.model,
             auto_confirm=args.yes,
         )
         if confirmed is None:
@@ -844,25 +969,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "serve":
-        missing = [name for name in ("fastapi", "uvicorn", "aiosqlite") if find_spec(name) is None]
-        if missing:
-            parser.error(f"缺少服务依赖 {', '.join(missing)}，请安装 teloop[service]。")
         import uvicorn
-        from agent_harness.server import create_app
 
-        config = AgentConfig.from_env(env_file=args.env_file, provider=args.provider)
-        allowed_roots = args.allowed_root or ["benchmarks"]
-        app = create_app(
-            base_config=config,
-            allowed_repo_roots=allowed_roots,
-            db_path=args.db_path,
-            max_concurrent_runs=max(1, args.max_concurrency),
-        )
-        print(
-            f"Starting teloop FastAPI + SSE server on http://{args.host}:{args.port} "
-            f"(allowed_roots={allowed_roots}, max_concurrency={max(1, args.max_concurrency)})"
-        )
-        uvicorn.run(app, host=args.host, port=args.port)
+        try:
+            app = _service_app(args)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc) if type(exc) is ValueError else "请检查服务配置、路径和任务上限")
+        if app.state.managed_service:
+            print("已启用同机托管。运行 teloop managed pair 获取短期配对码。", flush=True)
+        uvicorn.run(app, host=args.host, port=args.port, proxy_headers=False)
         return 0
 
     parser.print_help()

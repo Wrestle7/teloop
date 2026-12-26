@@ -29,6 +29,46 @@ def digest(value: str) -> str:
     return sha256(value.encode("utf8")).hexdigest()
 
 
+def create_private_file(path: Path, data: bytes) -> None:
+    """服务凭据和本机写回确认共用相同的私有文件限制。"""
+    if path.resolve() != path.absolute() or path.exists():
+        raise ValueError("私有文件不可覆盖或通过链接创建")
+    if os.name == "nt":
+        from agent_harness.server.windows_key import create_private
+
+        create_private(path, data)
+    else:
+        create_exclusive(path, data)
+
+
+def read_private_file(path: Path, *, max_size: int) -> bytes:
+    if path.resolve() != path.absolute():
+        raise ValueError("私有凭据不允许使用链接")
+    stat = path.stat()
+    if not path.is_file() or stat.st_nlink != 1 or stat.st_size > max_size:
+        raise ValueError("本机凭据不是独立私有文件")
+    if os.name == "posix" and (stat.st_uid != os.getuid() or stat.st_mode & 0o077):
+        raise ValueError("本机凭据仅允许当前用户读写")
+    if os.name == "nt":
+        from agent_harness.server.windows_key import validate_key
+
+        validate_key(path)
+    with path.open("rb") as stream:
+        if not os.path.samestat(stat, os.fstat(stream.fileno())):
+            raise ValueError("读取期间私有文件已变化")
+        data = stream.read(max_size + 1)
+        if len(data) != stat.st_size:
+            raise ValueError("读取期间私有文件长度已变化")
+        return data
+
+
+def read_cli_key(path: Path) -> str:
+    value = read_private_file(path, max_size=512).decode("ascii").strip()
+    if not 32 <= len(value) <= 512 or not value.isprintable() or any(ch.isspace() for ch in value):
+        raise ValueError("本机凭据无效")
+    return value
+
+
 def _load_key(path: Path) -> str:
     path.parent.mkdir(exist_ok=True, parents=True, mode=0o700)
     if path.resolve() != path.absolute():
@@ -36,25 +76,8 @@ def _load_key(path: Path) -> str:
     with FileLock(str(path) + ".lock", timeout=10):
         if not path.exists():
             data = (secrets.token_urlsafe(32) + "\n").encode("ascii")
-            if os.name == "nt":
-                from agent_harness.server.windows_key import create_private
-
-                create_private(path, data)
-            else:
-                create_exclusive(path, data)
-        stat = path.stat()
-        if not path.is_file() or stat.st_nlink != 1 or stat.st_size > 512:
-            raise ValueError("本机凭据不是独立私有文件")
-        if os.name == "posix" and (stat.st_uid != os.getuid() or stat.st_mode & 0o077):
-            raise ValueError("本机凭据仅允许当前用户读写")
-        if os.name == "nt":
-            from agent_harness.server.windows_key import validate_key
-
-            validate_key(path)
-        value = path.read_text(encoding="ascii").strip()
-        if len(value) < 32 or not value.isprintable() or any(ch.isspace() for ch in value):
-            raise ValueError("本机凭据无效")
-        return digest(value)
+            create_private_file(path, data)
+        return digest(read_cli_key(path))
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,7 +245,8 @@ class LocalGuard:
                 _same_origin(request)
             return
         origin = _same_origin(request)
-        if set(request.query_params) - {"limit", "after"}:
+        allowed = {"probe_mcp"} if path == "/api/v2/capabilities" else {"limit", "after"}
+        if set(request.query_params) - allowed:
             raise HTTPException(422, "不接受其他查询参数")
         request.state.origin = origin
         if path == "/api/v2/session" and request.method == "POST":

@@ -2,18 +2,19 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 import logging
 from math import isfinite
 from pathlib import Path
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from filelock import FileLock, Timeout
 
+from agent_harness.capabilities import registered_models
 from agent_harness.config import AgentConfig
 from agent_harness.loop.checkpoint import (
     Checkpoint, NeedsReconciliation, SnapshotV2, checkpoint_lock, load_snapshot,
@@ -27,10 +28,14 @@ from agent_harness.sandbox import check_docker_available
 from agent_harness.sandbox.candidate import tree_hashes
 from agent_harness.sandbox.patch import manifest_digest, private_storage_path
 from agent_harness.server.approvals import ManagedPermissionPolicy
+from agent_harness.server.lessons import managed_lessons
 from agent_harness.server.managed_store import ACTIVE, StoreError
 from agent_harness.server.scratch import AttemptScratch
 from agent_harness.server.storage import SQLiteRunStore
 from agent_harness.tools.permissions import PYTEST_SCOPES
+
+if TYPE_CHECKING:
+    from agent_harness.tools.mcp_catalog import MCPServer
 
 
 log = logging.getLogger(__name__)
@@ -94,11 +99,14 @@ class ManagedRunService:
         self, store: SQLiteRunStore, *, base_config: AgentConfig, repos: dict[str, Path], root: Path,
         max_active: int = 4, approval_timeout_sec: float = 300, request_pool: ModelRequestPool | None = None,
         llm_factory: LLMFactory | None = None, on_sandbox_created: Callable[[Path], None] | None = None,
+        allowed_models: Mapping[str, Sequence[str]] | None = None, mcp_servers: tuple[MCPServer, ...] = (),
     ):
         if max_active < 1 or not isfinite(approval_timeout_sec) or approval_timeout_sec <= 0:
             raise ValueError("任务容量和等待审批时限必须为正数")
         self.store, self.root = store, root.resolve()
         self.base_config = validated_config(base_config)
+        self.models = registered_models(self.base_config, allowed_models)
+        self.mcp_servers = tuple(mcp_servers)
         self.repos = {label: path.resolve() for label, path in repos.items()}
         self.max_active, self.approval_timeout_sec = max_active, float(approval_timeout_sec)
         self.request_pool = request_pool or ModelRequestPool()
@@ -186,14 +194,29 @@ class ManagedRunService:
         fields = {"provider": "provider", "max_steps": "max_steps", "max_requests": "max_requests",
                   "sandbox_mode": "sandbox_mode", "max_cost_usd": "max_cost_usd",
                   "max_output_tokens": "max_output_tokens", "enable_masking": "enable_observation_masking",
-                  "enable_plan": "enable_plan_tool", "enable_memory": "enable_memory", "closeout": "closeout"}
+                  "enable_plan": "enable_plan_tool", "enable_memory": "enable_memory",
+                  "enable_lessons": "enable_lessons", "closeout": "closeout"}
         overrides = {name: request[key] for key, name in fields.items() if request.get(key) is not None}
         overrides.update({name: request[name] for name in COLLABORATION_FIELDS if request.get(name) is not None})
         if overrides.get("explore_evidence"):
             overrides["explore"] = True
+        if base.closeout.requirements and "closeout" in overrides:
+            closeout = dict(overrides["closeout"])
+            if not closeout.get("requirements"):
+                closeout.update(coverage=True, requirements=base.closeout.requirements)
+                overrides["closeout"] = closeout
         overrides["trace_dir"] = self.trace_dir(root_id)
         try:
             config = validated_config(base, overrides)
+            selected = request.get("model") or config.model
+            if selected not in self.models.get(config.provider.value, ()):
+                raise StoreError(409 if resume else 422, "模型未在指定提供方下登记")
+            config = config.with_model(request.get("model"), source="request")
+            external = ()
+            if request.get("mcp_servers"):
+                from agent_harness.tools.mcp_catalog import resolve_mcp_servers
+
+                external = resolve_mcp_servers(self.mcp_servers, request["mcp_servers"])
             if (config.max_steps > base.max_steps or config.max_cost_usd > base.max_cost_usd
                     or config.request_limit > base.request_limit
                     or base.max_output_tokens and config.max_output_tokens > base.max_output_tokens
@@ -209,13 +232,16 @@ class ManagedRunService:
                 source="managed", repo=repo, repo_label=alias, task=request["task"], config=config,
                 run_id=run_id, checkpoint_path=self.checkpoint_path(root_id), resume=resume,
                 development=request.get("mode") == "dev", use_mcp=request.get("use_mcp", False),
+                mcp_servers=external,
                 auto_approve_pytest=request.get("auto_approve_pytest", False),
                 allow_commands=request.get("allow_commands", False),
             )
         except ValueError as exc:
-            raise StoreError(422, "运行配置或授权组合无效") from exc
+            raise StoreError(409 if resume else 422, "运行配置、MCP 服务或授权组合无效") from exc
         memory = None
-        if config.enable_memory and spec.memory_path.is_file():
+        # 旧任务读取过本机 JSONL，仍检查其原绑定。新托管任务只接收所有者审核的数据库快照。
+        legacy_memory = resume and "enable_lessons" not in request.get("_effective", {})
+        if legacy_memory and config.enable_memory and config.enable_lessons and spec.memory_path.is_file():
             memory = sha256(await asyncio.to_thread(spec.memory_path.read_bytes)).hexdigest()
         digest = manifest_digest({"binding": spec.binding_digest, "identity": identity, "memory": memory,
                                   "scopes": sorted(_scopes(request)), "approval_timeout": self.approval_timeout_sec})
@@ -237,6 +263,10 @@ class ManagedRunService:
         request["_effective"] = {
             **spec.public_config(), "pytest_scopes": sorted(_scopes(request)),
             "max_requests": spec.config.request_limit, "approval_timeout_sec": self.approval_timeout_sec,
+            "model_source": spec.config.active_profile.model_source,
+            "price_source": (spec.config.active_profile.price_source
+                             if spec.config.pricing_mode != "unknown" else "unknown"),
+            "enable_lessons": spec.config.enable_memory and spec.config.enable_lessons,
         }
         lock = self._acquire(run_id)
         try:
@@ -288,6 +318,8 @@ class ManagedRunService:
             files = await asyncio.to_thread(tree_hashes, spec.repo, source=True)
             if digest != parent["config_digest"] or manifest_digest(files) != snap.baseline_digest:
                 raise StoreError(409, "仓库、模型、记忆或运行策略发生变化")
+            if "enable_lessons" in parent["request"].get("_effective", {}):
+                await managed_lessons(self.store, parent, spec)
             await self._sync(parent, snap)
             row = await self.store.resume_attempt(
                 owner_id, run_id, child_id, state_version=version, max_active=self.max_active,
@@ -387,11 +419,15 @@ class ManagedRunService:
             self.store.confirm_control(run_id, generation, seq)
 
         job.check_cancel()
+        lessons = (await managed_lessons(self.store, row, spec)
+                   if "enable_lessons" in row["request"].get("_effective", {}) else None)
+        job.check_cancel()
         workspace = AttemptScratch(self._folder(row["root_run_id"]), row).create()
         async with open_run(
             spec, llm_factory=self.llm_factory, on_event=event, policy_factory=policy_factory,
             checkpoint_init=bind, on_control_persisted=confirm, on_sandbox_created=self.on_sandbox_created,
             request_pool=self.request_pool, retry_request=retry, work_parent=workspace,
+            managed_lessons=lessons,
         ) as session:
             job.check_cancel()
             return await session.run()
@@ -470,6 +506,8 @@ class ManagedRunService:
             return
         state = snapshot.cursor.closeout if snapshot else None
         summary = {"budget": snapshot.budget.model_dump(mode="json")} if snapshot else {}
+        if snapshot and snapshot.cursor.limit_reason:
+            summary["limit_reason"] = snapshot.cursor.limit_reason
         if state:
             summary.update(accepted=state.accepted, acceptance_reason=state.acceptance_reason)
         if current["cancel_requested"]:

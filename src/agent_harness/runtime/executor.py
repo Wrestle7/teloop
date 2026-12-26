@@ -16,7 +16,7 @@ from agent_harness.loop import (
     AgentLoop, LLMClient, OpenAICompatibleLLMClient, PytestCompletionVerifier, make_no_test_edit_guard,
 )
 from agent_harness.loop.checkpoint import Checkpoint, NeedsReconciliation, SnapshotV2, load_snapshot
-from agent_harness.memory import ConflictPolicy, LightweightMemoryManager, MemoryBundle
+from agent_harness.memory import ConflictPolicy, FailureLesson, LightweightMemoryManager, MemoryBundle
 from agent_harness.plan import PlanState, create_plan_tool
 from agent_harness.runtime.delivery import (
     DeliveryConflict, PublishedDelivery, RegisterDelivery, check_output_paths, publish_delivery,
@@ -28,9 +28,10 @@ from agent_harness.sandbox.patch import FrozenDelivery, freeze_delivery
 from agent_harness.schemas import RunSummary, StopReason
 from agent_harness.tools import (
     AutoApprovePolicy, InteractivePermissionPolicy, PermissionPolicy,
-    StdioMCPClient, ToolRegistry, WriteGuardFn, create_builtin_registry,
+    ToolRegistry, WriteGuardFn, create_builtin_registry,
 )
 from agent_harness.tools.development import register_development
+from agent_harness.tools.mcp_catalog import attach_server
 from agent_harness.trace import TraceEventCallback
 
 if TYPE_CHECKING:
@@ -153,14 +154,24 @@ class RunSession:
     _on_control_persisted: Callable[[int], None] | None = field(default=None, repr=False)
     _checkpoint_init: Callable[[Checkpoint], None] | None = field(default=None, repr=False)
     _register_delivery: RegisterDelivery | None = field(default=None, repr=False)
+    _mcp: tuple[dict, ...] = field(default=(), repr=False)
     _closed: bool = False
 
-    def effective_config(self) -> dict[str, Any]:
+    def effective_config(self, *, binding: bool = False) -> dict[str, Any]:
         tools = {item.name: item.permission_level.value for item in self.registry.list_specs()}
-        return {
+        config = {
             **self.spec.public_config(), "binding_digest": self.spec.binding_digest,
             "tools": sorted(tools), "permissions": tools, "policy": type(self.policy).__name__,
         }
+        # 旧内置桥的参数模式已由 checkpoint.start 的工具清单绑定，保留既有指纹。
+        if self._mcp and (not binding or self.spec.mcp_servers):
+            config["mcp_loaded"] = list(self._mcp)
+        if not binding:
+            cfg = self.spec.config
+            config["enable_lessons"] = cfg.enable_memory and cfg.enable_lessons
+            config["model_source"] = cfg.active_profile.model_source
+            config["price_source"] = cfg.active_profile.price_source if cfg.pricing_mode != "unknown" else "unknown"
+        return config
 
     async def run(self) -> RunOutcome:
         if self._closed or self.loop is not None or self.outcome.control != ControlState.RUNNING:
@@ -170,7 +181,7 @@ class RunSession:
             check_output_paths(self.spec.checkpoint_path, self.spec.out_patch)
             checkpoint = Checkpoint(
                 self.spec.checkpoint_path, self.sandbox, resume=self.spec.resume,
-                binding_context=self.effective_config(), on_control_persisted=self._on_control_persisted,
+                binding_context=self.effective_config(binding=True), on_control_persisted=self._on_control_persisted,
             )
             if self._checkpoint_init:
                 self._checkpoint_init(checkpoint)
@@ -315,6 +326,7 @@ async def open_run(
     checkpoint_init: Callable[[Checkpoint], None] | None = None,
     register_delivery: RegisterDelivery | None = None,
     work_parent: Path | None = None,
+    managed_lessons: tuple[FailureLesson, ...] | None = None,
 ) -> AsyncIterator[RunSession]:
     """共享沙盒和验收器，按打开的逆序释放部分初始化或中途取消的资源。"""
     if retry_request is not None and not spec.resume:
@@ -342,20 +354,25 @@ async def open_run(
                 max_lessons_chars=cfg.max_memory_lessons_chars,
                 conflict_policy=ConflictPolicy(cfg.memory_conflict_policy),
             )
-            memory = manager.load_for_task(repo_root=box.root, task=spec.task, repo_label=spec.repo_label)
+            memory = manager.load_for_task(
+                repo_root=box.root, task=spec.task, repo_label=spec.repo_label,
+                lessons=managed_lessons if cfg.enable_lessons else (),
+            )
         async with AsyncExitStack() as resources:
-            if spec.use_mcp:
-                client = await resources.enter_async_context(
-                    StdioMCPClient.for_readonly_sandbox(box.root, call_timeout_sec=cfg.tool_timeout_sec)
-                )
-                await client.register_into(registry, replace=True)
+            reports = []
+            servers = ((None,) if spec.use_mcp else ()) + spec.mcp_servers
+            for server in servers:
+                report = await attach_server(resources, server, box, registry, cfg.tool_timeout_sec)
+                if not report["available"]:
+                    raise ValueError("MCP 服务没有可加载的已授权工具")
+                reports.append(report)
             session = RunSession(
                 spec=spec, sandbox=box, verifier=verifier, registry=registry, policy=policy,
                 plan_state=plan, memory_bundle=memory, _resources=resources,
                 _llm_factory=llm_factory or OpenAICompatibleLLMClient, _on_event=on_event,
                 _request_pool=request_pool, _retry_request=retry_request,
                 _on_control_persisted=on_control_persisted, _checkpoint_init=checkpoint_init,
-                _register_delivery=register_delivery,
+                _register_delivery=register_delivery, _mcp=tuple(reports),
             )
             try:
                 yield session

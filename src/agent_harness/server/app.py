@@ -11,12 +11,13 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from agent_harness import __version__
@@ -34,6 +35,9 @@ from agent_harness.server.managed_store import StoreError
 from agent_harness.server.service import ManagedRunService
 from agent_harness.server.storage import RunRecord, SQLiteRunStore, utc_now_iso
 from agent_harness.server.v2 import build_router
+
+if TYPE_CHECKING:
+    from agent_harness.tools.mcp_catalog import MCPServer
 
 
 LLMFactory = Callable[[AgentConfig], LLMClient]
@@ -128,6 +132,8 @@ def create_app(
     on_sandbox_created: SandboxHook | None = None,
     docker_checker: DockerChecker | None = None,
     registered_repos: Mapping[str, str | Path] | None = None,
+    allowed_models: Mapping[str, Sequence[str]] | None = None,
+    mcp_servers: tuple[MCPServer, ...] = (),
     managed_root: str | Path | None = None,
     credential_path: str | Path | None = None,
     approval_timeout_sec: float = 300,
@@ -159,6 +165,7 @@ def create_app(
         access = LocalAccess(store, token, pairing_ttl_sec=pairing_ttl_sec, session_ttl_sec=session_ttl_sec)
         managed = ManagedRunService(
             store, base_config=base_config or AgentConfig.from_env(), repos=repos, root=root, max_active=max_slots,
+            allowed_models=allowed_models, mcp_servers=mcp_servers,
             request_pool=requests, llm_factory=llm_factory, on_sandbox_created=on_sandbox_created,
             approval_timeout_sec=approval_timeout_sec,
         )
@@ -214,6 +221,8 @@ def create_app(
     app.state.active_tasks = active_tasks
     app.state.access = access
     app.state.managed_service = managed
+    static = Path(__file__).with_name("static")
+    app.mount("/static", StaticFiles(directory=static), name="static")
     app.add_middleware(LocalGuard, access=access)
     if managed:
         app.include_router(build_router(
@@ -233,7 +242,7 @@ def create_app(
 
     @app.get("/", include_in_schema=False)
     def console() -> FileResponse:
-        index = Path(__file__).with_name("static") / "index.html"
+        index = static / ("managed.html" if managed else "index.html")
         return FileResponse(index, media_type="text/html; charset=utf-8",
                             headers={"Content-Security-Policy": "frame-ancestors 'none'"})
 
@@ -272,13 +281,14 @@ def create_app(
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
-        default_cfg = base_config or AgentConfig.from_env()
+        default_cfg = managed.base_config if managed else base_config or AgentConfig.from_env()
         docker_status = await _get_docker_status(default_cfg.docker_image)
         # 仅公开运行选项和题库是否存在，不返回各服务的配置、地址或密钥状态。
         benchmarks_present = await asyncio.to_thread(any, map(_has_benchmarks, resolved_roots))
         docker_required = default_cfg.sandbox_mode == SandboxMode.DOCKER
         return {
             "status": "ok",
+            "managed_enabled": managed is not None,
             "version": __version__,
             "default_provider": default_cfg.provider.value,
             "default_sandbox_mode": default_cfg.sandbox_mode.value,
@@ -323,7 +333,7 @@ def create_app(
             raise HTTPException(status_code=403, detail="仓库未登记")
         run_id = f"srv-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}-{uuid4().hex[:6]}"
         try:
-            config = base_config or AgentConfig.from_env()
+            config = managed.base_config if managed else base_config or AgentConfig.from_env()
         except ValueError as exc:
             raise HTTPException(status_code=500, detail="服务配置无效，请检查启动环境。") from exc
         try:

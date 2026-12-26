@@ -2,7 +2,6 @@
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
-import hashlib
 import json
 from pathlib import Path
 import posixpath
@@ -10,7 +9,7 @@ import tempfile
 
 from agent_harness.evals.runner import TrialResult, _classify_bad_case
 from agent_harness.memory.store import (
-    FailureLesson, FailureMemoryStore, LightweightMemoryManager, MemoryStatus,
+    FailureMemoryStore, LightweightMemoryManager, MemoryStatus, reviewed_lesson,
 )
 from agent_harness.sandbox import SandboxWorkspace
 from agent_harness.trace import read_trace
@@ -76,13 +75,6 @@ def audit(run: Path, trial: TrialResult, changed: set[str]) -> dict:
     result["edit_step_tokens"] = sum(costs[k] for k in edit_steps)
     result["repeat_edit_step_tokens"] = sum(costs[k] for k in repeated)
     return result
-
-
-def reviewed_lesson(review, task_id, run_id):
-    evidence = {"cause": review["cause"], "evidence": review["evidence"], "run": run_id}
-    digest = hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()
-    return FailureLesson.model_validate({**review["lesson"], "source_task": task_id,
-                                         "source_run": run_id, "review_sha256": digest})
 
 
 def published_lessons(directory: Path, retire: set[str], *, extended: bool = False):

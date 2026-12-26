@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from hashlib import sha256
+import json
 from math import isfinite
 import os
 from pathlib import Path
@@ -11,9 +12,11 @@ import re
 import sqlite3
 from typing import Any
 
+from agent_harness.config import public_model_id as _model
 from agent_harness.loop.explorer import READ_ONLY
-from agent_harness.sandbox.patch import private_component
-from agent_harness.schemas import BudgetState, StopReason, TokenUsage, TraceEvent
+from agent_harness.sandbox.candidate import is_test_rel_path
+from agent_harness.sandbox.patch import candidate_id, manifest_digest, private_component
+from agent_harness.schemas import BudgetState, LimitReason, StopReason, TokenUsage, TraceEvent
 from agent_harness.server.managed_store import ManagedStoreMixin, attempt, encode, now
 from agent_harness.tools.permissions import PYTEST_SCOPES
 
@@ -22,13 +25,12 @@ _MAX_LINE = 4 * 1024 * 1024
 _BATCH = 256
 _ID = re.compile(r"[a-zA-Z0-9_-]{1,128}")
 _EVENT = re.compile(r"[a-z][a-z0-9_]{0,63}")
-_MODEL = re.compile(r"(?:(?:Qwen|deepseek-ai)/)?[a-zA-Z][a-zA-Z0-9_-]*(?:\.[0-9][a-zA-Z0-9_-]*)*")
 _EFFECTIVE = {
     "max_steps", "max_requests", "max_output_tokens", "max_cost_usd", "effective_input_bound",
     "assistant_max_output_tokens", "main_cost_reserve_usd", "approval_timeout_sec", "tool_timeout_sec",
     "use_mcp", "auto_approve_pytest", "allow_commands", "enable_plan_tool", "enable_memory",
     "enable_observation_masking", "explore", "explore_evidence", "explore_team", "review_diff",
-    "requirements_count", "request_limit",
+    "requirements_count", "request_limit", "enable_lessons",
 }
 _DIGESTS = {
     "candidate_digest", "baseline_digest", "changes_digest", "tests_digest", "environment_digest",
@@ -92,16 +94,10 @@ def safe_budget(budget: dict) -> dict:
     return result
 
 
-def _model(value: Any) -> str | None:
-    # 允许本项目所用的模型 ID 和供应商命名空间。拒绝路径、域名、地址和凭据样式。
-    if (isinstance(value, str) and len(value) <= 128 and _MODEL.fullmatch(value)
-            and not value.lower().startswith(("sk-", "sk_", "api-", "token-", "bearer-", "localhost"))):
-        return value
-    return None
-
-
 def safe_effective(config: dict) -> dict:
     public = _numbers(config, _EFFECTIVE)
+    if "mcp_servers" in config:
+        public["mcp_servers"] = [s for s in _ids(config["mcp_servers"]) if _server_id(s)]
     if "explore" in public:
         # 公告明确表达关闭状态。缺省键只为旧任务摘要兼容而保留。
         public.setdefault("explore_team", False)
@@ -111,6 +107,11 @@ def safe_effective(config: dict) -> dict:
             public[key] = config[key]
     if "model" in config:
         public["model"] = _model(config["model"])
+    if config.get("model_source") in ("default", "profile", "environment", "env_file", "cli", "request"):
+        public["model_source"] = config["model_source"]
+    if config.get("price_source") in ("profile", "official_peak", "configured", "mixed", "fixed",
+                                      "legacy_default", "unknown"):
+        public["price_source"] = config["price_source"]
     if "pytest_scopes" in config:
         public["pytest_scopes"] = sorted(PYTEST_SCOPES.intersection(config["pytest_scopes"]))
     for key in ("pricing_digest", "requirements_digest"):
@@ -124,6 +125,71 @@ def safe_effective(config: dict) -> dict:
     return public
 
 
+def _server_id(name: Any) -> bool:
+    return bool(code(name) and re.fullmatch("[a-z][a-z0-9-]{0,23}", name)
+                and not name.startswith(("sk-", "token-", "bearer-")))
+
+
+def _mcp_name(server: str, name: Any) -> bool:
+    if not code(name) or len(name) > 64:
+        return False
+    if server == "builtin":
+        return name in {"read_file", "grep"}
+    prefix = f"mcp__{server}__"
+    return name.startswith(prefix) and bool(re.fullmatch("[a-zA-Z][a-zA-Z0-9_-]*", name[len(prefix):]))
+
+
+def _loaded(runtime: dict) -> list[dict]:
+    result = []
+    entries = runtime.get("mcp_loaded")
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict) or not _server_id(entry.get("id")):
+            continue
+        server = entry["id"]
+        tools = sorted({t for t in _ids(entry.get("loaded")) if _mcp_name(server, t)})
+        if tools:
+            result.append(dict(id=server, builtin=server == "builtin", tools=tools, registered=True, probed=True,
+                               available=True, reason="", loaded=tools))
+    return result
+
+
+def _record_mcp(db: sqlite3.Connection, run_id: str, event: str, data: dict) -> None:
+    if event == "run_started":
+        for entry in data.get("mcp_servers", []):
+            db.execute("INSERT INTO run_mcp(run_id,server_id,loaded_json) VALUES(?,?,?) "
+                       "ON CONFLICT(run_id,server_id) DO UPDATE SET loaded_json=excluded.loaded_json",
+                       (run_id, entry["id"], encode(entry)))
+    elif data.get("server") and data.get("name"):
+        key = run_id, data["server"]
+        existing = db.execute("SELECT called_json FROM run_mcp WHERE run_id=? AND server_id=?", key).fetchone()
+        called = set(json.loads(existing[0])) if existing else set()
+        called.add(data["name"])
+        db.execute("INSERT INTO run_mcp(run_id,server_id,called_json) VALUES(?,?,?) "
+                   "ON CONFLICT(run_id,server_id) DO UPDATE SET called_json=excluded.called_json",
+                   (*key, encode(sorted(called))))
+
+
+def mcp_detail(db: sqlite3.Connection, row: dict) -> list[dict]:
+    """只合并本根任务到所选代次为止的调度证据。未收到装配结果时只显示选择状态。"""
+    config = row["request"].get("_effective", {})
+    selected = set(_ids(config.get("mcp_servers")))
+    if config.get("use_mcp"):
+        selected.add("builtin")
+    reports = {s: dict(id=s, builtin=s == "builtin", registered=True, probed=False, available=None,
+                       reason="not_loaded", tools=[], loaded=[], called=[]) for s in sorted(selected) if _server_id(s)}
+    for server, loaded, called in db.execute(
+        "SELECT m.server_id,m.loaded_json,m.called_json FROM run_mcp m JOIN run_control c USING(run_id) "
+        "WHERE c.root_run_id=? AND c.owner_id=? AND c.generation<=? ORDER BY c.generation,m.rowid",
+        (row["root_run_id"], row["owner_id"], row["generation"]),
+    ):
+        if loaded:
+            previous = reports.get(server, {}).get("called", [])
+            report = json.loads(loaded)
+            report["called"] = sorted(set(report["loaded"]).intersection(previous + json.loads(called)))
+            reports[server] = report
+    return list(reports.values())
+
+
 def _usage(data: dict) -> dict:
     usage = _numbers(data, TokenUsage.model_fields)
     if "served_model" in data:
@@ -134,6 +200,8 @@ def _usage(data: dict) -> dict:
 def safe_fields(data: dict) -> dict:
     """先选择明确公开的字段与类型。任意文本、工具正文、参数、原始异常和提示词均不进入投影。"""
     result = _numbers(data, _NUMBERS)
+    if limit := LimitReason.recorded(data.get("limit_reason")):
+        result["limit_reason"] = limit.value
     for key in (_CODES | {"id", "request_id", "retry_of", "response_id"}) & data.keys():
         if code(data[key]):
             result[key] = data[key]
@@ -142,6 +210,9 @@ def safe_fields(data: dict) -> dict:
             result[key] = data[key]
     if isinstance(data.get("usage"), dict):
         result["usage"] = _usage(data["usage"])
+        if requested := _model(data.get("requested_model")):
+            served = result["usage"].get("served_model")
+            result.update(requested_model=requested, model_mismatch=(requested != served) if served else None)
     if isinstance(data.get("budget"), dict):
         result["budget"] = safe_budget(data["budget"])
     for key in ("public", "hidden"):
@@ -156,6 +227,25 @@ def safe_fields(data: dict) -> dict:
     return result
 
 
+def _public_path(path: object) -> bool:
+    return (isinstance(path, str) and path.isprintable() and len(path) <= 220 and ":" not in path
+            and "\\" not in path and all(
+                part and part not in {".", ".."} and part.rstrip(" .") == part
+                and not private_component(part, root=i == 0) for i, part in enumerate(path.split("/"))
+            ))
+
+
+def checkpoint_changes(snapshot, revision: int) -> dict:
+    """仅发布登记的净变化。文件内容只保留在私有检查点和经授权的产物中。"""
+    changes = snapshot.file_hashes
+    names = sorted(name for name in changes if _public_path(name))
+    files = [dict(path=path, test=is_test_rel_path(path),
+                  kind="added" if changes[path]["before"] is None else "modified") for path in names[:100]]
+    return dict(revision=revision, count=len(changes), test_count=sum(map(is_test_rel_path, names)),
+                candidate_digest=candidate_id(snapshot.baseline_digest, manifest_digest(changes)),
+                files=files, truncated=len(changes) > len(files))
+
+
 def _reference(item: Any, node: str, revision: int) -> dict | None:
     if not isinstance(item, dict):
         return None
@@ -163,9 +253,7 @@ def _reference(item: Any, node: str, revision: int) -> dict | None:
     if origin not in (("explore_a", "explore_b") if node == "join" else (node,)):
         return None
     path = item.get("path")
-    if (not isinstance(path, str) or not path.isprintable() or len(path) > 220 or ":" in path or "\\" in path
-            or any(not part or part in {".", ".."} or part.rstrip(" .") != part or private_component(part, root=i == 0)
-                   for i, part in enumerate(path.split("/")))):
+    if not _public_path(path):
         return None
     start, end = item.get("first"), item.get("last")
     uid, digest, call = item.get("id"), item.get("file_digest"), item.get("call_id")
@@ -316,7 +404,19 @@ def _read(path: Path, identity: str, run_id: str, offset: int, limit: int, sourc
                 if event.run_id != run_id or event.step >= 2**63:
                     raise ValueError
                 name = event.event_type if _EVENT.fullmatch(event.event_type) else "trace_event"
-                if source == "main" and name in _LIFECYCLE:
+                if name == "mcp_called":
+                    server, tool = event.payload.get("server"), event.payload.get("name")
+                    data = dict(server=server, name=tool) if _server_id(server) and _mcp_name(server, tool) else {}
+                elif source == "main" and name == "memory_loaded":
+                    info = event.payload
+                    groups = info.get("conflict_groups")
+                    data = dict(
+                        rules_loaded=bool(info.get("rules_chars")),
+                        scanned=info.get("lessons_scanned") if type(info.get("lessons_scanned")) is int else 0,
+                        selected=[uid for uid in _ids(info.get("lesson_ids")) if re.fullmatch("[0-9a-f]{32}", uid)],
+                        conflicts=len(groups) if isinstance(groups, list) else 0,
+                    )
+                elif source == "main" and name in _LIFECYCLE:
                     data = _node_fields(event.payload)
                 elif name == "explorer_finished":
                     data = _numbers(event.payload, {"steps", "total_tokens", "summary_chars"})
@@ -330,6 +430,10 @@ def _read(path: Path, identity: str, run_id: str, offset: int, limit: int, sourc
                         data = _child_fields(event.payload) if name in _KNOWN else {}
                 else:
                     data = safe_fields(event.payload) if name in _KNOWN else {}
+                if source == "main" and name == "run_started" and isinstance(event.payload.get("runtime"), dict):
+                    runtime = event.payload["runtime"]
+                    if reports := _loaded(runtime):
+                        data["mcp_servers"] = reports
                 if source == "main" and name == "coverage_check" and isinstance(event.payload.get("evidence"), dict):
                     data["requirements"] = safe_requirements(event.payload["evidence"])
                 lines.append(_Line(offset, event.timestamp.isoformat(), name, event.step, data))
@@ -417,8 +521,17 @@ class TraceProjector:
                     seq += 1
                     entries.append((self.run_id, seq, item.timestamp, item.event_type, item.step,
                                     encode(item.payload), source, identity, item.offset))
+                    if item.event_type in {"mcp_called", "run_started"}:
+                        _record_mcp(db, self.run_id, item.event_type, item.payload)
                     if source != "main":
                         continue
+                    if item.event_type == "memory_loaded":
+                        effective = row["request"].get("_effective", {})
+                        state = dict(item.payload, lessons_enabled=bool(
+                            effective.get("enable_memory") and effective.get("enable_lessons", True)
+                        ))
+                        db.execute("INSERT INTO run_memory VALUES(?,?) ON CONFLICT(run_id) DO UPDATE "
+                                   "SET detail_json=excluded.detail_json", (self.run_id, encode(state)))
                     if item.event_type == "explorer_finished" or (
                         item.event_type in _LIFECYCLE and "status" in item.payload
                     ):

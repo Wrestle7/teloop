@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import shutil
 import socket
@@ -53,7 +54,11 @@ async def check_base() -> None:
 
     for alias in ("teloop", "agent-harness"):
         assert "doctor" in cli("--help", command=alias)
+        assert "watch" in cli("managed", "--help", command=alias)
     assert "NOT configured" in cli("doctor")
+    report = json.loads(cli("doctor", "--json"))
+    assert {p["provider"] for p in report["providers"]} == {"deepseek", "qwen", "ark", "siliconflow"}
+    assert all(not p["configured"] for p in report["providers"])
     assert "API Key" in cli("run", "--repo", ".", "--task", "检查运行配置", "-y", expected=1)
     if any(find_spec(dep) is None for dep in ("fastapi", "aiosqlite", "uvicorn")):
         assert "teloop[service]" in cli("serve", expected=2)
@@ -103,6 +108,77 @@ async def check_service() -> None:
             server.should_exit = True
             await asyncio.wait_for(task, timeout=10)
     print("TCP home, health, capabilities, history, empty benchmarks and missing key OK")
+    await check_managed()
+
+
+async def check_managed() -> None:
+    """实际安装目录外运行双客户端。独占服务模型槽，验证接单与取消而不访问模型。"""
+    import httpx
+    import uvicorn
+    import agent_harness
+    from agent_harness.config import AgentConfig
+    from agent_harness.loop.llm import OpenAICompatibleLLMClient
+    from agent_harness.runtime.budget import ModelRequestPool
+    from agent_harness.server import create_app
+
+    pool = ModelRequestPool(1)
+    root = Path("托管 服务").resolve()
+    credential = root / ".private" / "cli.token"
+    app = create_app(
+        base_config=AgentConfig(), registered_repos={"package": Path(agent_harness.__file__).parent},
+        db_path=root / "history.db", credential_path=credential, managed_root=root / "managed",
+        llm_factory=OpenAICompatibleLLMClient, request_pool=pool,
+    )
+    server = uvicorn.Server(uvicorn.Config(app, log_level="error", access_log=False, ws="none", proxy_headers=False))
+    async with pool.slot(), asyncio.timeout(100):
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            url = f"http://127.0.0.1:{listener.getsockname()[1]}"
+            task = asyncio.create_task(server.serve(sockets=[listener]))
+
+            async def cli(*args: str, name: str = "teloop"):
+                command = Path(sys.executable).with_name(name + EXE)
+                output = await asyncio.to_thread(run, command, "managed", "--url", url, "--credential-path",
+                                                 credential, *args, cwd=Path.cwd(), timeout=25)
+                return json.loads(output)
+
+            try:
+                while not server.started:
+                    if task.done():
+                        await task
+                        raise RuntimeError("托管服务启动失败")
+                    await asyncio.sleep(0.02)
+                async with httpx.AsyncClient(base_url=url, trust_env=False, timeout=10) as client:
+                    assert (await client.get("/health")).raise_for_status().json()["managed_enabled"]
+                    assert "运行控制台" in (await client.get("/")).raise_for_status().text
+                    for filename in ("managed.js", "managed.css"):
+                        assert (await client.get("/static/" + filename)).raise_for_status().content
+                    assert (await client.get("/api/v2/runs")).status_code == 401
+                    code = (await cli("pair"))["code"]
+                    auth = await client.post("/api/v2/session", json={"code": code}, headers={"Origin": url})
+                    assert auth.raise_for_status().json()["authenticated"]
+                    info = (await client.get("/api/v2/capabilities")).raise_for_status().json()
+                    assert info["repositories"] == [{"repo_alias": "package", "available": True}]
+                    assert len(info["providers"]) == 4
+                    create = ("create", "--repo", "package", "--task", "检查发行包入口", "--key", "package-check")
+                    row = await cli(*create)
+                    run_id = row["run_id"]
+                    assert (await cli(*create, name="agent-harness"))["run_id"] == run_id
+                    first = await cli("watch", run_id, "--limit", "1")
+                    assert first["seq"] == 1 and first["run_id"] == run_id
+                    detail = (await client.get(f"/api/v2/runs/{run_id}")).raise_for_status().json()
+                    assert detail["status"] == "running" and not detail["usage"]
+                    await cli("cancel", run_id, "--state-version", str(detail["state_version"]))
+                    while True:
+                        current = (await client.get(f"/api/v2/runs/{run_id}")).raise_for_status().json()
+                        if current["status"] == "cancelled":
+                            assert not current["usage"] and len(current["attempts"]) == 1
+                            break
+                        await asyncio.sleep(.05)
+            finally:
+                server.should_exit = True
+                await asyncio.wait_for(task, timeout=15)
+    print("installed managed home, pairing, capabilities, idempotent create, SSE and cancel OK")
 
 
 def check_disconnect() -> None:

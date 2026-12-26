@@ -36,6 +36,41 @@ class StopReason(StrEnum):
     ERROR = "error"
 
 
+class LimitReason(StrEnum):
+    """细分本次预算准入结论。保留原 StopReason 供历史报表分组。"""
+
+    REQUEST_LIMIT = "request_limit"
+    COST_LIMIT = "cost_limit"
+    STEP_LIMIT = "step_limit"
+    NODE_STEP_LIMIT = "node_step_limit"
+    INPUT_TOO_LARGE = "input_too_large"
+    UNKNOWN_INPUT_BOUND = "unknown_input_bound"
+    UNKNOWN_PRICE = "unknown_price"
+    MAIN_RESERVE = "main_reserve"
+
+    @classmethod
+    def recorded(cls, value: object) -> LimitReason | None:
+        if not isinstance(value, str):
+            return None
+        try:
+            return cls(value)
+        except ValueError:
+            return None
+
+
+class LimitRecord(BaseModel):
+    """仅在有明确决策时扩展序列化结果，旧游标、摘要和试次不补空字段。"""
+
+    limit_reason: LimitReason | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler: SerializerFunctionWrapHandler) -> dict:
+        data = handler(self)
+        if self.limit_reason is None:
+            data.pop("limit_reason", None)
+        return data
+
+
 class ToolCall(BaseModel):
     """模型发出的一次工具调用请求。"""
 
@@ -137,7 +172,7 @@ class TraceEvent(BaseModel):
     payload: dict[str, Any] = Field(default_factory=dict)
 
 
-class RunSummary(BaseModel):
+class RunSummary(LimitRecord):
     """单次 Agent 运行的最终汇总结果。"""
 
     model_config = ConfigDict(extra="forbid")

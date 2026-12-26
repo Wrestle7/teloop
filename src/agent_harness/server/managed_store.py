@@ -17,8 +17,10 @@ from uuid import uuid4
 
 from filelock import FileLock
 
+from agent_harness.schemas import LimitReason, StopReason
 
-VERSION = 3
+
+VERSION = 4
 ACTIVE = ("running", "waiting_approval", "cancelling", "finalizing")
 TERMINAL = ("finished", "error", "cancelled")
 _PHASES = {
@@ -130,6 +132,20 @@ def _upgrade(path: Path, legacy_sql: str) -> None:
                         # V2 的执行记录和原始事件不改写。缺失的早期节点信息不反推。
                         db.execute("ALTER TABLE run_nodes ADD COLUMN detail_json TEXT")
                         db.execute("ALTER TABLE run_usage ADD COLUMN retry_of TEXT")
+                    if version < 4:
+                        # 独立保存实际能力和批准过的经验。裁剪历史事件后仍可核验，旧任务不推断调用。
+                        db.execute("CREATE TABLE run_mcp (run_id TEXT NOT NULL REFERENCES run_control, "
+                                   "server_id TEXT NOT NULL, loaded_json TEXT, called_json TEXT NOT NULL DEFAULT '[]', "
+                                   "PRIMARY KEY(run_id,server_id))")
+                        db.execute("CREATE TABLE run_memory (run_id TEXT PRIMARY KEY REFERENCES run_control, "
+                                   "detail_json TEXT NOT NULL)")
+                        db.execute("CREATE TABLE lesson_reviews (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, "
+                                   "source_run TEXT NOT NULL UNIQUE REFERENCES run_control, source_root TEXT NOT NULL, "
+                                   "source_task TEXT NOT NULL, repo_digest TEXT NOT NULL, version INTEGER NOT NULL, "
+                                   "status TEXT NOT NULL, public_json TEXT NOT NULL, updated_at TEXT NOT NULL)")
+                        db.execute("CREATE INDEX lesson_scope ON lesson_reviews(owner_id, repo_digest, status)")
+                        db.execute("CREATE TABLE lesson_snapshots (root_run_id TEXT PRIMARY KEY REFERENCES run_control, "
+                                   "repo_digest TEXT NOT NULL, bindings_json TEXT NOT NULL)")
                     db.execute(f"PRAGMA user_version={VERSION}")
                     db.commit()
                 except BaseException:
@@ -153,7 +169,42 @@ def _lookup(db: sqlite3.Connection, owner: str, key: str | None, fingerprint: st
     return {**attempt(db, prior["run_id"], owner), "replayed": True}
 
 
-def _summary(row: dict) -> dict:
+def _limit_reason(row: dict, db: sqlite3.Connection | None) -> LimitReason | None:
+    """旧版只信任同根、同配置的主循环停止事件。新的模型动作会使先前限额结论失效。"""
+    stop = row["stop_reason"]
+    if stop == StopReason.MAX_STEPS:
+        return LimitReason.STEP_LIMIT
+    if stop not in (None, StopReason.MAX_COST):
+        return None
+    recorded = LimitReason.recorded((row["summary"] or {}).get("limit_reason"))
+    if recorded or db is None or row["status"] in {"error", "cancelled", "needs_reconciliation"}:
+        return recorded
+    if not stop and row["status"] not in {"interrupted", "waiting_approval", "finalizing"}:
+        return None
+    event = db.execute(
+        "SELECT e.event_type,e.payload_json FROM run_control c JOIN run_events e USING(run_id) "
+        "WHERE c.root_run_id=? AND c.owner_id=? AND c.config_digest=? AND c.generation<=? AND e.source='main' "
+        "AND e.event_type IN ('guardrail_triggered','llm_request','llm_response','request_reserved',"
+        "'request_sent','request_settled','trace_invalid','trace_incomplete') "
+        "ORDER BY c.generation DESC,e.seq DESC LIMIT 1",
+        (row["root_run_id"], row["owner_id"], row["config_digest"], row["generation"]),
+    ).fetchone()
+    if not event or event["event_type"] != "guardrail_triggered":
+        return None
+    data = json.loads(event["payload_json"])
+    reason = data.get("reason")
+    if reason == StopReason.MAX_STEPS and not stop:
+        return LimitReason.STEP_LIMIT
+    if reason == StopReason.MAX_COST:
+        # 旧引擎仅在累计费用触发检查时同时记录该数值，不能只看 max_cost 枚举。
+        spent = data.get("total_cost_usd")
+        maximum = row["request"].get("_effective", {}).get("max_cost_usd")
+        if type(spent) in {float, int} and type(maximum) in {float, int} and spent >= maximum > 0:
+            return LimitReason.COST_LIMIT
+    return LimitReason.recorded(data.get("limit_reason")) or LimitReason.recorded(reason)
+
+
+def _summary(row: dict, db: sqlite3.Connection | None = None) -> dict:
     from .projection import code, safe_budget, safe_effective, safe_fields
 
     public = {key: row.get(key) for key in (
@@ -165,6 +216,7 @@ def _summary(row: dict) -> dict:
     summary = safe_fields(row["summary"] or {})
     public.update(repo_alias=request.get("repo_alias"), summary=summary,
                   effective=safe_effective(request.get("_effective", {})),
+                  limit_reason=_limit_reason(row, db),
                   budget=safe_budget(row["budget"] or {}), stop_reason=code(row["stop_reason"]),
                   reason=code(row["reason"]), verification=summary.get("verification"),
                   artifact=summary.get("artifact"), accepted=summary.get("accepted"),
@@ -179,7 +231,12 @@ def _summary(row: dict) -> dict:
             actions.append("resolve")
         if row["status"] == "interrupted" and not row["cancel_requested"]:
             actions.append("resume")
-        if row["status"] == "finished" and public["artifact"] == "failed":
+        # 文件发布后、登记前退出时，公开记录可能还没有 artifact。
+        # 补交付仍会在根锁内复核终态快照、尝试、候选和产物字节。
+        unregistered = (public["artifact"] is None and row["checkpoint_seq"] > 0
+                        and row["candidate_digest"] is not None)
+        if (row["status"] == "finished" and not row["cancel_requested"]
+                and (public["artifact"] == "failed" or unregistered)):
             actions.append("finalize")
     public["allowed_actions"] = actions
     return public
@@ -364,6 +421,7 @@ def _legacy(record: sqlite3.Row) -> dict:
     uid = record["run_id"]
     return dict(run_id=uid, root_run_id=uid, parent_run_id=None, source="v1", generation=1, latest=True,
                 latest_run_id=uid, status=record["status"], stop_reason=code(record["stop_reason"]),
+                limit_reason=LimitReason.STEP_LIMIT if record["stop_reason"] == StopReason.MAX_STEPS else None,
                 created_at=record["created_at"], updated_at=record["finished_at"] or record["created_at"],
                 state_version=0, last_seq=0, event_floor=0, checkpoint_seq=0, control_seq=0,
                 allowed_actions=[], repo_alias=None, artifact=None, verification=None, summary={}, effective={},
@@ -441,7 +499,7 @@ class ManagedStoreMixin:
                 "(SELECT 1 FROM run_control WHERE root_run_id=c.root_run_id AND generation>c.generation) "
                 "ORDER BY created_at DESC LIMIT ?", (owner_id, limit),
             )
-            result = [_summary(attempt(db, item["run_id"], owner_id)) for item in rows]
+            result = [_summary(attempt(db, item["run_id"], owner_id), db) for item in rows]
             if owner_id == self.legacy_owner:
                 result.extend(_legacy(item) for item in db.execute(
                     "SELECT * FROM runs ORDER BY created_at DESC LIMIT ?", (limit,),
@@ -459,10 +517,10 @@ class ManagedStoreMixin:
                     return dict(view, attempts=[view], nodes=[], usage=[], artifacts=[], approvals=[],
                                 approval=None, evidence=[], operation=None)
             row = attempt(db, run_id, owner_id)
-            result = _summary(row)
+            result = _summary(row, db)
             root = row["root_run_id"]
             result["attempts"] = [
-                _summary(attempt(db, item[0], owner_id)) for item in db.execute(
+                _summary(attempt(db, item[0], owner_id), db) for item in db.execute(
                     "SELECT run_id FROM run_control WHERE root_run_id=? AND owner_id=? ORDER BY generation",
                     (root, owner_id),
                 )
@@ -501,6 +559,30 @@ class ManagedStoreMixin:
             result["evidence"] = [json.loads(item[0]) for item in db.execute(
                 "SELECT evidence_json FROM verification_results WHERE run_id=? ORDER BY revision", (run_id,),
             )]
+            if result["evidence"] and "changes" in result["evidence"][-1]:
+                result["changes"] = result["evidence"][-1]["changes"]
+            requested = result["effective"].get("model")
+            served = [(item["usage"] or {}).get("served_model") for item in result["usage"]
+                      if item["phase"] == "settled"]
+            result["model_check"] = dict(
+                requested_model=requested, served_models=sorted({m for m in served if m}),
+                mismatches=sum(m != requested for m in served if m and requested),
+                unknown=sum(not m or not requested for m in served),
+            )
+            applied = db.execute(
+                "SELECT payload_json,timestamp FROM run_events WHERE run_id=? AND event_type='apply_result' "
+                "ORDER BY seq DESC LIMIT 1", (run_id,),
+            ).fetchone()
+            if applied:
+                info = json.loads(applied[0])
+                if (info.get("result") in {"written", "after", "mixed", "drift", "needs_review", "expired"}
+                        and any(item["artifact_id"] == info.get("artifact_id") for item in result["artifacts"])):
+                    result["apply_result"] = dict(artifact_id=info["artifact_id"], result=info["result"],
+                                                  timestamp=applied[1])
+            from .projection import mcp_detail
+            result["mcp_servers"] = mcp_detail(db, row)
+            memory = db.execute("SELECT detail_json FROM run_memory WHERE run_id=?", (run_id,)).fetchone()
+            result["memory"] = json.loads(memory[0]) if memory else None
             result["trace_incomplete"] = bool(db.execute(
                 "SELECT 1 FROM projection_offsets WHERE run_id=? AND incomplete=1", (run_id,),
             ).fetchone())
@@ -540,7 +622,7 @@ class ManagedStoreMixin:
 
     async def sync_checkpoint(self, run_id: str, generation: int, snapshot) -> None:
         from .projection import (
-            code, record_usage, record_verification, safe_budget, safe_fields, safe_requirements,
+            checkpoint_changes, code, record_usage, record_verification, safe_budget, safe_fields, safe_requirements,
         )
 
         def sync(db):
@@ -557,6 +639,7 @@ class ManagedStoreMixin:
             if state:
                 raw = state.model_dump(mode="json")
                 evidence = safe_fields(raw)
+                evidence["changes"] = checkpoint_changes(snapshot, state.revision)
                 evidence.update(accepted=state.accepted, acceptance_reason=code(state.acceptance_reason),
                                 requirements=safe_requirements(raw["evidence"]))
                 public = {}
@@ -567,6 +650,9 @@ class ManagedStoreMixin:
                     evidence["public_checks"] = public
                 record_verification(db, run_id, evidence)
             budget = safe_budget(snapshot.budget.model_dump(mode="json"))
+            if snapshot.cursor.limit_reason:
+                summary = {**(row["summary"] or {}), "limit_reason": snapshot.cursor.limit_reason}
+                db.execute("UPDATE run_control SET summary_json=? WHERE run_id=?", (encode(summary), run_id))
             db.execute("UPDATE run_control SET checkpoint_seq=?,budget_json=? WHERE run_id=?",
                        (snapshot.sequence, encode(budget), run_id))
 

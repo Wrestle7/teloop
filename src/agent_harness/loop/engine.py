@@ -36,7 +36,7 @@ from agent_harness.loop.explorer import explore
 from agent_harness.loop.verifier import CompletionVerifier
 from agent_harness.memory import MemoryBundle
 from agent_harness.plan import PlanState, create_plan_tool
-from agent_harness.schemas import BudgetState, Role, RunSummary, StopReason, ToolCall
+from agent_harness.schemas import BudgetState, LimitReason, Role, RunSummary, StopReason, ToolCall
 from agent_harness.tools.permissions import PermissionPolicy
 from agent_harness.tools.registry import ToolRegistry
 from agent_harness.tools.repository import RepositoryIndex, register_index
@@ -542,6 +542,7 @@ class AgentLoop:
         turn_had_validation_error = False
         reminder_sent = False
         guard_stop: str | None = None
+        limit_reason: LimitReason | None = None
         checkpoint = self.checkpoint
 
         def save(response: LLMResponse | None = None, *, stop: str | None = None,
@@ -554,7 +555,7 @@ class AgentLoop:
                             failed_calls=failed_calls, edited=has_edited,
                             receipts=receipts if response else [],
                             turn_validation_error=turn_had_validation_error if response else False,
-                            guard_stop=guard_stop,
+                            guard_stop=guard_stop, limit_reason=limit_reason,
                             guard_answer=final_answer if guard_stop else "",
                             reminder_sent=reminder_sent,
                             confirmed_public=completion.confirmed_public if not stop else {},
@@ -565,6 +566,7 @@ class AgentLoop:
             )
             trace.write_event(step=budget.steps_used, event_type="checkpoint_saved", payload={
                 "phase": snapshot.state, "sequence": snapshot.sequence,
+                **({"limit_reason": limit_reason} if limit_reason else {}),
                 "root_run_id": snapshot.root_run_id, "parent_run_id": snapshot.parent_run_id,
                 "control_seq": snapshot.control_seq, "tool_cursor": snapshot.tool_cursor,
                 "in_flight": snapshot.in_flight,
@@ -609,6 +611,7 @@ class AgentLoop:
                 receipts = cursor.receipts
                 turn_had_validation_error = cursor.turn_validation_error
                 guard_stop = cursor.guard_stop
+                limit_reason = cursor.limit_reason
                 final_answer = cursor.guard_answer
                 completion.confirmed_public = cursor.confirmed_public
                 messages = cursor.messages
@@ -649,6 +652,7 @@ class AgentLoop:
         else:
             trace.write_event(step=budget.steps_used, event_type="run_resumed", payload={
                 "parent_run_id": previous.run_id, "root_run_id": checkpoint.root_run_id,
+                **({"limit_reason": limit_reason} if limit_reason else {}),
                 "phase": previous.state, "control_seq": checkpoint.control_seq, "tool_cursor": len(receipts),
                 "budget": budget.model_dump(), "files": sorted(previous.files),
                 "plan_version": len(previous.history), "messages": len(messages),
@@ -663,7 +667,7 @@ class AgentLoop:
             if ledger.unresolved and not ledger.authorized_nodes:
                 raise NeedsReconciliation("模型请求计费状态待核对 " + "、".join(ledger.unresolved))
 
-        if single and (ledger.explorer_pending or (not budget.steps_used and not ledger.explorer_advice)):
+        if not guard_stop and single and (ledger.explorer_pending or (not budget.steps_used and not ledger.explorer_advice)):
             summary = await explore(task, self.registry, self.llm, self.config, budget, trace,
                                     self.retry_policy, save, hint=navigation_hint, ledger=ledger)
             if ledger.unresolved:
@@ -676,19 +680,24 @@ class AgentLoop:
                 }
             save()
         if coordinator:
-            await coordinator.investigate()
+            if not guard_stop:
+                await coordinator.investigate()
             coordinator.start_main(resumed=previous is not None, revision=completion.state.revision)
             # 工具轮和复核之间有独立确认边界，恢复时不再执行已经消费的主响应。
-            await coordinator.review(completion)
-        while pending is not None or main_messages is not None or budget.steps_used < self.config.max_steps:
+            if not guard_stop:
+                await coordinator.review(completion)
+        while guard_stop or pending is not None or main_messages is not None or budget.steps_used < self.config.max_steps:
             resuming_step = pending is not None or main_messages is not None
             step = max(1, budget.steps_used) if resuming_step else budget.steps_used + 1
             if guard_stop:
                 stop_reason = StopReason(guard_stop)
+                if stop_reason == StopReason.MAX_STEPS:
+                    limit_reason = LimitReason.STEP_LIMIT
                 break
             # 1. 调用模型前先检查费用熔断
             if pending is None and budget.total_cost_usd >= self.config.max_cost_usd:
                 stop_reason = StopReason.MAX_COST
+                limit_reason = LimitReason.COST_LIMIT
                 final_answer = (
                     f"已达到费用上限（${budget.total_cost_usd:.4f} >= "
                     f"${self.config.max_cost_usd:.4f}），触发熔断停止。"
@@ -696,7 +705,8 @@ class AgentLoop:
                 trace.write_event(
                     step=step,
                     event_type="guardrail_triggered",
-                    payload={"reason": StopReason.MAX_COST.value, "total_cost_usd": budget.total_cost_usd},
+                    payload={"reason": StopReason.MAX_COST.value, "limit_reason": limit_reason,
+                             "total_cost_usd": budget.total_cost_usd},
                 )
                 break
 
@@ -792,9 +802,10 @@ class AgentLoop:
                 break
             except BudgetExceeded as exc:
                 stop_reason = StopReason.MAX_COST
+                limit_reason = exc.reason
                 final_answer = str(exc)
                 trace.write_event(step=step, event_type="guardrail_triggered", payload={
-                    "reason": exc.reason, "budget": budget.model_dump(),
+                    "reason": exc.reason, "limit_reason": limit_reason, "budget": budget.model_dump(),
                 })
                 break
             except Exception as exc:  # noqa: BLE001
@@ -970,6 +981,7 @@ class AgentLoop:
             # 6. 调用 LLM 后若已越过费用红线，立刻停止，不再执行后续工具
             if budget.total_cost_usd >= self.config.max_cost_usd:
                 stop_reason = StopReason.MAX_COST
+                limit_reason = LimitReason.COST_LIMIT
                 final_answer = (
                     f"本轮调用后累计费用（${budget.total_cost_usd:.4f}）已达上限 "
                     f"${self.config.max_cost_usd:.4f}，触发熔断停止。"
@@ -977,7 +989,8 @@ class AgentLoop:
                 trace.write_event(
                     step=step,
                     event_type="guardrail_triggered",
-                    payload={"reason": StopReason.MAX_COST.value, "total_cost_usd": budget.total_cost_usd},
+                    payload={"reason": StopReason.MAX_COST.value, "limit_reason": limit_reason,
+                             "total_cost_usd": budget.total_cost_usd},
                 )
                 break
 
@@ -1217,11 +1230,13 @@ class AgentLoop:
         else:
             # 所有节点共用总步数，助手消耗的步骤也占用本轮上限。
             stop_reason = StopReason.MAX_STEPS
+            limit_reason = LimitReason.STEP_LIMIT
             final_answer = f"已达最大步数上限（{self.config.max_steps} 步），触发熔断停止。"
             trace.write_event(
                 step=budget.steps_used,
                 event_type="guardrail_triggered",
-                payload={"reason": StopReason.MAX_STEPS.value, "steps_used": budget.steps_used},
+                payload={"reason": StopReason.MAX_STEPS.value, "limit_reason": limit_reason,
+                         "steps_used": budget.steps_used},
             )
 
         active_response = None
@@ -1232,17 +1247,20 @@ class AgentLoop:
             StopReason.MAX_STEPS, StopReason.MAX_COST, StopReason.LOOP_DETECTED, StopReason.VALIDATION_EXHAUSTED,
         }):
             guard_stop = stop_reason.value
+            # 审批可在真正派发前长时间挂起。先冻结停止决定，重启后仅续验，不再争用模型额度。
+            save()
             await completion.check_at_limit(budget.steps_used)
         if stop_reason != StopReason.ERROR:
             save(stop=stop_reason.value)
         if coordinator:
             coordinator.finish_main("failed" if stop_reason == StopReason.ERROR else "completed",
-                                    stop_reason.value, revision=completion.state.revision)
+                                    limit_reason or stop_reason.value, revision=completion.state.revision)
         trace.write_event(
             step=budget.steps_used,
             event_type="run_finished",
             payload={
                 "stop_reason": stop_reason.value,
+                **({"limit_reason": limit_reason} if limit_reason else {}),
                 "budget": budget.model_dump(),
                 "final_answer_preview": final_answer[:300],
                 "closeout": completion.state.model_dump(mode="json"),
@@ -1253,6 +1271,7 @@ class AgentLoop:
         return RunSummary(
             run_id=effective_run_id,
             stop_reason=stop_reason,
+            limit_reason=limit_reason,
             final_answer=final_answer,
             budget=budget,
             trace_path=str(trace.path),

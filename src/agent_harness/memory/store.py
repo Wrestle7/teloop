@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+from hashlib import sha256
 import os
 import re
 from datetime import datetime, timezone
@@ -127,6 +128,29 @@ class FailureLesson(BaseModel):
         if not cleaned:
             raise ValueError("字段不能为空白字符串")
         return cleaned
+
+
+_PRIVATE_LESSON = re.compile(
+    r"隐藏(检查|断言|用例|测试)|参考(实现|补丁|修复)|test_hidden|hidden[_ -]?test|reference[_ -]?(patch|solution)"
+    r"|(?:^|\s)sk[-_][A-Za-z0-9_-]{8,}|api[_ -]?key|authorization|bearer\s|\.env\b|BEGIN [A-Z ]*PRIVATE KEY"
+    r'|["\x27]?(?:messages|role|system|assistant|user)["\x27]?\s*[:：]|<\|(?:assistant|user|system)\|>',
+    re.I,
+)
+
+
+def reviewed_lesson(review: dict, task_id: str, run_id: str) -> FailureLesson:
+    """归档复算与服务审核共享同一来源绑定。摘要只用来核对版本，不能代替人工批准。"""
+    if not task_id.strip() or not run_id.strip() or not review.get("cause") or not review.get("evidence"):
+        raise ValueError("经验缺少可核实的来源或依据")
+    evidence = {"cause": review["cause"], "evidence": review["evidence"], "run": run_id}
+    digest = sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()
+    item = FailureLesson.model_validate({**review["lesson"], "source_task": task_id,
+                                        "source_run": run_id, "review_sha256": digest})
+    # 既有人工核验依据只参与摘要。写入可召回内容的字段单独检查，防止把原始核验材料当作正文。
+    fields = [item.id, item.topic, item.lesson, *item.tags, item.polarity, item.repo_scope, task_id, run_id]
+    if any(_PRIVATE_LESSON.search(value) for value in fields if value):
+        raise ValueError("经验正文或来源包含非公开材料、凭据或对话标记")
+    return item
 
 
 class ProjectRulesResult(BaseModel):
@@ -505,6 +529,7 @@ class LightweightMemoryManager:
         repo_root: Path,
         task: str,
         repo_label: str | None = None,
+        lessons: tuple[FailureLesson, ...] | None = None,
     ) -> MemoryBundle:
         """为单次任务装配项目规则 + Top-K 历史失败经验 + 安全隔离包装。"""
         rules_res = load_project_rules(repo_root, max_chars=self.max_rules_chars)
@@ -512,7 +537,9 @@ class LightweightMemoryManager:
 
         all_lessons: list[FailureLesson] = []
         skipped_corrupt = 0
-        if self.store is not None:
+        if lessons is not None:
+            all_lessons = list(lessons)
+        elif self.store is not None:
             all_lessons, skipped_corrupt, store_warnings = self.store.load_all()
             warnings.extend(store_warnings)
 

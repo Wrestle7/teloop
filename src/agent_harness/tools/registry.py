@@ -88,6 +88,8 @@ class ToolSpec:
     handler: ToolHandler
     input_schema: dict[str, Any] | None = None
     always_include: bool = False
+    mcp_server_id: str | None = None
+    prepare: Callable[[BaseModel], None] | None = None
 
     def to_openai_tool(self) -> dict[str, Any]:
         """导出为 OpenAI Chat Completions 兼容的 Function Tool Schema。"""
@@ -309,9 +311,18 @@ class ToolRegistry:
                 content=f"权限门控拦截（{spec.permission_level.value}）：{decision.reason}",
             )
 
+        if spec.prepare is not None:
+            try:
+                spec.prepare(validated_args)
+            except PathViolationError as exc:
+                return _finish(ok=False, error_type="path_violation", content=str(exc))
         # 审批中断可重新申请。已许可的动作在真正派发前持久化，写入失败直接终止。
         if before_execute is not None:
             before_execute()
+        if trace is not None and spec.mcp_server_id:
+            trace.write_event(step, "mcp_called", {
+                "server": spec.mcp_server_id, "name": spec.name, "tool_call_id": call.id,
+            })
         # 5. 执行具体工具（带可选统一超时兜底）并捕获沙盒越界与其他运行时异常
         try:
             if timeout_sec is not None:

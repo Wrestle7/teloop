@@ -21,7 +21,7 @@ from agent_harness.sandbox.patch import (
     FrozenDelivery, change_hashes, checked_path, freeze_delivery, manifest_digest, private_storage_path,
 )
 from agent_harness.sandbox.workspace import SandboxWorkspace
-from agent_harness.schemas import BudgetState
+from agent_harness.schemas import BudgetState, LimitReason, LimitRecord, StopReason
 
 ReadTarget = tuple[str, tuple[int, int] | None]
 
@@ -48,7 +48,7 @@ def tool_request_message(response: LLMResponse) -> dict[str, Any]:
     }
 
 
-class Cursor(BaseModel):
+class Cursor(LimitRecord):
     model_config = ConfigDict(extra="forbid")
     messages: list[dict[str, Any]]
     turns: list[tuple[str, ...]]
@@ -103,6 +103,12 @@ class SnapshotV2(Snapshot):
 
     @model_validator(mode="after")
     def _validate_progress(self) -> SnapshotV2:
+        if self.cursor.limit_reason is not None:
+            stop = self.stop or self.cursor.guard_stop
+            if (stop not in {StopReason.MAX_COST, StopReason.MAX_STEPS}
+                    or stop == StopReason.MAX_STEPS and self.cursor.limit_reason != LimitReason.STEP_LIMIT
+                    or self.cursor.guard_stop and self.cursor.guard_stop != stop):
+                raise ValueError("限额明细与已记录的停止原因不一致")
         if (self.response is not None) != (self.state == "pending"):
             raise ValueError("检查点阶段与待处理响应不一致")
         if self.main_messages is not None and self.state != "ready":
