@@ -18,7 +18,9 @@ from agent_harness.loop import (
 from agent_harness.loop.checkpoint import Checkpoint, NeedsReconciliation, SnapshotV2, load_snapshot
 from agent_harness.memory import ConflictPolicy, LightweightMemoryManager, MemoryBundle
 from agent_harness.plan import PlanState, create_plan_tool
-from agent_harness.runtime.delivery import DeliveryConflict, PublishedDelivery, RegisterDelivery, publish_delivery
+from agent_harness.runtime.delivery import (
+    DeliveryConflict, PublishedDelivery, RegisterDelivery, check_output_paths, publish_delivery,
+)
 from agent_harness.runtime.spec import RunSpec
 from agent_harness.sandbox import SandboxWorkspace
 from agent_harness.sandbox.candidate import Candidate, CandidateDrift, freeze_candidate
@@ -157,6 +159,7 @@ class RunSession:
             raise RuntimeError("运行会话已结束或已启动")
         checkpoint = None
         if self.spec.checkpoint_path is not None:
+            check_output_paths(self.spec.checkpoint_path, self.spec.out_patch)
             checkpoint = Checkpoint(
                 self.spec.checkpoint_path, self.sandbox, resume=self.spec.resume,
                 binding_context=self.effective_config(), on_control_persisted=self._on_control_persisted,

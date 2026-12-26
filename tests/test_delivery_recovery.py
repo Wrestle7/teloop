@@ -137,6 +137,13 @@ def test_repo_lock_shared_across_processes_with_different_temp_roots(tmp_path):
         assert child.wait(timeout=20) == 86
 
 
+def test_reserved_upgrade_path_refused_before_first_run(tmp_path):
+    path = tmp_path / "run.json"
+    assert main(["run", "--checkpoint", str(path), "--repo", str(BASE), "--task", TASK,
+                 "--out-patch", str(path) + ".v2"]) == 1
+    assert not list(tmp_path.iterdir())
+
+
 def test_finished_and_torn_pair_and_published_without_registration(tmp_path):
     path = tmp_path / "run.json"
     with TemporaryDirectory(dir=tmp_path) as work:
@@ -174,8 +181,10 @@ def test_finished_and_torn_pair_and_published_without_registration(tmp_path):
     assert [p for p in root.iterdir() if not p.name.startswith(".")] == [folder]
     assert len(list((root / ".index").iterdir())) == 1
     blocked = tmp_path / "prepared.patch"
-    with pytest.raises(delivery.DeliveryConflict):
-        delivery.recover_delivery(path, out_patch=tmp_path / "run.json")
+    for reserved in ("run.json", "run", "run.json.v2", "run.json.v2/export.patch", "run.json.lock"):
+        with pytest.raises(delivery.DeliveryConflict):
+            delivery.recover_delivery(path, out_patch=tmp_path / reserved)
+    assert not Path(str(path) + ".v2").exists() and load_snapshot(path) == snapshot
     assert not Path(str(path) + ".json").exists() and blocked.read_bytes() == alias.read_bytes()
     # 首次只写出清单后可以补齐兼容路径，冲突的清单则必须原样保留。
     ready = tmp_path / "兼容路径.patch"
@@ -208,6 +217,7 @@ def test_serialized_dirty_repo_and_reconciliation_after_write_interrupt(tmp_path
     index = (repo / ".git/index").read_bytes()
     before = {p.relative_to(repo): p.read_bytes() for p in repo.rglob("*") if p.is_file()}
     assert patch.inspect_patch(repo, new) == sorted([NOTES, SOURCE])
+    assert main(["apply-patch", "--repo", str(repo), "--patch", str(new), "--status"]) == 0
     assert before == {p.relative_to(repo): p.read_bytes() for p in repo.rglob("*") if p.is_file()}
     with (repo / SOURCE).open("ab") as out:
         out.write(b"\n")

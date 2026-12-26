@@ -23,7 +23,7 @@ from agent_harness.config import AgentConfig, LLMProvider, SandboxMode
 from agent_harness.evals import TrialResult, load_benchmark_tasks, render_markdown_report, run_eval_suite
 from agent_harness.loop.checkpoint import load_snapshot
 from agent_harness.runtime import RunSpec, open_run, validated_config
-from agent_harness.runtime.delivery import recover_delivery, recover_legacy_delivery
+from agent_harness.runtime.delivery import check_output_paths, recover_delivery, recover_legacy_delivery
 from agent_harness.sandbox import SandboxInitError, check_docker_available
 from agent_harness.sandbox.patch import reconcile_patch
 from agent_harness.schemas import BudgetState, RunSummary, StopReason, TraceEvent
@@ -570,6 +570,8 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
             print(f"补丁校验或应用失败 {exc}")
             return 1
+        if args.status:
+            print("写回状态", review.status)
         if review.status in {"mixed", "drift"}:
             print("目标为混合状态" if review.status == "mixed" else "目标基线漂移", "已停止写回")
             print("写前", *review.before, "写后", *review.after, "未知内容", *review.conflicts)
@@ -582,6 +584,13 @@ def main(argv: list[str] | None = None) -> int:
 
     legacy_finished = False
     if args.command == "run":
+        checkpoint_path = args.resume or args.checkpoint
+        if checkpoint_path is not None:
+            try:
+                check_output_paths(checkpoint_path, args.out_patch)
+            except (OSError, ValueError) as exc:
+                print(f"输出路径冲突 {exc}")
+                return 1
         if args.retry_request is not None and (
             not args.resume or any(not value.strip() for value in args.retry_request)
             or len(set(args.retry_request)) != len(args.retry_request)

@@ -24,6 +24,19 @@ class DeliveryConflict(ValueError):
     """已有产物、登记或用户指定的输出路径与本次冻结内容不一致。"""
 
 
+def check_output_paths(path: Path, out_patch: Path | None) -> None:
+    """升级旁路可能尚不存在，单看文件是否已经占用会破坏下一次恢复。"""
+    if out_patch is None:
+        return
+    checkpoint = path.resolve()
+    root = str(checkpoint).removesuffix(".v2")
+    reserved = {checkpoint, Path(root), Path(root + ".lock"), Path(str(checkpoint) + ".v2")}
+    for output in (out_patch, Path(str(out_patch) + ".json")):
+        target = output.resolve()
+        if any(target.is_relative_to(item) for item in reserved):
+            raise DeliveryConflict("补丁或清单路径不能占用检查点、升级旁路或根锁")
+
+
 @dataclass(frozen=True, slots=True)
 class PublishedDelivery:
     delivery_id: str
@@ -154,6 +167,7 @@ def recover_delivery(path: Path, *, out_patch: Path | None = None, expected_task
                      register: RegisterDelivery | None = None) -> tuple[SnapshotV2, PublishedDelivery | None]:
     """仅依赖私有 V2 终态和 Git，完全绕开模型、沙盒、原仓库与 MCP 初始化。"""
     path = path.resolve(strict=True)
+    check_output_paths(path, out_patch)
     with checkpoint_lock(path):
         snapshot = load_snapshot(path)
         if not isinstance(snapshot, SnapshotV2):
@@ -176,6 +190,7 @@ async def recover_legacy_delivery(path: Path, *, repo: Path, config: AgentConfig
     from agent_harness.runtime.executor import open_run
 
     path = path.resolve(strict=True)
+    check_output_paths(path, out_patch)
     with checkpoint_lock(path):
         state = load_snapshot(path)
         if (state.version != 1 or state.state != "finished" or not state.stop
