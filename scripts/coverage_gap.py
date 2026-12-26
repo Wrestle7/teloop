@@ -22,7 +22,7 @@ from agent_harness.tools import AutoApprovePolicy
 from agent_harness.trace import JsonlTraceWriter, read_trace
 from scripts.closeout_counterexample import edit
 from scripts.closeout_study import fingerprint
-from scripts.closeout_suite import PUBLIC, load_tasks
+from scripts.closeout_suite import PUBLIC, legacy_mapping, load_tasks
 from scripts.coverage_pair import OUT, SETTINGS, TASKS, read_trials
 from scripts.coverage_upstream import prepare
 from scripts.paid_probe import rows
@@ -65,7 +65,7 @@ async def iterator_probe():
     require(set(trials) == {"B", "early"}, "第 02 题尚未配对")
     items = [r.model_dump(mode="json") for r in task.requirements]
     next(r for r in items if r["id"] == "normal")["tests"].append(node)
-    mapped = CloseoutConfig(coverage=True, requirements=items).requirements
+    mapped = legacy_mapping(name, task.repo_path, items)
     cases = {}
     for version in ("original", "reference", "B", "early"):
         with SandboxWorkspace(task.repo_path, mode="docker") as box:
@@ -91,7 +91,8 @@ async def replay(task, edits, expanded):
     items = [r.model_dump(mode="json") for r in task.requirements]
     if expanded:
         next(r for r in items if r["id"] == "slice")["tests"].append(EXTRA)
-    options = CloseoutConfig(coverage=True, early_coverage=True, requirements=items)
+    mapped = legacy_mapping(TASK, task.repo_path, items)
+    options = CloseoutConfig(coverage=True, early_coverage=True, requirements=mapped)
     cfg = AgentConfig(provider="ark", closeout=options, **SETTINGS)
     points = []
     with TemporaryDirectory(dir=OUT) as log, SandboxWorkspace(task.repo_path, mode="docker") as box:

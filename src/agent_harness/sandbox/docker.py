@@ -198,6 +198,9 @@ def build_docker_run_command(
         "-e",
         "PYTHONIOENCODING=utf-8",
     ]
+    if env and env.get("TMPDIR") == "/teloop-pytest":
+        # Windows 绑定挂载不提供 Linux 匿名临时文件语义，pytest 捕获流必须在容器内存盘上。
+        cmd.extend(["--tmpfs", f"/teloop-pytest:rw,nosuid,size={eff_limits.tmpfs_size}"])
     if env:
         for key, val in sorted(env.items()):
             cmd.extend(["-e", f"{key}={val}"])

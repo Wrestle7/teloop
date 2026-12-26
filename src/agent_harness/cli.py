@@ -642,6 +642,8 @@ def main(argv: list[str] | None = None) -> int:
             state = summary.closeout
             print(f"代码版本 {state.revision}，公开终检 {state.final_reason or '未执行'}，"
                   f"交卷 {state.submissions} 次，驳回 {state.rejected} 次，无效回复 {state.invalid_answers} 次")
+            verdict = {True: "接纳", False: "未接纳", None: "未交卷"}[state.accepted]
+            print(f"综合验收 {verdict}（{state.acceptance_reason or '未执行'}）")
             for key, ev in state.evidence.items():
                 print(f"  {key}  {ev.status}  {ev.reason}（第 {ev.step} 步）")
         print(f"Answer:\n{summary.final_answer}")

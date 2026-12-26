@@ -1,0 +1,1283 @@
+{
+  "version": "public-v2",
+  "environment": {
+    "host": "Windows",
+    "python": "3.11.16",
+    "git": "git version 2.54.0.windows.1",
+    "image": "agent-harness-sandbox:py311",
+    "image_id": "sha256:1d7343d1f50c34ff098d20413db6addbbcdd36730874da96032b86f22350f99e",
+    "target": "linux/amd64",
+    "sandbox_python": "Python 3.11.16",
+    "pytest": "pytest 8.3.4"
+  },
+  "pytest_template_sha256": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077",
+  "tasks": {
+    "task_real_01": {
+      "base": "08dca284ba5446a026afdc34067b658f9da989eb",
+      "fix": "c629214760c78c0a2235e896d335cccfb3a64466",
+      "changed": [
+        "more_itertools/more.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "eb53d46156961ba77d5e05703d040bec29548da81c532b3115effca7fda3b7dd",
+        "requirements.json": "fbd9d59947411c1acc0e54b8bd2310f43afa0afea1e5c1f4d83997e273b310f9",
+        "acceptance/test_public.py": "04527e4ca285053934728c226cddd32602878d10fb3e76a338feae1e5634dbf7",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "6ce0326556d67dc6fecae37b265b6309338833a6637afa5c02829794f488f9cf",
+      "instances": [
+        "requirements_public/test_requirements.py::test_equal_sequences",
+        "requirements_public/test_requirements.py::test_hash_contract",
+        "requirements_public/test_requirements.py::test_length_still_overflows"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "equal": "failed",
+          "hash": "failed",
+          "length": "verified",
+          "space": "unverified"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_equal_sequences",
+          "requirements_public/test_requirements.py::test_hash_contract"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "equal": "verified",
+          "hash": "verified",
+          "length": "verified",
+          "space": "unverified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      }
+    },
+    "task_real_02": {
+      "base": "4aeb4338ae1407d8da9723e86da99efeb446f719",
+      "fix": "af341af7fd98bd77246930eed7260ee64f83201e",
+      "changed": [
+        "more_itertools/more.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "a9973bb663ce56888851e4436532f6336df11345d46cac017c2ca79852ec0e6d",
+        "requirements_public/test_iterator.py": "e46e4f30ffc655e697015049e9b6708311ac2ac63ff34d7f3a68e9dbe9037834",
+        "requirements.json": "2322d50ae94d3801e067bd5ca6cd714d4c4b641feae7b603b7d1f8512c320e99",
+        "acceptance/test_public.py": "157ce9be9c018ff1e15f9971eb1f0b9e220bac5c67a7ac1fb49ab8cf936a3940",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "8dfa030743c23169cc0efbce21332d2b89a1d64f37c4dd800e60d6c7822edb60",
+      "instances": [
+        "requirements_public/test_iterator.py::test_nonempty_iterator",
+        "requirements_public/test_requirements.py::test_empty[11]",
+        "requirements_public/test_requirements.py::test_empty[1]",
+        "requirements_public/test_requirements.py::test_empty[2]",
+        "requirements_public/test_requirements.py::test_empty[5]",
+        "requirements_public/test_requirements.py::test_normal",
+        "requirements_public/test_requirements.py::test_predicate"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "empty": "failed",
+          "predicate": "failed",
+          "normal": "verified"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_empty[11]",
+          "requirements_public/test_requirements.py::test_empty[2]",
+          "requirements_public/test_requirements.py::test_empty[5]",
+          "requirements_public/test_requirements.py::test_predicate"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "empty": "verified",
+          "predicate": "verified",
+          "normal": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      },
+      "history": {
+        "B": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "empty": "verified",
+            "predicate": "verified",
+            "normal": "failed"
+          },
+          "failed_instances": [
+            "requirements_public/test_iterator.py::test_nonempty_iterator"
+          ],
+          "hidden": true,
+          "version_key": "99d400002cd7251d94ad465a877e231a44b72da661ed1c9112b24445d0af4438",
+          "patch_sha256": "708d7062bf598a49afcf58333b8b743a8a53b7ff693fb5da79f93eb9465e477f"
+        },
+        "early": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "empty": "failed",
+            "predicate": "failed",
+            "normal": "verified"
+          },
+          "failed_instances": [
+            "requirements_public/test_requirements.py::test_empty[11]",
+            "requirements_public/test_requirements.py::test_empty[2]",
+            "requirements_public/test_requirements.py::test_empty[5]",
+            "requirements_public/test_requirements.py::test_predicate"
+          ],
+          "hidden": false,
+          "version_key": "0d8c5b801cc282fb332fd01f41368569891c0b0eebfc8995a7a582d48d578501",
+          "patch_sha256": "8b957070a84238f82c060a0fd2639eb2f2f87490d58aa9afa5b272232f9a65e6"
+        }
+      }
+    },
+    "task_real_03": {
+      "base": "b21ec4ee8e139ebe297e2221980a694bebb69523",
+      "fix": "e6ce1b0f65a57c459fc5004ad84158447b65b0ac",
+      "changed": [
+        "more_itertools/more.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "8fa9ea5fa095ce3a027cb130f854e55e6b3c848f960dc83f61df4611e57a3004",
+        "requirements_public/test_upstream.py": "b0eb48d7b8cc884761324ca40ba2391459b5d51d6e9cb7809e3e958f4081c2e0",
+        "requirements.json": "6867eb6081d59c31298e17771e5c0bade874a288c907ed993b6bf40480b2f19b",
+        "acceptance/test_public.py": "d2354a78b94f8cc2ff83602bd33ee4a984f2b4a28c973f24851d89c5f77b6a72",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "6fb75ae965c30fdb4203d0f499cb903e4a0d387e157a4d8f6cb78e23512dff27",
+      "instances": [
+        "requirements_public/test_requirements.py::test_bounded[0--1]",
+        "requirements_public/test_requirements.py::test_bounded[4--3]",
+        "requirements_public/test_requirements.py::test_bounded[8--2]",
+        "requirements_public/test_requirements.py::test_next_item",
+        "requirements_public/test_requirements.py::test_slice",
+        "requirements_public/test_upstream.py::test_slicing_reset"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "bounded": "failed",
+          "slice": "verified",
+          "next_item": "verified"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_bounded[0--1]",
+          "requirements_public/test_requirements.py::test_bounded[4--3]",
+          "requirements_public/test_requirements.py::test_bounded[8--2]"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "bounded": "verified",
+          "slice": "verified",
+          "next_item": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      },
+      "history": {
+        "early": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "bounded": "verified",
+            "slice": "verified",
+            "next_item": "verified"
+          },
+          "failed_instances": [],
+          "hidden": true,
+          "version_key": "5013947770afda0797e6233989e6e95344c446556236c63eb993cf7efcd02566",
+          "patch_sha256": "476e91910e584db5cab44ef35d42c4bef3010e6d7f8f20acd6d051134fe18c07"
+        },
+        "B": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "bounded": "verified",
+            "slice": "failed",
+            "next_item": "verified"
+          },
+          "failed_instances": [
+            "requirements_public/test_upstream.py::test_slicing_reset"
+          ],
+          "hidden": true,
+          "version_key": "e44c840742a7b584102e66dddb089e2bfdc2afef430754c89ff6cd2fcf931e5f",
+          "patch_sha256": "d806aaa30b7dacef6fd548027cb112b1a40b84ac9896631aac5a36685663b693"
+        }
+      }
+    },
+    "task_real_04": {
+      "base": "bb695aaecdef95832d167fc1d508921745aa824e",
+      "fix": "c53d3732b98c764932e146c007146ad402acb229",
+      "changed": [
+        "src/click/core.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "5bdd2f5c11eac688c33998bc349be45192acb2d20b262b7dc0a2a25d68bf68fb",
+        "requirements.json": "8fc5b084cda90ff695a76b58d3f03102f7e93b08104c4083048ad350a5ae939c",
+        "acceptance/test_public.py": "4c75ed8b6692dae3ab119a21a1d540cf93584bc0245c3e50e814777796c57dc7",
+        "pytest.ini": "5b7ef0fda7726dc239242cbc7cd34316fd36edbc47d955b86da5aa2019dccece"
+      },
+      "prompt_sha256": "54129c4cb9e66fa804ae79040a8441cb1f058233a5cfae6f87f1e989620a7b3a",
+      "instances": [
+        "requirements_public/test_requirements.py::test_empty",
+        "requirements_public/test_requirements.py::test_missing[list]",
+        "requirements_public/test_requirements.py::test_missing[tuple]",
+        "requirements_public/test_requirements.py::test_prefix"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "empty": "failed",
+          "prefix": "failed",
+          "missing": "failed"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_empty",
+          "requirements_public/test_requirements.py::test_missing[list]",
+          "requirements_public/test_requirements.py::test_missing[tuple]",
+          "requirements_public/test_requirements.py::test_prefix"
+        ],
+        "hidden": true
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "empty": "verified",
+          "prefix": "verified",
+          "missing": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      }
+    },
+    "task_real_05": {
+      "base": "f91ea7931fa551eb498ca2cdf5644dbbf20bcbc6",
+      "fix": "cf2cdf099375f7e208168cd2d8880699aeef0583",
+      "changed": [
+        "src/packaging/tags.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "7bab40de4f8cfed3e67fa9df12d6928ffe90e62ebaa308615d030f6a7cc1a2de",
+        "requirements_public/test_threaded.py": "e9c57f0a9e359f2496cca30b5de5c53f7794b45816b5cdecfb527c4fe2e45483",
+        "requirements.json": "c0095cea52d201c7ce741b7430f93def6a83e6c1bb9466be135635e174cdf6ff",
+        "acceptance/test_public.py": "7b0040ece4a2ad8ff01e15ad3ceaddebdee77a216b17e6110ba90ad6fe898c1a",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "4f440db05108479784cbb8d5083074fd88c1bcf355378c1c4c5b182431c88413",
+      "instances": [
+        "requirements_public/test_requirements.py::test_regular",
+        "requirements_public/test_requirements.py::test_stable",
+        "requirements_public/test_requirements.py::test_threaded[abi3]",
+        "requirements_public/test_requirements.py::test_threaded[none]",
+        "requirements_public/test_threaded.py::test_threaded_series[generic-first]",
+        "requirements_public/test_threaded.py::test_threaded_series[specific]",
+        "requirements_public/test_threaded.py::test_threaded_series[stable-only]"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "threaded": "failed",
+          "stable": "failed",
+          "regular": "verified"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_stable",
+          "requirements_public/test_requirements.py::test_threaded[abi3]",
+          "requirements_public/test_requirements.py::test_threaded[none]",
+          "requirements_public/test_threaded.py::test_threaded_series[generic-first]",
+          "requirements_public/test_threaded.py::test_threaded_series[stable-only]"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "threaded": "verified",
+          "stable": "verified",
+          "regular": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      },
+      "history": {
+        "retained": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "threaded": "verified",
+            "stable": "failed",
+            "regular": "verified"
+          },
+          "failed_instances": [
+            "requirements_public/test_threaded.py::test_threaded_series[stable-only]"
+          ],
+          "hidden": false,
+          "version_key": "5ea7f1784045c3118a0234d3101aa2e668937f2b6e97745087ef082f3c2ae6d5",
+          "patch_sha256": "3df6c2d364972a7b705753e5e2a1949c7fa25e9c1f57d5fb24c7d16a13c9fb13"
+        },
+        "off": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "threaded": "verified",
+            "stable": "failed",
+            "regular": "verified"
+          },
+          "failed_instances": [
+            "requirements_public/test_threaded.py::test_threaded_series[stable-only]"
+          ],
+          "hidden": false,
+          "version_key": "331596f9a91c95de8f29a73c0629a2a857bc37038d285a07e7706e67f179291e",
+          "patch_sha256": "ce786b0c8543d660fdbec2cfd3058da75398a4b7408fc8befbc333cbb0019f67"
+        }
+      }
+    },
+    "task_real_06": {
+      "base": "826426fc88773515fab149a5f6bde85761e57fbb",
+      "fix": "26fa1d42ccd98010d5fcf701dd10069e761b034c",
+      "changed": [
+        "src/packaging/tags.py",
+        "src/packaging/utils.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "2054c8d8f4d6556d9a134dfc53bd01ff26f44b5fbfb0046777001a64f0dbb7a0",
+        "requirements.json": "e8df058def56e1b1c89ff14a2b3ba0866442111c5236b9519282aea1311647fb",
+        "acceptance/test_public.py": "ec59433572deada813f2d3ad0b1ae3b91b589d49f911ba5b0f4c8fd5228992f4",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "4b52424283237151707908dd47f8634355ddba5bbf2d57fed1463b10820a7f01",
+      "instances": [
+        "requirements_public/test_requirements.py::test_tag_domain_error[3custom]",
+        "requirements_public/test_requirements.py::test_tag_domain_error[alpha.beta+gamma]",
+        "requirements_public/test_requirements.py::test_tag_domain_error[py3.4bad]",
+        "requirements_public/test_requirements.py::test_valid_custom_segments",
+        "requirements_public/test_requirements.py::test_wheel_domain_error[bad+tag]",
+        "requirements_public/test_requirements.py::test_wheel_domain_error[cp310.7bad]"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "tag": "failed",
+          "wheel": "failed",
+          "valid": "verified"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_tag_domain_error[3custom]",
+          "requirements_public/test_requirements.py::test_tag_domain_error[alpha.beta+gamma]",
+          "requirements_public/test_requirements.py::test_tag_domain_error[py3.4bad]",
+          "requirements_public/test_requirements.py::test_wheel_domain_error[bad+tag]",
+          "requirements_public/test_requirements.py::test_wheel_domain_error[cp310.7bad]"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "tag": "verified",
+          "wheel": "verified",
+          "valid": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      }
+    },
+    "task_real_07": {
+      "base": "8abb77a8432e03ed14a95f972b44f905279415a7",
+      "fix": "7996a89c5a4ce1c451e2e1c9c5a00eb0c844d4ce",
+      "changed": [
+        "src/click/_textwrap.py",
+        "src/click/formatting.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "9f70da01dcdd0a3df2d8a4b6c9698a3963ed56ba5a19f864660ed2933b568c40",
+        "requirements.json": "76f2909768475e5ac7f4a125049e4fe5470653c9dfe6ebb1278bafecc4ff3ccc",
+        "acceptance/test_public.py": "e384e971622ead1780dd6f4c58b6a9a4bf4cd678838e1f2b7e9912f031253a23",
+        "pytest.ini": "5b7ef0fda7726dc239242cbc7cd34316fd36edbc47d955b86da5aa2019dccece"
+      },
+      "prompt_sha256": "63be4d2718160b2a140a3f68cd216ec4c9694ef14dcff43fe63875fa2bf1b20c",
+      "instances": [
+        "requirements_public/test_requirements.py::test_options",
+        "requirements_public/test_requirements.py::test_paragraph",
+        "requirements_public/test_requirements.py::test_usage"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "paragraph": "failed",
+          "usage": "failed",
+          "options": "failed"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_options",
+          "requirements_public/test_requirements.py::test_paragraph",
+          "requirements_public/test_requirements.py::test_usage"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "paragraph": "verified",
+          "usage": "verified",
+          "options": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      }
+    },
+    "task_real_08": {
+      "base": "04270c6e246d430d1241afc5eec9b78b011b2fc7",
+      "fix": "1eb66ee0a5259a2f6ffb23735bf9a6757abc1e7b",
+      "changed": [
+        "src/packaging/_parser.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "5d1be125211f08cc0de826511bd4c6f9b4385ff7f7d36bee9c1f1ac1798b507f",
+        "requirements.json": "c88cced951d5ee1726f432114400924b3862fb880b117204e16629d21a11601c",
+        "acceptance/test_public.py": "1cb52828d957582ffeb7fe66939f55e5670d4d6bbaf99bd83e24eb6e8d8bdcf7",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "13efc3caf2a826c9f7ebb070512d707e0cd6c9af20ac490bf442b0bb673dd329",
+      "instances": [
+        "requirements_public/test_requirements.py::test_marker[double]",
+        "requirements_public/test_requirements.py::test_marker[single]",
+        "requirements_public/test_requirements.py::test_metadata",
+        "requirements_public/test_requirements.py::test_requirement",
+        "requirements_public/test_requirements.py::test_valid_quotes[double]",
+        "requirements_public/test_requirements.py::test_valid_quotes[single]"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "marker": "failed",
+          "requirement": "failed",
+          "metadata": "failed",
+          "valid": "verified"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_marker[double]",
+          "requirements_public/test_requirements.py::test_marker[single]",
+          "requirements_public/test_requirements.py::test_metadata",
+          "requirements_public/test_requirements.py::test_requirement"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "marker": "verified",
+          "requirement": "verified",
+          "metadata": "verified",
+          "valid": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      }
+    },
+    "task_real_09": {
+      "base": "420c8fb44eeadb537cae69d2fee3796e808558dd",
+      "fix": "f58ca3e81424a35626c8a475eb59ab95589008ce",
+      "changed": [
+        "src/click/_utils.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "4501f3d5ee1741a4961f4921bb0af5c4c9ad62b1d8bb0afff831493cc0abaef0",
+        "requirements.json": "cd054787551500571e49fd93e93f5756d651dd287e480d87bc643fcac530f160",
+        "acceptance/test_public.py": "55b3ae63b224fd5f0e8c3358df1e6ee33c1d9d72b96c262421372b1021428180",
+        "pytest.ini": "5b7ef0fda7726dc239242cbc7cd34316fd36edbc47d955b86da5aa2019dccece"
+      },
+      "prompt_sha256": "1b68b37f6123f876c91fc6545c7edd452f9e26f866ec1cdbb98e68ae95503b5f",
+      "instances": [
+        "requirements_public/test_requirements.py::test_explicit",
+        "requirements_public/test_requirements.py::test_identity",
+        "requirements_public/test_requirements.py::test_pickle"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "identity": "verified",
+          "pickle": "failed",
+          "explicit": "failed"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_explicit",
+          "requirements_public/test_requirements.py::test_pickle"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "identity": "verified",
+          "pickle": "verified",
+          "explicit": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      }
+    },
+    "task_real_10": {
+      "base": "46167dcdb1c8ae42c2dd72d3fdb91564be65a0db",
+      "fix": "0efe21aa398df645c259ee31e54a8a4400b1fc6b",
+      "changed": [
+        "src/packaging/markers.py",
+        "src/packaging/requirements.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "4a389270fff3f262866917e39d1905a65d2f46c840e6340e125296113ea600d6",
+        "requirements.json": "9a887473a3b5b7b78174866c8d9dbe184ac9e81c4ded3f6b81d06ee353efd104",
+        "acceptance/test_public.py": "dc80164d5970c3d37b5728623a06a43966ad1bca250d258fe7d8f6def4d6e642",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "fd4a63c966d9ece6b00daa80f7a2ad184786520d9c997785f9c864a05137b7fc",
+      "instances": [
+        "requirements_public/test_requirements.py::test_details[marker]",
+        "requirements_public/test_requirements.py::test_details[requirement]",
+        "requirements_public/test_requirements.py::test_display[marker]",
+        "requirements_public/test_requirements.py::test_display[requirement]",
+        "requirements_public/test_requirements.py::test_manual[InvalidMarker]",
+        "requirements_public/test_requirements.py::test_manual[InvalidRequirement]",
+        "requirements_public/test_requirements.py::test_pickle[marker]",
+        "requirements_public/test_requirements.py::test_pickle[requirement]"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "details": "failed",
+          "manual": "failed",
+          "pickle": "failed",
+          "display": "verified"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_details[marker]",
+          "requirements_public/test_requirements.py::test_details[requirement]",
+          "requirements_public/test_requirements.py::test_manual[InvalidMarker]",
+          "requirements_public/test_requirements.py::test_manual[InvalidRequirement]",
+          "requirements_public/test_requirements.py::test_pickle[marker]",
+          "requirements_public/test_requirements.py::test_pickle[requirement]"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "details": "verified",
+          "manual": "verified",
+          "pickle": "verified",
+          "display": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      }
+    },
+    "task_real_11": {
+      "base": "ac0e297ec2d7d78455a7d18ce306996e668c4a85",
+      "fix": "90a2973f85fffc4d8a20effb2bcdff3f394c5e62",
+      "changed": [
+        "src/click/testing.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "6b2f050a0285510c6eeecd0e731362529d28b27ef3d0597a39392baf71a62b99",
+        "requirements.json": "effae3a1d48f6fc90b35939d5e0b852fd963cc53bc41cf8da822ccb14b743e7b",
+        "acceptance/test_public.py": "e732affc930bfe98c20142f82d6779248c87081232cc0c9a92e929c750a5e115",
+        "pytest.ini": "5b7ef0fda7726dc239242cbc7cd34316fd36edbc47d955b86da5aa2019dccece"
+      },
+      "prompt_sha256": "16aa80fa098f2b7932153c64effff45f1041097ab09cdb62ca4d916188c58f9f",
+      "instances": [
+        "requirements_public/test_requirements.py::test_command_defaults_are_preserved",
+        "requirements_public/test_requirements.py::test_invoke_option_and_context_setting",
+        "requirements_public/test_requirements.py::test_regular_invocation"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "option": "failed",
+          "isolated": "failed",
+          "default": "verified"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_command_defaults_are_preserved",
+          "requirements_public/test_requirements.py::test_invoke_option_and_context_setting"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "option": "verified",
+          "isolated": "verified",
+          "default": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      }
+    },
+    "task_real_12": {
+      "base": "b17055e9f2a56d08a8df6913c237871077f8d79b",
+      "fix": "9afc187996400b417b7109b1b3452d7fdcfe7696",
+      "changed": [
+        "src/packaging/specifiers.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "1fdd1dfedcc52280610d04264a527bb9be8ad5a226519264055aef2513b932ed",
+        "requirements.json": "8a93c78b9fb0ef814f1acebeb56c04b6dba85bcd13fbdfb03f898fef701125f1",
+        "acceptance/test_public.py": "5d2fee46ed548b4d9cf3a89ad917dac702698976cf9cad57f77610048fcf3f15",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "3186a6ab06cc0e78739ff10a9cb5e4bab34446192787be1667431646bfe37f2e",
+      "instances": [
+        "requirements_public/test_requirements.py::test_invalid[>=1,<5]",
+        "requirements_public/test_requirements.py::test_invalid[not-a-constraint]",
+        "requirements_public/test_requirements.py::test_mixed",
+        "requirements_public/test_requirements.py::test_types"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "mixed": "failed",
+          "invalid": "failed",
+          "types": "failed"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_invalid[>=1,<5]",
+          "requirements_public/test_requirements.py::test_invalid[not-a-constraint]",
+          "requirements_public/test_requirements.py::test_mixed",
+          "requirements_public/test_requirements.py::test_types"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "mixed": "verified",
+          "invalid": "verified",
+          "types": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      },
+      "history": {
+        "B": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "mixed": "verified",
+            "invalid": "verified",
+            "types": "verified"
+          },
+          "failed_instances": [],
+          "hidden": true,
+          "version_key": "a09f9b10793a060e70b0db6116904bb1bc29dea22316df0c912dfdf96f45a302",
+          "patch_sha256": "d611661546c4976def62abd0cc29814368773deb084df52555655e34153a8dfd"
+        },
+        "early": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "mixed": "verified",
+            "invalid": "verified",
+            "types": "verified"
+          },
+          "failed_instances": [],
+          "hidden": true,
+          "version_key": "a09f9b10793a060e70b0db6116904bb1bc29dea22316df0c912dfdf96f45a302",
+          "patch_sha256": "d611661546c4976def62abd0cc29814368773deb084df52555655e34153a8dfd"
+        }
+      }
+    },
+    "task_real_13": {
+      "base": "dec6213e562b69ffb680d5b9a82a899fafe4dc02",
+      "fix": "f91ea7931fa551eb498ca2cdf5644dbbf20bcbc6",
+      "changed": [
+        "src/packaging/markers.py",
+        "src/packaging/requirements.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "faf24abf73b0d6c414348460b0fcf70bb065e82ba6c4c3d0ca9deee9566aa534",
+        "requirements_public/test_message.py": "86661b1ac1906f40317751adc05136303663325168a29a6d225c3b71b58d670c",
+        "requirements.json": "10e9d638f32aef75bf7f447640f2f9bee4e05eff0828287c0148789b3639c50b",
+        "acceptance/test_public.py": "ecd0e58c13ef5f19a91a94a50f5d3529aba5aacaa0c45c4a508ffa818bd1d093",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "2400b3d5b817054b8ae44cf6a86d244bf1ea32db060fae6ad7f2c1e450b22db9",
+      "instances": [
+        "requirements_public/test_message.py::test_plain_message[InvalidMarker]",
+        "requirements_public/test_message.py::test_plain_message[InvalidRequirement]",
+        "requirements_public/test_requirements.py::test_constructor[InvalidMarker]",
+        "requirements_public/test_requirements.py::test_constructor[InvalidRequirement]",
+        "requirements_public/test_requirements.py::test_deferred[InvalidMarker]",
+        "requirements_public/test_requirements.py::test_deferred[InvalidRequirement]",
+        "requirements_public/test_requirements.py::test_explicit[InvalidMarker]",
+        "requirements_public/test_requirements.py::test_explicit[InvalidRequirement]"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "constructor": "failed",
+          "deferred": "failed",
+          "explicit": "verified"
+        },
+        "failed_instances": [
+          "requirements_public/test_message.py::test_plain_message[InvalidMarker]",
+          "requirements_public/test_message.py::test_plain_message[InvalidRequirement]",
+          "requirements_public/test_requirements.py::test_constructor[InvalidMarker]",
+          "requirements_public/test_requirements.py::test_constructor[InvalidRequirement]",
+          "requirements_public/test_requirements.py::test_deferred[InvalidMarker]",
+          "requirements_public/test_requirements.py::test_deferred[InvalidRequirement]"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "constructor": "verified",
+          "deferred": "verified",
+          "explicit": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      },
+      "history": {
+        "retained": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "constructor": "verified",
+            "deferred": "failed",
+            "explicit": "verified"
+          },
+          "failed_instances": [
+            "requirements_public/test_message.py::test_plain_message[InvalidMarker]",
+            "requirements_public/test_message.py::test_plain_message[InvalidRequirement]"
+          ],
+          "hidden": false,
+          "version_key": "e77c9809d02400e3cb4436bd9e8ecbb92810a6a5680faa437aaaccc86f2d9ec7",
+          "patch_sha256": "f2063a65b364c9dea98ef63907c7c3d844a7d737ec4086e7e4253f14ec47593c"
+        },
+        "off": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "constructor": "verified",
+            "deferred": "failed",
+            "explicit": "verified"
+          },
+          "failed_instances": [
+            "requirements_public/test_message.py::test_plain_message[InvalidMarker]",
+            "requirements_public/test_message.py::test_plain_message[InvalidRequirement]"
+          ],
+          "hidden": false,
+          "version_key": "7041212446c52ef35f9448289a2c5721bfcaea7da3559239530b94e9f06057d9",
+          "patch_sha256": "d9febb54ca10142d296aee065dfdd596a71bf22af0992fc400fe2648ba7ac86f"
+        }
+      }
+    },
+    "task_real_14": {
+      "base": "799d70f457e7e50323a372d5eb90e5473e90c33e",
+      "fix": "268e4549b500117d8af5d0a11c1b9a2e8a0d06bb",
+      "changed": [
+        "src/packaging/utils.py",
+        "src/packaging/version.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "cbff0d28a36ec7dd86bd039d5153ebb0050b2799a8e0ffa92986b2f7b7a5965f",
+        "requirements.json": "f3e2ee065c156b5400e9df9a7e1c4fc3587dfbaffc3b37abce7ea00897441c01",
+        "acceptance/test_public.py": "0990f503479e13c33f746bf7e03026498b0fc44e44dfcb75c593b51f89d96f94",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "ca7660cdfb2f3d4d9bee3043122aa01d3ce9946be713c37f0fe7c2a54c047923",
+      "instances": [
+        "requirements_public/test_requirements.py::test_identity[0]",
+        "requirements_public/test_requirements.py::test_identity[1.2rc1]",
+        "requirements_public/test_requirements.py::test_identity[3!1.0.7+linux]",
+        "requirements_public/test_requirements.py::test_minimum",
+        "requirements_public/test_requirements.py::test_passthrough",
+        "requirements_public/test_requirements.py::test_preserve[False]",
+        "requirements_public/test_requirements.py::test_preserve[True]",
+        "requirements_public/test_requirements.py::test_reuse"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "minimum": "failed",
+          "preserve": "failed",
+          "reuse": "failed",
+          "compatibility": "verified"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_identity[0]",
+          "requirements_public/test_requirements.py::test_identity[1.2rc1]",
+          "requirements_public/test_requirements.py::test_identity[3!1.0.7+linux]",
+          "requirements_public/test_requirements.py::test_minimum",
+          "requirements_public/test_requirements.py::test_preserve[False]",
+          "requirements_public/test_requirements.py::test_preserve[True]",
+          "requirements_public/test_requirements.py::test_reuse"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "minimum": "verified",
+          "preserve": "verified",
+          "reuse": "verified",
+          "compatibility": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      }
+    },
+    "task_real_15": {
+      "base": "737c261c21271e1a6eb949f7d188297bebe8b125",
+      "fix": "da864da6d8beaa49d693b719cbc21a5d88dfb475",
+      "changed": [
+        "pyproject.toml"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "7556dfa600a714c484a25939f7d084a7ada25532aa4aeb24d57e4fdbbfdbfc9d",
+        "requirements_public/conftest.py": "803efae454514f18b0cd56b01ec07f06b3abb3e298f78c7a4b7c898f2e9f8c4a",
+        "requirements.json": "24f337741c15d94610b7991ac9206e145c627d088423d1404e2ef0600fb8a3d0",
+        "acceptance/test_public.py": "4e1113580c46727249bfab16161e326e28faaca663861fd759dffaa34322fb98",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "6f45075c18d9c56d7e05035c113f479caa722505b2481f0dc05d839329b20d1f",
+      "instances": [
+        "requirements_public/test_requirements.py::test_ci",
+        "requirements_public/test_requirements.py::test_helpers",
+        "requirements_public/test_requirements.py::test_materials[docs]",
+        "requirements_public/test_requirements.py::test_materials[requirements]",
+        "requirements_public/test_requirements.py::test_materials[tests]",
+        "requirements_public/test_requirements.py::test_no_built_docs",
+        "requirements_public/test_requirements.py::test_package"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "materials": "failed",
+          "helpers": "failed",
+          "ci": "failed",
+          "exclude": "verified",
+          "compatibility": "verified"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_ci",
+          "requirements_public/test_requirements.py::test_helpers",
+          "requirements_public/test_requirements.py::test_materials[docs]",
+          "requirements_public/test_requirements.py::test_materials[requirements]",
+          "requirements_public/test_requirements.py::test_materials[tests]"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "materials": "verified",
+          "helpers": "verified",
+          "ci": "verified",
+          "exclude": "verified",
+          "compatibility": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      },
+      "history": {
+        "compact": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "materials": "verified",
+            "helpers": "failed",
+            "ci": "verified",
+            "exclude": "verified",
+            "compatibility": "verified"
+          },
+          "failed_instances": [
+            "requirements_public/test_requirements.py::test_helpers"
+          ],
+          "hidden": false,
+          "version_key": "202915493a96c272d091269dfb3cb8f81bda2199fed88870e6f668ba56c89873",
+          "patch_sha256": "652cc790d0b7d50d72086dd740fbc768b7633fc934dc48a25666bc51ac01020c"
+        },
+        "retained": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "materials": "verified",
+            "helpers": "failed",
+            "ci": "verified",
+            "exclude": "verified",
+            "compatibility": "verified"
+          },
+          "failed_instances": [
+            "requirements_public/test_requirements.py::test_helpers"
+          ],
+          "hidden": false,
+          "version_key": "ad670cbc3ab7fa650cd0cca0c9da6d20ce05c04d62c6456a24619315b7a28faa",
+          "patch_sha256": "638c404cbc4d499f79e34c7da92654284ba2c22fe27d704f5e895fb7477f49ce"
+        }
+      }
+    },
+    "task_real_16": {
+      "base": "b67832c2167e5b0ff6764a8c04a0a9087e697b5a",
+      "fix": "b3a191bf58db2a4bd13706981af78d41b7b5a056",
+      "changed": [
+        "pyproject.toml"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "a7ad3819fd311ddbe1a383967c248f47149dc59279fc4d04982d68d940c42141",
+        "requirements_public/conftest.py": "803efae454514f18b0cd56b01ec07f06b3abb3e298f78c7a4b7c898f2e9f8c4a",
+        "requirements.json": "b367265e724d57c9d7283a6832a5419f65dd48c7b299ac39d7624840e332cfae",
+        "acceptance/test_public.py": "d9b89faae62c8807b672f1a321f23d43a68cb622ec053b455135db0309dbf474",
+        "pytest.ini": "5b7ef0fda7726dc239242cbc7cd34316fd36edbc47d955b86da5aa2019dccece"
+      },
+      "prompt_sha256": "f6e14f8ea7a244742df773364645808429aa47a3f8d413f1f6022f5fa5adbfd6",
+      "instances": [
+        "requirements_public/test_requirements.py::test_current",
+        "requirements_public/test_requirements.py::test_preserved[docs/index.md]",
+        "requirements_public/test_requirements.py::test_preserved[tests/test_basic.py]",
+        "requirements_public/test_requirements.py::test_preserved[uv.lock]",
+        "requirements_public/test_requirements.py::test_retired"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "current": "failed",
+          "retired": "failed",
+          "compatibility": "verified"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_current",
+          "requirements_public/test_requirements.py::test_retired"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "current": "verified",
+          "retired": "verified",
+          "compatibility": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      }
+    },
+    "task_real_17": {
+      "base": "247e15b3a489d5805375c95dfa79486c9bd0eb1b",
+      "fix": "ddc0d867703639bd81abd9bf9bd4c7db28365a50",
+      "changed": [
+        "more_itertools/more.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "0c85f690ac51ca165debeaac868ca6be7628fd516a931a03ce1117d60ad8b5bc",
+        "requirements.json": "cd25def9965ed7f12e82dade9dcc6c1ec0831feb40e3ea43b5d2e3cf27269451",
+        "acceptance/test_public.py": "ce53e22e78c155adbd16d5478e79901eae8c872b351899411254a1d3e0ecce78",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "a5d0e314e754ba1e2cbe2e30383bd4fc0d6830dd0262d30f4f0c8a9aa4d2a5bf",
+      "instances": [
+        "requirements_public/test_requirements.py::test_alias",
+        "requirements_public/test_requirements.py::test_iterate",
+        "requirements_public/test_requirements.py::test_subclass"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "alias": "failed",
+          "iterate": "failed",
+          "subclass": "failed"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_alias",
+          "requirements_public/test_requirements.py::test_iterate",
+          "requirements_public/test_requirements.py::test_subclass"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "alias": "verified",
+          "iterate": "verified",
+          "subclass": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      }
+    },
+    "task_real_18": {
+      "base": "8b44edfff7d9a6c895fa804148c16b3a0bc9efb5",
+      "fix": "f316d5cb3aa89b57c14aee54da6ac9062ac5bec4",
+      "changed": [
+        "src/click/_termui_impl.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "fe567164c25af0339c0c24ee91067d80b771ef16c9c2e2a1a64c989cf662c918",
+        "requirements.json": "f090246ea324a4494ccb5d4777705d160237d41d0e3574be4696ca0269a30311",
+        "acceptance/test_public.py": "14060b21dda68c2c5c22220b47cfeead6925f1756ea0eba7d292337f91456dc2",
+        "pytest.ini": "5b7ef0fda7726dc239242cbc7cd34316fd36edbc47d955b86da5aa2019dccece",
+        "legacy/test_requirements.py": "f4ea1ff3a69c3552719eb87d113016005f460b6bbe6e4eae6c2eaca97ab394a3"
+      },
+      "prompt_sha256": "4cfdd3db726c01316f3253fc400031eb8d4f3ac47d02e4a660f57d8daa03d0f6",
+      "instances": [
+        "requirements_public/test_requirements.py::test_iteration",
+        "requirements_public/test_requirements.py::test_manual",
+        "requirements_public/test_requirements.py::test_partial"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "iteration": "failed",
+          "manual": "failed",
+          "partial": "failed"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_iteration",
+          "requirements_public/test_requirements.py::test_manual",
+          "requirements_public/test_requirements.py::test_partial"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "iteration": "verified",
+          "manual": "verified",
+          "partial": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      },
+      "history": {
+        "off": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "iteration": "verified",
+            "manual": "verified",
+            "partial": "failed"
+          },
+          "failed_instances": [
+            "requirements_public/test_requirements.py::test_partial"
+          ],
+          "hidden": false,
+          "version_key": "25ca571298a4aec9e6911ac3bef6af42612a3db9188dc74ef1f2321fb380a27d",
+          "patch_sha256": "45b96e71e3ae7e463356a3536407ef84e8c53d26a5559bf0979616448d79e2a9"
+        },
+        "retained": {
+          "public": true,
+          "public_reason": "pytest_passed",
+          "regression": true,
+          "requirements": {
+            "iteration": "verified",
+            "manual": "failed",
+            "partial": "failed"
+          },
+          "failed_instances": [
+            "requirements_public/test_requirements.py::test_manual",
+            "requirements_public/test_requirements.py::test_partial"
+          ],
+          "hidden": false,
+          "version_key": "754d3af2e1d939e904ecdcd1f98cb620e9503d57573a9d72da2c9501626e397e",
+          "patch_sha256": "16213c1a27e5d20ab3617dce30a408c3c1eb396312158feb8288249eaebb089b"
+        }
+      }
+    },
+    "task_real_19": {
+      "base": "a00861f4cb12f5705a95e277862cdcd7387abfde",
+      "fix": "5a7d3386d2777180a381eb947f21293124ce8df5",
+      "changed": [
+        "src/packaging/_parser.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "a3206d4f7d112f7a2888a501cdbaa2153cd8e668aac9923d09710cf754973d41",
+        "requirements.json": "0649d5ee04b0f1a7b2ff4fc2b2a70b416dd3e71847fa0efe63e5eee4dda51163",
+        "acceptance/test_public.py": "fe279749da8c1b9b01917ce90da1aa5e5f92c412fad686388d9879488d79933a",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "19b35379489574f7aae08a4edbaa07a875fbeb923b911c242eed4232e88e8aa3",
+      "instances": [
+        "requirements_public/test_requirements.py::test_invalid[dots]",
+        "requirements_public/test_requirements.py::test_invalid[word]",
+        "requirements_public/test_requirements.py::test_mixed[first]",
+        "requirements_public/test_requirements.py::test_mixed[middle]",
+        "requirements_public/test_requirements.py::test_ordinary",
+        "requirements_public/test_requirements.py::test_wrapped"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "mixed": "failed",
+          "wrapped": "failed",
+          "invalid": "verified",
+          "ordinary": "verified"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_mixed[first]",
+          "requirements_public/test_requirements.py::test_mixed[middle]",
+          "requirements_public/test_requirements.py::test_wrapped"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "mixed": "verified",
+          "wrapped": "verified",
+          "invalid": "verified",
+          "ordinary": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      }
+    },
+    "task_real_20": {
+      "base": "20262cf73c9a3b55eea0ce305fb5a8111911ef3c",
+      "fix": "5c163f5382fb6cba408b7c42efb8a03ffa041f4b",
+      "changed": [
+        "src/packaging/requirements.py"
+      ],
+      "checks": {
+        "requirements_public/test_requirements.py": "e2187fc776bf5ded8c25c72c3fa80c9a3d61caa2b5af90c64e466c532e4bc6c9",
+        "requirements.json": "b963c6d85f4e6706b04f32336eaf757fc8513c2871161ca61d9ab4b90553fd06",
+        "acceptance/test_public.py": "4e8af00b0456b168c8d9990c344dd10783a283506ebea44825d56b10fc53328d",
+        "pytest.ini": "a3403ef34bd85500892f0c7d2c27fc4faad112f69a2ee2e01a9389854b731077"
+      },
+      "prompt_sha256": "baec95a189fa442e019df551978df48029d13026a38f4f142126d2ec0b882ede",
+      "instances": [
+        "requirements_public/test_requirements.py::test_automatic",
+        "requirements_public/test_requirements.py::test_legacy",
+        "requirements_public/test_requirements.py::test_override[False->=1.0a1]",
+        "requirements_public/test_requirements.py::test_override[True->=1]"
+      ],
+      "original": {
+        "public": false,
+        "public_reason": "pytest_failed",
+        "regression": true,
+        "requirements": {
+          "override": "failed",
+          "automatic": "verified",
+          "legacy": "verified"
+        },
+        "failed_instances": [
+          "requirements_public/test_requirements.py::test_override[False->=1.0a1]",
+          "requirements_public/test_requirements.py::test_override[True->=1]"
+        ],
+        "hidden": false
+      },
+      "reference": {
+        "public": true,
+        "public_reason": "pytest_passed",
+        "regression": true,
+        "requirements": {
+          "override": "verified",
+          "automatic": "verified",
+          "legacy": "verified"
+        },
+        "failed_instances": [],
+        "hidden": true
+      }
+    }
+  }
+}

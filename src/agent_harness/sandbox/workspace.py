@@ -15,10 +15,10 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from agent_harness.sandbox.docker import DEFAULT_DOCKER_IMAGE, run_command_in_docker
-from agent_harness.sandbox.patch import Changes
+from agent_harness.sandbox.patch import Changes, PRIVATE_NAMES, private_component
 from agent_harness.sandbox.process import (
     DEFAULT_MAX_STREAM_BYTES,
     CommandResult,
@@ -26,18 +26,18 @@ from agent_harness.sandbox.process import (
 )
 
 
-DEFAULT_IGNORE_NAMES: frozenset[str] = frozenset(
+if TYPE_CHECKING:
+    from agent_harness.sandbox.candidate import FrozenBaseline
+
+
+DEFAULT_IGNORE_NAMES: frozenset[str] = PRIVATE_NAMES | frozenset(
     {
-        ".git",
-        ".env",
-        ".tmp_sandbox",
         "__pycache__",
         ".pytest_cache",
         ".mypy_cache",
         ".ruff_cache",
         ".venv",
         "venv",
-        "hidden_tests",  # SWE-bench 风格隐藏终审测试，运行期物理隔离不可见
     }
 )
 
@@ -83,6 +83,15 @@ class SandboxWorkspace:
         self._repo_root: Path | None = _existing_root.resolve() if _existing_root else None
         self._owns_dir = _existing_root is None
         self.changes: Changes = {}
+        self.baseline: FrozenBaseline | None = None
+
+    def freeze_baseline(self, *, development: bool = False) -> None:
+        """工具开始运行前复制实际可见的文件，冻结后不再读取用户工作树。"""
+        from agent_harness.sandbox.candidate import FrozenBaseline
+
+        if self.baseline is not None or self.changes or self._temp_root is None:
+            raise SandboxInitError("必须在新隔离副本首次编辑之前冻结基线")
+        self.baseline = FrozenBaseline.capture(self, self._temp_root / "baseline", development=development)
 
     @classmethod
     def from_existing_dir(
@@ -122,13 +131,13 @@ class SandboxWorkspace:
             def exclude(folder: str, names: list[str]) -> set[str]:
                 # 复制前过滤链接，避免 copytree 跟随指向仓库外的目录或文件。
                 return {n for n in names if n in self.ignore_names
-                        or (Path(folder) == self.source_repo and n in {"runs", "traces", ".agent_harness"})
-                        or (n.startswith(".env.") and n != ".env.example")
+                        or private_component(n, root=Path(folder) == self.source_repo)
                         or (Path(folder) / n).is_symlink()
                         or (os.name == "nt" and os.lstat(Path(folder) / n).st_file_attributes
                             & stat.FILE_ATTRIBUTE_REPARSE_POINT)}
 
             temp_dir = Path(tempfile.mkdtemp(prefix=self.prefix))
+            self._temp_root = temp_dir
             repo_copy = temp_dir / "repo"
             shutil.copytree(
                 self.source_repo,
@@ -137,9 +146,9 @@ class SandboxWorkspace:
                 symlinks=False,
             )
         except OSError as exc:
+            self.cleanup()
             raise SandboxInitError(f"初始化隔离沙盒失败: {exc}") from exc
 
-        self._temp_root = temp_dir
         self._repo_root = repo_copy.resolve()
         return self._repo_root
 
@@ -151,6 +160,7 @@ class SandboxWorkspace:
         target = self._temp_root
         self._temp_root = None
         self._repo_root = None
+        self.baseline = None
 
         if not target.exists():
             return
@@ -191,6 +201,8 @@ class SandboxWorkspace:
             raise PathViolationError(
                 f"路径越界拦截: {target!r} 解析为 {resolved}，超出沙盒目录 {root}"
             )
+        if any(private_component(part, root=i == 0) for i, part in enumerate(resolved.relative_to(root).parts)):
+            raise PathViolationError("禁止访问私有目录、凭据或隐藏验收材料")
 
         if must_exist and not resolved.exists():
             raise FileNotFoundError(f"沙盒内未找到路径: {target}")
@@ -209,20 +221,27 @@ class SandboxWorkspace:
         max_stream_bytes: int = DEFAULT_MAX_STREAM_BYTES,
     ) -> CommandResult:
         """按当前沙盒模式（local / docker）在隔离工作区内执行 pytest。"""
+        # 缓存、tmp_path、构建临时文件在一次调用结束时清除，不计入下一次验收。
         if self.mode == "docker":
+            path = "/teloop-pytest"
             return await run_command_in_docker(
-                ["python", "-m", "pytest", "-o", "cache_dir=/tmp/pytest_cache", *pytest_args],
+                ["python", "-m", "pytest", "-o", f"cache_dir={path}/pytest_cache", *pytest_args],
                 cwd=self.root,
                 timeout_sec=timeout_sec,
                 image=self.docker_image,
+                env={"TMP": path, "TEMP": path, "TMPDIR": path},
                 max_stream_bytes=max_stream_bytes,
             )
-        return await run_subprocess_in_sandbox(
-            [sys.executable, "-m", "pytest", *pytest_args],
-            cwd=self.root,
-            timeout_sec=timeout_sec,
-            max_stream_bytes=max_stream_bytes,
-        )
+        with tempfile.TemporaryDirectory(prefix=".teloop-pytest-") as path:
+            env = {"TMP": path, "TEMP": path, "TMPDIR": path}
+            options = ["-m", "pytest", "-o", f"cache_dir={path}/pytest_cache", *pytest_args]
+            return await run_subprocess_in_sandbox(
+                [sys.executable, *options],
+                cwd=self.root,
+                timeout_sec=timeout_sec,
+                env=env,
+                max_stream_bytes=max_stream_bytes,
+            )
 
     def __enter__(self) -> SandboxWorkspace:
         self.setup()

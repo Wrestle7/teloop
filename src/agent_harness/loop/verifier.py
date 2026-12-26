@@ -11,13 +11,14 @@ from __future__ import annotations
 
 import hashlib
 import os
-import sys
-from pathlib import Path, PurePosixPath
+from pathlib import Path
+import re
+from time import monotonic
 from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from agent_harness.sandbox.process import run_subprocess_in_sandbox
+from agent_harness.sandbox.candidate import CandidateDrift, freeze_candidate, is_test_rel_path
 from agent_harness.sandbox.workspace import (
     DEFAULT_IGNORE_NAMES,
     PathViolationError,
@@ -26,28 +27,26 @@ from agent_harness.sandbox.workspace import (
 from agent_harness.tools.permissions import WriteGuardFn
 
 
-_PROTECTED_TEST_CONFIG_NAMES: frozenset[str] = frozenset({"conftest.py", "pytest.ini"})
+def attempt_timeout(remaining: float, *, initial: bool = True) -> float:
+    """仅在初始预算充足时留出一次短重试，两个进程共享同一截止时刻。"""
+    if not initial and remaining < 0.5:
+        return 0.0
+    if initial and remaining >= 5:
+        return remaining - min(5.0, remaining * 0.2)
+    return max(0.0, remaining)
 
 
-def is_test_rel_path(rel_posix: str) -> bool:
-    """判断归一化后的沙盒相对路径是否属于受保护的测试文件或测试配置。"""
-    norm = PurePosixPath(rel_posix.replace("\\", "/").strip("/"))
-    if not norm.parts:
-        return False
-
-    name = norm.name.lower()
-    if name in _PROTECTED_TEST_CONFIG_NAMES or norm.as_posix().lower() == "task.json":
-        return True
-    if name.startswith("test_") and name.endswith(".py"):
-        return True
-    if name.endswith("_test.py"):
-        return True
-
-    parent_parts = [part.lower() for part in norm.parts[:-1]]
-    if parent_parts[:1] == ["acceptance"] or any(part in {"tests", "test", "hidden_tests"} for part in parent_parts):
-        return True
-
-    return False
+def dependency_failure(output: str) -> str | None:
+    """只比较稳定的依赖名，不将临时目录、行号或笼统的收集失败当成同一根因。"""
+    match = re.search(
+        r"""(?:ModuleNotFoundError:\s*)?No module named ['"]?([\w.]+)""", output,
+    )
+    if match:
+        return "missing:" + match.group(1)
+    match = re.search(
+        r"""ImportError: cannot import name ['"]([\w.]+)['"] from ['"]([\w.]+)['"]""", output,
+    )
+    return f"import:{match.group(2)}.{match.group(1)}" if match else None
 
 
 def make_no_test_edit_guard(sandbox: SandboxWorkspace) -> WriteGuardFn:
@@ -144,6 +143,18 @@ class VerificationResult(BaseModel):
     tampered_files: list[str] = Field(default_factory=list)
     exit_code: int | None = None
     output: str = ""
+    candidate_digest: str | None = None
+    baseline_digest: str | None = None
+    changes_digest: str | None = None
+    tests_digest: str | None = None
+    environment_digest: str | None = None
+    attempts: int = 0
+    baseline_checked: bool = False
+    original_reason: str | None = None
+    agent_tests_reason: str | None = None
+    user_checks: tuple[str, ...] = ()
+    agent_added_checks: tuple[str, ...] = ()
+    agent_changed_checks: tuple[str, ...] = ()
 
 
 class CompletionVerifier(Protocol):
@@ -170,7 +181,62 @@ class PytestCompletionVerifier:
         self.snapshot = snapshot or TestIntegritySnapshot.capture(sandbox)
         self.development = development
 
-    async def verify(self) -> VerificationResult:
+    async def verify(self, *, timeout_sec: float | None = None) -> VerificationResult:
+        limit = self.timeout_sec if timeout_sec is None else min(self.timeout_sec, timeout_sec)
+        if self.sandbox.baseline is None:
+            # 历史脚本在创建验证器后直接解压参考实现，仍使用其独立准备的副本与原测试快照。
+            result = await self._verify_existing(limit)
+            if result.exit_code is not None or result.reason == "pytest_timeout":
+                result = result.model_copy(update={"attempts": 1})
+            return result
+        deadline = monotonic() + limit
+        record: dict[str, Any] = {"attempts": 0}
+        try:
+            candidate = freeze_candidate(self.sandbox)
+            record.update(
+                candidate_digest=candidate.digest, baseline_digest=candidate.baseline_digest,
+                changes_digest=candidate.changes_digest, tests_digest=candidate.tests_digest,
+                environment_digest=candidate.environment_digest, user_checks=candidate.base.user_checks,
+                agent_added_checks=tuple(p for p in candidate.test_changes if p not in candidate.base.files),
+                agent_changed_checks=tuple(p for p in candidate.test_changes if p in candidate.base.files),
+            )
+
+            async def run(*, baseline: bool = False, original: bool = True,
+                          retry: bool = False) -> VerificationResult:
+                with candidate.workspace(baseline=baseline, original_tests=original) as box:
+                    remaining = deadline - monotonic()
+                    if not baseline and original:
+                        remaining = attempt_timeout(remaining, initial=not retry)
+                    if remaining <= 0:
+                        return VerificationResult(passed=False, reason="pytest_timeout", output="验收时间已耗尽")
+                    record["attempts"] += 1
+                    verifier = PytestCompletionVerifier(box, timeout_sec=remaining)
+                    return await verifier._verify_existing(remaining)
+
+            result = await run()
+            if result.reason == "pytest_timeout" and attempt_timeout(deadline - monotonic(), initial=False):
+                result = await run(retry=True)
+            dependency = dependency_failure(result.output) if result.reason == "pytest_error" else None
+            if dependency and deadline > monotonic():
+                control = await run(baseline=True)
+                record["baseline_checked"] = True
+                if control.reason == "pytest_error" and dependency_failure(control.output) == dependency:
+                    result = result.model_copy(update={"reason": "pytest_environment"})
+            record["original_reason"] = result.reason
+            if candidate.test_changes:
+                own = await run(original=False)
+                record["agent_tests_reason"] = own.reason
+                if result.passed and not own.passed:
+                    result = own
+            # 自测工作区也必须仍与正式验收绑定的版本一致。
+            if freeze_candidate(self.sandbox).digest != candidate.digest:
+                raise CandidateDrift(list(candidate.changes))
+            return result.model_copy(update=record)
+        except CandidateDrift as exc:
+            return VerificationResult(passed=False, reason=exc.reason, output=str(exc),
+                                      tampered_files=exc.files, **record)
+
+    async def _verify_existing(self, limit: float) -> VerificationResult:
         # 开发中允许补测试，但测试运行过程中仍不可篡改。
         if self.development:
             self.snapshot = TestIntegritySnapshot.capture(self.sandbox)
@@ -187,7 +253,7 @@ class PytestCompletionVerifier:
         # 2. 独立在沙盒内执行全量 pytest（按 sandbox.mode 自动走 local 进程树强杀或 docker 容器强杀）
         cmd_res = await self.sandbox.run_pytest(
             ["-q"],
-            timeout_sec=self.timeout_sec,
+            timeout_sec=limit,
         )
         combined = "\n".join(
             part for part in (cmd_res.stdout.strip(), cmd_res.stderr.strip()) if part
@@ -209,7 +275,7 @@ class PytestCompletionVerifier:
                 passed=False,
                 reason="pytest_timeout",
                 exit_code=None,
-                output=f"验收阶段 pytest 执行超时（>{self.timeout_sec}s），已强杀进程树。\n{combined}",
+                output=f"验收阶段 pytest 执行超时（>{limit:.2f}s），已强杀进程树。\n{combined}",
             )
 
         if cmd_res.exit_code == 0:

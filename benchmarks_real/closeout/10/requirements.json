@@ -1,0 +1,6 @@
+[
+  {"id":"details","text":"两个解析入口的消息、原始文本和零基半开位置与错误片段一致","tests":["requirements_public/test_requirements.py::test_details"]},
+  {"id":"manual","text":"手工构造时保留消息，未指定位置字段为 None","tests":["requirements_public/test_requirements.py::test_manual"]},
+  {"id":"pickle","text":"异常序列化往返后保留原参数、消息、位置和展示","tests":["requirements_public/test_requirements.py::test_pickle"]},
+  {"id":"display","text":"原有展示仍包含源文本与对应的标记位置","tests":["requirements_public/test_requirements.py::test_display"]}
+]

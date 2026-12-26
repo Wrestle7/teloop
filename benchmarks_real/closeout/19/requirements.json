@@ -1,0 +1,6 @@
+[
+  {"id":"mixed","text":"任意相等和普通版本运算符混用时允许合法空格","tests":["requirements_public/test_requirements.py::test_mixed"]},
+  {"id":"wrapped","text":"括号及后续环境标记解析正确","tests":["requirements_public/test_requirements.py::test_wrapped"]},
+  {"id":"invalid","text":"任意相等不放宽后续非法版本的校验","tests":["requirements_public/test_requirements.py::test_invalid"]},
+  {"id":"ordinary","text":"普通约束和无空格任意相等约束仍可解析","tests":["requirements_public/test_requirements.py::test_ordinary"]}
+]

@@ -1,0 +1,6 @@
+[
+  {"id":"minimum","text":"仅裁剪尾零，保留至少一段，非零末段保持对象身份","tests":["requirements_public/test_requirements.py::test_minimum","requirements_public/test_requirements.py::test_identity"]},
+  {"id":"preserve","text":"裁剪保留 epoch、预发布与本地版本，不改变原对象或哈希","tests":["requirements_public/test_requirements.py::test_preserve"]},
+  {"id":"reuse","text":"规范化入口复用新方法并移除旧特殊子类","tests":["requirements_public/test_requirements.py::test_reuse"]},
+  {"id":"compatibility","text":"关闭规范化裁剪时保留完整版本，非标准版本仍原样返回","tests":["requirements_public/test_requirements.py::test_passthrough"]}
+]

@@ -15,12 +15,35 @@ from agent_harness.loop.coverage import verify_requirements
 from agent_harness.loop.verifier import PytestCompletionVerifier
 from agent_harness.sandbox import SandboxWorkspace
 from agent_harness.tools import AutoApprovePolicy
-from scripts.real_suite import CACHE, DATA, git, prepare, unpack
+from scripts.real_suite import CACHE, DATA, implementation_changes, prepare, unpack
 from scripts.study_report import require, write_json
 
 OUT = Path("runs/closeout-1215")
 TASKS = ("task_real_01", "task_real_06", "task_real_11")
 PUBLIC = DATA / "closeout"
+FROZEN = PUBLIC / "v2/verification.json"
+
+
+def bind_instances(items: list[dict], identities: list[str]) -> tuple:
+    """只为当前清单引用的函数绑定参考实现中实际运行的实例。"""
+    normalized = []
+    for item in items:
+        nodes = set(item["tests"])
+        selected = sorted(name for name in identities if name.partition("[")[0] in nodes)
+        require({name.partition("[")[0] for name in selected} == nodes, "未冻结完整的需求测试")
+        normalized.append(dict(item, instances=selected))
+    return CloseoutConfig(coverage=True, requirements=normalized).requirements
+
+
+def legacy_mapping(key: str, folder: Path, items: list[dict]) -> tuple:
+    """旧题文件及哈希保持原样。只对已核实脚本装入冻结的参数实例。"""
+    record = json.loads(FROZEN.read_text(encoding="utf8"))["tasks"][key]
+    source = folder / "requirements_public/test_requirements.py"
+    digest = sha256(source.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    checks = record["checks"]
+    require(checks.get("legacy/test_requirements.py", checks["requirements_public/test_requirements.py"]) == digest,
+            "旧题公开测试已改变")
+    return bind_instances(items, record["instances"])
 
 
 def hash_tree(root: Path) -> str:
@@ -38,6 +61,11 @@ def load_tasks(out: Path = OUT, *, task_ids=TASKS):
     require(hash_tree(suite) == meta["sha256"], "验收集已改变")
     tasks = {task.task_id: task for task in load_benchmark_tasks(suite)}
     require(tuple(tasks) == tuple(task_ids), "实验题目不完整")
+    if not meta.get("version"):
+        for key, task in tasks.items():
+            items = [item.model_dump(mode="json") for item in task.requirements]
+            mapping = legacy_mapping(key, task.repo_path, items)
+            tasks[key] = task.model_copy(update={"requirements": mapping})
     return tasks
 
 
@@ -82,10 +110,7 @@ async def prepare_suite(out: Path = OUT, *, task_ids=TASKS):
             row = next(r for r in rows if r["id"] == key)
             repo, fix = row["repo"], row["commit"]
             require((CACHE / "source" / (repo + ".git")).is_dir(), f"请先准备本地上游镜像 {repo}")
-            base = git(repo, "rev-parse", "--verify", fix + "^1").decode().strip()
-            src = "more_itertools" if repo == "more-itertools" else "src"
-            changed = git(repo, "diff", "--name-only", base, fix, "--", src).decode().splitlines()
-            require(changed, "未找到上游实现变更")
+            base, changed = implementation_changes(row)
             folder = suite / key
             folder.mkdir()
             prepare(row, base, folder)
@@ -93,8 +118,10 @@ async def prepare_suite(out: Path = OUT, *, task_ids=TASKS):
             target = folder / "requirements_public"
             target.mkdir()
             shutil.copyfile(overlay / "test_requirements.py", target / "test_requirements.py")
+            if row["kind"] == "build":
+                shutil.copyfile(PUBLIC / "build_sdist.py", target / "conftest.py")
             items = json.loads((overlay / "requirements.json").read_text(encoding="utf8"))
-            mapping = CloseoutConfig(coverage=True, requirements=items).requirements
+            mapping = legacy_mapping(key, folder, items)
             # 所有组看到完全相同的文件，只有开启覆盖策略的组会自动展示和执行映射。
             meta_path = folder / "task.json"
             meta = json.loads(meta_path.read_text(encoding="utf8"))

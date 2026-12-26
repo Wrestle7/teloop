@@ -8,13 +8,21 @@ from pathlib import Path, PurePosixPath
 
 
 Changes = dict[str, tuple[bytes | None, bytes]]
+PRIVATE_NAMES = frozenset({".git", ".env", ".private", "hidden_tests", ".tmp_sandbox"})
+PRIVATE_ROOTS = frozenset({"runs", "traces", ".agent_harness"})
+
+
+def private_component(name: str, *, root: bool) -> bool:
+    name = name.lower()
+    return (name in PRIVATE_NAMES or (name.startswith(".env.") and name != ".env.example")
+            or (root and name in PRIVATE_ROOTS))
 
 
 def checked_path(root: Path, rel: str) -> Path:
     parts = PurePosixPath(rel).parts
     if (not parts or rel != "/".join(parts) or "\\" in rel or ":" in rel
-            or any(p.lower() in {"..", ".", ".git", ".env", "hidden_tests", ".tmp_sandbox"}
-                   or p.lower().startswith(".env.") or p.rstrip(" .") != p for p in parts)):
+            or any(p in {"..", "."} or private_component(p, root=i == 0)
+                   or p.rstrip(" .") != p for i, p in enumerate(parts))):
         raise ValueError(f"不可交付的路径 {rel!r}")
     target = root.joinpath(*parts)
     if target.resolve() != target or not target.is_relative_to(root):
@@ -33,7 +41,23 @@ def _digest(data: bytes | None) -> str | None:
     return None if data is None else hashlib.sha256(data).hexdigest()
 
 
-def inspect_patch(repo: Path, patch: Path, *, write: bool = False) -> list[str]:
+def change_hashes(changes: Changes) -> dict[str, dict[str, str | None]]:
+    return {
+        name: {"before": _digest(before), "after": _digest(after)}
+        for name, (before, after) in changes.items() if before != after
+    }
+
+
+def manifest_digest(value: dict) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def candidate_id(baseline_digest: str, changes_digest: str) -> str:
+    return manifest_digest({"baseline": baseline_digest, "changes": changes_digest})
+
+
+def inspect_patch(repo: Path, patch: Path, *, write: bool = False,
+                  expected_candidate_digest: str | None = None) -> list[str]:
     """只接受本工具生成的补丁，对整组文件先校验基线，再显式应用。"""
     root = repo.resolve(strict=True)
     if not root.is_dir():
@@ -45,6 +69,20 @@ def inspect_patch(repo: Path, patch: Path, *, write: bool = False) -> list[str]:
     files = meta.get("files")
     if not isinstance(files, dict) or not files:
         raise ValueError("缺少补丁文件清单")
+    if {"baseline_digest", "changes_digest", "candidate_digest"}.intersection(meta):
+        baseline = meta.get("baseline_digest")
+        if not isinstance(baseline, str) or not re.fullmatch("[0-9a-f]{64}", baseline):
+            raise ValueError("候选基线摘要无效")
+        net = manifest_digest(files)
+        if meta.get("changes_digest") != net or meta.get("candidate_digest") != candidate_id(baseline, net):
+            raise ValueError("候选摘要与补丁变更清单不一致")
+    if expected_candidate_digest is not None:
+        from agent_harness.sandbox.candidate import tree_hashes
+
+        if meta.get("candidate_digest") != expected_candidate_digest:
+            raise ValueError("评测记录与补丁候选摘要不一致")
+        if manifest_digest(tree_hashes(root, source=True)) != meta["baseline_digest"]:
+            raise ValueError("回放仓库与候选基线不一致")
     for rel, item in files.items():
         if (not isinstance(item, dict) or set(item) != {"before", "after"}
                 or not re.fullmatch("[0-9a-f]{64}", str(item["after"]))):
@@ -89,7 +127,7 @@ def inspect_patch(repo: Path, patch: Path, *, write: bool = False) -> list[str]:
     return paths
 
 
-def export_patch(changes: Changes, dest: Path) -> Path | None:
+def export_patch(changes: Changes, dest: Path, *, baseline_digest: str | None = None) -> Path | None:
     """以本次运行首次编辑前的字节为基准，只导出工具实际修改的文件。"""
     changes = {rel: pair for rel, pair in changes.items() if pair[0] != pair[1]}
     if not changes:
@@ -119,10 +157,14 @@ def export_patch(changes: Changes, dest: Path) -> Path | None:
         subprocess.run([*git, "apply", "--check", "-"], input=diff.stdout, cwd=old,
                        env=env, check=True, capture_output=True, timeout=20)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        manifest = {"version": 1, "sha256": _digest(diff.stdout), "files": {
-            name: {"before": _digest(before), "after": _digest(after)}
-            for name, (before, after) in changes.items()
-        }}
+        files = change_hashes(changes)
+        manifest = {"version": 1, "sha256": _digest(diff.stdout), "files": files}
+        if baseline_digest is not None:
+            if not re.fullmatch("[0-9a-f]{64}", baseline_digest):
+                raise ValueError("候选基线摘要无效")
+            net = manifest_digest(files)
+            manifest.update(baseline_digest=baseline_digest, changes_digest=net,
+                            candidate_digest=candidate_id(baseline_digest, net))
         sidecar = Path(str(dest) + ".json")
         with sidecar.open("x", encoding="utf8") as info:
             try:

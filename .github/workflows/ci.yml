@@ -68,6 +68,7 @@ jobs:
           PYTHONPATH=src python -m scripts.coverage_analysis --check benchmarks_real/results/20261215-coverage/results.json
           PYTHONPATH=src python -m scripts.coverage_analysis --check benchmarks_real/results/20261215-coverage/history.json
           PYTHONPATH=src python -m scripts.coverage_analysis --check benchmarks_real/results/20261215-coverage/qwen.json
+          PYTHONPATH=src python -m scripts.frozen_suite --check
       - name: Verify upstream task baselines and reference fixes
         if: github.event_name == 'workflow_dispatch' && inputs.validate_upstream
         run: python scripts/real_suite.py --sandbox docker

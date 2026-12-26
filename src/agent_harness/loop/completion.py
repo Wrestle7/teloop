@@ -58,8 +58,10 @@ class CompletionController:
             previous = s.last_edit
             s.invalidate(step)
             s.last_edit = previous
+            if self.box is not None:
+                s.net_files = sum(before != after for before, after in self.box.changes.values())
             self._pending(step)
-            self._event(step, "revision_changed", tool=call.name)
+            self._event(step, "revision_changed", tool=call.name, net_files=s.net_files)
         elif call.name == "run_pytest" and result.exit_code is not None:
             s.self_test_ms += result.duration_ms
             args = json.loads(call.arguments_raw)
@@ -78,34 +80,56 @@ class CompletionController:
     async def verify_public(self, step: int, purpose: str) -> VerificationResult:
         if self.verifier is None:
             raise ValueError("未绑定验收器")
+        s = self.state
+        if not s.public_denied:
+            permission = await self.policy.authorize(
+                "run_pytest", PermissionLevel.HIGH_RISK,
+                {"target": ".", "purpose": purpose, "revision": s.revision,
+                 "timeout_retries": 1, "dependency_baseline": True, "original_tests": True},
+            )
+            s.public_denied = not permission.allowed
+        if s.public_denied:
+            self._event(step, "review_skipped", purpose=purpose, reason="permission_denied")
+            return VerificationResult(
+                passed=False, reason="permission_denied", output="未获授权执行独立公开验收，当前版本尚未验证。",
+            )
         started = perf_counter()
         ver = await self.verifier.verify()
         elapsed = round((perf_counter() - started) * 1000, 3)
-        s = self.state
         s.verifier_ms += elapsed
-        s.public_runs += 1
-        s.proactive_runs += int(purpose == "proactive")
+        ran = ver.attempts > 0 or ver.exit_code is not None
+        s.public_runs += int(ran)
+        s.proactive_runs += int(ran and purpose == "proactive")
+        s.candidate_digest = ver.candidate_digest
+        if ver.reason in {"candidate_drift", "test_tampered"}:
+            s.revoke_evidence(ver.reason, ver.tampered_files)
         s.observe_public(ver.passed, step)
-        self._event(step, "public_check", purpose=purpose, passed=ver.passed,
-                    reason=ver.reason, duration_ms=elapsed)
+        self._event(step, "public_check", purpose=purpose, ran=ran, duration_ms=elapsed,
+                    **ver.model_dump(mode="json", exclude={"output"}))
         return ver
 
     async def cover(self, step: int) -> None:
         s = self.state
-        if not self.items or s.checked:
+        if not self.items or s.public_denied:
             return
         if any(r.tests for r in self.items):
             assert self.box is not None
             started = perf_counter()
-            evidence, ran = await verify_requirements(self.box, self.items, s.revision, step,
-                                                       self.policy, self.config.tool_timeout_sec)
+            evidence, ran = await verify_requirements(
+                self.box, self.items, s.revision, step, self.policy, self.config.tool_timeout_sec,
+                previous=s.evidence, expected_digest=s.candidate_digest,
+            )
             elapsed = round((perf_counter() - started) * 1000, 3)
-            s.evidence = evidence
             s.coverage_runs += int(ran)
             s.verifier_ms += elapsed
+            if not ran and evidence == s.evidence:
+                return
+            s.evidence = evidence
         else:
+            if s.checked:
+                return
             ran, elapsed = False, 0.0
-        s.checked = True
+        s.checked = all(e.status != "pending" and e.revision == s.revision for e in s.evidence.values())
         self._event(step, "coverage_check", ran=ran, duration_ms=elapsed,
                     evidence={k: e.model_dump(mode="json") for k, e in s.evidence.items()})
 
@@ -117,7 +141,13 @@ class CompletionController:
         for item in self.items:
             evidence = s.evidence[item.id]
             node = "、".join(item.tests) if item.tests else "需人工核对"
-            lines.append(f"{item.id} {item.text}  [{evidence.status} / {evidence.reason}] {node}")
+            scope = ""
+            for check in evidence.checks:
+                if check.reason == "observed_only":
+                    scope += f" {check.node} 只确认实际执行的 {len(check.observed)} 个实例，预期范围未冻结。"
+                elif check.reason in {"missing_instance", "duplicate_instance", "unexpected_instance"}:
+                    scope += f" {check.node} 预期 {len(check.expected)} 个实例，实际记录 {len(check.observed)} 个。"
+            lines.append(f"{item.id} {item.text}  [{evidence.status} / {evidence.reason}] {node}{scope}")
         return "\n".join(lines)
 
     async def after_tools(self, step: int) -> str:
@@ -133,20 +163,17 @@ class CompletionController:
         if not (s.last_edit and s.targeted_ok):
             return ""
         if s.review_done:
-            if self.options.coverage and s.public is True and not s.checked:
+            if self.options.coverage and s.public is True and any(e.status == "pending" for e in s.evidence.values()):
                 await self.cover(step)
             return ""
         s.review_done = True
         if self.options.hint and s.public is not True:
-            permission = await self.policy.authorize("run_pytest", PermissionLevel.HIGH_RISK,
-                                                     {"target": ".", "purpose": "proactive"})
-            if permission.allowed:
-                ver = await self.verify_public(step, "proactive")
-                if not ver.passed:
-                    self._event(step, "review_feedback", reason=ver.reason)
-                    return "局部自测通过，但默认公开验收未通过。请修复以下失败。\n" + ver.output[-1000:]
-            else:
-                self._event(step, "review_skipped", reason="permission_denied")
+            ver = await self.verify_public(step, "proactive")
+            if not ver.passed:
+                self._event(step, "review_feedback", reason=ver.reason)
+                if ver.reason in {"permission_denied", "pytest_environment", "pytest_timeout"}:
+                    return "独立验收受阻，不能判定实现正确性。\n" + ver.output[-1000:]
+                return "局部自测通过，但默认公开验收未通过。请修复以下失败。\n" + ver.output[-1000:]
         if self.options.coverage:
             await self.cover(step)
         return ""
@@ -184,22 +211,35 @@ class CompletionController:
         return "\n".join(hints)
 
     def _record_final(self, ver: VerificationResult) -> None:
-        self.state.final_public, self.state.final_reason = ver.passed, ver.reason
+        self.state.final_public = None if ver.reason == "permission_denied" else ver.passed
+        self.state.final_reason = ver.reason
         self.state.tampered_files = list(ver.tampered_files)
 
     async def check_at_limit(self, step: int) -> None:
         """额度耗尽时只记录代码结论，绝不把耗尽或循环保护重标为正常交付。"""
-        permission = await self.policy.authorize("run_pytest", PermissionLevel.HIGH_RISK,
-                                                 {"target": ".", "purpose": "limit"})
-        if not permission.allowed:
-            self._event(step, "review_skipped", reason="permission_denied")
-            return
-        ver = await self.verify_public(step, "limit")
+        await self._verify_final(step, "limit")
+
+    async def _verify_final(self, step: int, purpose: str) -> VerificationResult:
+        ver = await self.verify_public(step, purpose)
+        self.state.final_purpose = purpose
         self._record_final(ver)
-        if ver.passed:
-            await self.cover(step)
-            if any(e.reason == "test_tampered" for e in self.state.evidence.values()):
-                self._record_final(VerificationResult(passed=False, reason="test_tampered"))
+        if not ver.passed:
+            return ver
+        await self.cover(step)
+        if not self.state.gaps:
+            return ver
+        checks = [check for e in self.state.evidence.values() for check in e.checks]
+        reason = self.state.acceptance_reason
+        if reason not in {"test_tampered", "candidate_drift", "permission_denied", "pytest_environment", "pytest_timeout"}:
+            reason = "requirement_failed"
+        rejected = ver.model_copy(update={
+            "passed": False, "reason": reason,
+            "tampered_files": sorted({path for check in checks for path in check.tampered_files}),
+            "output": "默认公开检查已过，仍有显式验收条件缺少通过证据。\n" + self.board(),
+        })
+        if reason in {"test_tampered", "candidate_drift"}:
+            self._record_final(rejected)
+        return rejected
 
     def invalid_answer(self, step: int, response: LLMResponse, budget: BudgetState) -> str | None:
         """无正文的合法工具轮照常执行。无效答复计入协议重试，不能消耗交卷次数。"""
@@ -223,17 +263,7 @@ class CompletionController:
     async def submit(self, step: int) -> VerificationResult:
         s = self.state
         s.submissions += 1
-        ver = await self.verify_public(step, "submission")
-        self._record_final(ver)
-        if ver.passed:
-            await self.cover(step)
-            if s.gaps:
-                reason = "test_tampered" if any(e.reason == "test_tampered" for e in s.evidence.values()) \
-                    else "requirement_failed"
-                ver = VerificationResult(passed=False, reason=reason,
-                                         output="公开检查已过，仍有未通过的显式验收条件。\n" + self.board())
-                if reason == "test_tampered":
-                    self._record_final(ver)
+        ver = await self._verify_final(step, "submission")
         if not ver.passed:
             s.rejected += 1
         return ver

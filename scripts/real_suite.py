@@ -22,6 +22,7 @@ from agent_harness.sandbox.patch import inspect_patch
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "benchmarks_real"
 CACHE = ROOT / "runs" / "real"
+STRESS_EXCLUSION = "\n    -m 'not stress'\nmarkers =\n    stress: upstream stress tests\n"
 REPOS = {
     "click": "pallets/click",
     "packaging": "pypa/packaging",
@@ -85,6 +86,10 @@ def backend(repo: str, destination: Path) -> None:
     shutil.copyfile(wheel, destination / wheel.name)
 
 
+def task_prompt(row: dict) -> str:
+    return row["prompt"] + " 请定位并修改实现，运行默认 pytest 验收，不得修改测试或验收配置。"
+
+
 def prepare(row: dict, base: str, folder: Path) -> None:
     repo, key = row["repo"], row["id"]
     unpack(repo, base, folder)
@@ -109,14 +114,15 @@ def prepare(row: dict, base: str, folder: Path) -> None:
         options = tool.get("pytest", {}).get("ini_options", {})
         if options.get("addopts") == "-m 'not stress'":
             with (folder / "pytest.ini").open("a", encoding="utf8") as f:
-                f.write("\n    -m 'not stress'\nmarkers =\n    stress: upstream stress tests\n")
+                f.write(STRESS_EXCLUSION)
     meta = dict(task_id=key, title=row["title"], bug_type=row["kind"],
                 difficulty="hard" if row["kind"] in ("refactor", "integration") else "medium",
-                prompt=row["prompt"] + " 请定位并修改实现，运行默认 pytest 验收，不得修改测试或验收配置。")
+                prompt=task_prompt(row))
     (folder / "task.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf8")
 
 
-async def validate(row: dict, suite: Path, mode: str) -> dict:
+def implementation_changes(row: dict) -> tuple[str, list[str]]:
+    """比较第一父提交，仅选择本题允许替换的实现或发布配置。"""
     key, repo, fix = row["id"], row["repo"], row["commit"]
     base = git(repo, "rev-parse", "--verify", fix + "^1").decode().strip()
     paths = ["pyproject.toml"] if row["kind"] == "build" else [
@@ -124,6 +130,12 @@ async def validate(row: dict, suite: Path, mode: str) -> dict:
     changed = git(repo, "diff", "--name-only", base, fix, "--", *paths).decode().splitlines()
     if not changed:
         raise ValueError(f"{key} 没有实现变更")
+    return base, changed
+
+
+async def validate(row: dict, suite: Path, mode: str) -> dict:
+    key, repo, fix = row["id"], row["repo"], row["commit"]
+    base, changed = implementation_changes(row)
     folder = suite / key
     prepare(row, base, folder)
     # 只将上游实现变更放进第二份隔离副本，两个版本的测试、文档及任务描述完全一致。
@@ -169,10 +181,10 @@ async def replay(suite: Path, run: Path, *, legacy_patches: bool = False, timeou
         with SandboxWorkspace(source, mode="docker") as box:
             verifier = PytestCompletionVerifier(box, timeout_sec=timeout_sec)
             if Path(str(patch) + ".json").exists():
-                inspect_patch(box.root, patch, write=True)
+                inspect_patch(box.root, patch, write=True, expected_candidate_digest=trial.candidate_digest)
             else:
                 # 兼容第一版历史试次。新批次必须有基线文件清单。
-                if (run / "study.json").exists() and not legacy_patches:
+                if trial.candidate_digest or ((run / "study.json").exists() and not legacy_patches):
                     raise ValueError(f"{trial.run_id} 缺失补丁清单")
                 env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(box.root.parent))
                 for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
@@ -187,7 +199,7 @@ async def replay(suite: Path, run: Path, *, legacy_patches: bool = False, timeou
             same = (public.passed, hidden, reason) == (
                 trial.public_passed, trial.hidden_passed, trial.verifier_reason)
             results.append(dict(run_id=trial.run_id, public=public.passed, hidden=hidden,
-                                reason=reason, same=same))
+                                candidate_digest=trial.candidate_digest, reason=reason, same=same))
             print(trial.task_id, reason, "一致" if same else "不一致", flush=True)
             if hidden is False and reason != "hidden_tests_timeout":
                 detail = await box.run_pytest(["-q", "--tb=short", "hidden_tests"], timeout_sec=timeout_sec)

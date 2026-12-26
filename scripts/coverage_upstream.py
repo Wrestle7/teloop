@@ -19,7 +19,7 @@ from scripts.closeout_study import fingerprint
 from scripts.closeout_suite import load_tasks
 from scripts.coverage_pair import OUT, TASKS
 from scripts.paid_probe import rows
-from scripts.real_suite import DATA, git, unpack
+from scripts.real_suite import DATA, implementation_changes, unpack
 from scripts.study_report import require, write_json
 
 WHEEL = OUT / "deps/pretend-1.0.9-py2.py3-none-any.whl"
@@ -37,9 +37,8 @@ CASES = {
 def prepare(box, root, trial, case, row, base):
     """仅更换当前临时副本的实现。基础版本、参考修复与两个终稿使用同一批原仓库测试。"""
     if case == "reference":
-        src = "more_itertools" if row["repo"] == "more-itertools" else "src"
-        files = git(row["repo"], "diff", "--name-only", base, row["commit"], "--", src).decode().splitlines()
-        require(files, "参考变更为空")
+        parent, files = implementation_changes(row)
+        require(base == parent, "原题版本与上游第一父提交不一致")
         unpack(row["repo"], row["commit"], box.root, *files)
     if not trial:
         return None

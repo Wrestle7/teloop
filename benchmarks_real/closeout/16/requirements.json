@@ -1,0 +1,5 @@
+[
+  {"id":"current","text":"源码包中的 CHANGES.md 与仓库现行内容相同","tests":["requirements_public/test_requirements.py::test_current"]},
+  {"id":"retired","text":"旧更新日志文件名不再由打包规则引用，包内没有旧文件","tests":["requirements_public/test_requirements.py::test_retired"]},
+  {"id":"compatibility","text":"保留文档、测试和依赖锁文件原始内容","tests":["requirements_public/test_requirements.py::test_preserved"]}
+]

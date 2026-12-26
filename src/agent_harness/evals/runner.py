@@ -30,8 +30,11 @@ from agent_harness.closeout import CloseoutConfig, CloseoutState, Requirement
 from agent_harness.config import AgentConfig
 from agent_harness.loop import LLMClient
 from agent_harness.runtime import RunSpec, open_run, validated_config
-from agent_harness.sandbox import SandboxWorkspace, run_subprocess_in_sandbox
+from agent_harness.sandbox import CommandResult, SandboxWorkspace, run_subprocess_in_sandbox
+from agent_harness.sandbox.candidate import Candidate, CandidateDrift, freeze_candidate, tree_hashes
+from agent_harness.sandbox.patch import manifest_digest
 from agent_harness.schemas import StopReason
+from agent_harness.tools.permissions import PermissionLevel
 
 
 DifficultyLevel = Literal["easy", "medium", "hard"]
@@ -84,6 +87,10 @@ class TrialResult(BaseModel):
     trace_path: str | None = None
     patch_path: str | None = None
     patch_error: str | None = None
+    candidate_digest: str | None = None
+    baseline_digest: str | None = None
+    changes_digest: str | None = None
+    hidden_digest: str | None = None
     error: str | None = None
     closeout: CloseoutState | None = None
     hidden_ms: float = Field(default=0, ge=0)
@@ -275,12 +282,28 @@ async def run_hidden_tests_holdout(
     *,
     timeout_sec: float = 30.0,
     sandbox: SandboxWorkspace | None = None,
+    candidate: Candidate | None = None,
+    hidden_digest: str | None = None,
 ) -> tuple[bool | None, str]:
     """SWE-bench 风格二阶段隐藏终审：在公开测试通过后，外部注入 hidden_tests/ 并独立运行 pytest。"""
     hidden_src = source_repo / "hidden_tests"
     if not hidden_src.exists() or not hidden_src.is_dir():
+        if hidden_digest is not None:
+            return False, "hidden_tests_drift"
         return None, "no_hidden_tests"
 
+    if candidate is None and sandbox is not None and sandbox.baseline is not None:
+        candidate = freeze_candidate(sandbox)
+    if candidate is not None:
+        try:
+            with candidate.workspace(hidden_root=hidden_src, hidden_digest=hidden_digest) as clean:
+                res = await clean.run_pytest(["-q", "hidden_tests"], timeout_sec=timeout_sec)
+        except CandidateDrift:
+            # 评测记录只披露终验完整性异常，隐藏测试的文件名和输出均不进入模型侧。
+            return False, "hidden_tests_drift"
+        return _hidden_result(res)
+
+    # 旧版独立脚本传入的已准备目录仍使用原有注入方式。
     hidden_dst = sandbox_root / "hidden_tests"
     if hidden_dst.exists():
         shutil.rmtree(hidden_dst, ignore_errors=True)
@@ -294,6 +317,10 @@ async def run_hidden_tests_holdout(
             cwd=sandbox_root,
             timeout_sec=timeout_sec,
         )
+    return _hidden_result(res)
+
+
+def _hidden_result(res: CommandResult) -> tuple[bool, str]:
     if res.timed_out:
         return False, "hidden_tests_timeout"
     if res.exit_code == 0:
@@ -331,6 +358,8 @@ async def run_single_trial(
     try:
         spec = build_trial_spec(config=config, task=task, run_id=run_id, use_mcp=use_mcp)
         config = spec.config
+        hidden_root = task.repo_path / "hidden_tests"
+        hidden_digest = manifest_digest(tree_hashes(hidden_root, source=True)) if hidden_root.is_dir() else None
         async with open_run(spec, llm_factory=llm_factory) as session:
             outcome = await session.run()
             summary = outcome.summary
@@ -338,32 +367,62 @@ async def run_single_trial(
                 raise RuntimeError("运行结束后没有生成摘要")
             state = summary.closeout
             # 复用当前版本的独立公开终检；未做过时即使模型耗尽预算也要补验。
-            if state is not None and state.final_public is not None:
+            if session.candidate is None:
+                public_passed = False
+                ver_reason = outcome.verification.reason or "candidate_drift"
+                tampered = state.tampered_files if state else []
+            elif state is not None and state.public_denied:
+                public_passed, ver_reason, tampered = False, "permission_denied", []
+            elif (state is not None and state.final_public is not None
+                  and state.candidate_digest == outcome.candidate_digest):
                 public_passed = state.final_public
                 ver_reason = state.final_reason or "pytest_error"
                 tampered = state.tampered_files
             else:
                 before = time.perf_counter()
-                final_ver = await session.verifier.verify()
-                public_passed = final_ver.passed
-                ver_reason = final_ver.reason
-                tampered = final_ver.tampered_files
+                permission = await session.policy.authorize(
+                    "run_pytest", PermissionLevel.HIGH_RISK,
+                    {"target": ".", "purpose": "eval_public", "revision": state.revision if state else 0,
+                     "timeout_retries": 1, "dependency_baseline": True, "original_tests": True},
+                )
+                if permission.allowed:
+                    final_ver = await session.verifier.verify()
+                    public_passed = final_ver.passed
+                    ver_reason = final_ver.reason
+                    tampered = final_ver.tampered_files
+                    if public_passed and final_ver.candidate_digest != outcome.candidate_digest:
+                        public_passed, ver_reason = False, "candidate_drift"
+                    if state is not None:
+                        state.public_runs += int(final_ver.attempts > 0)
+                        state.candidate_digest = final_ver.candidate_digest
+                else:
+                    public_passed, ver_reason, tampered = False, "permission_denied", []
+                    if state is not None:
+                        state.public_denied = True
                 if state is not None:
                     state.verifier_ms += (time.perf_counter() - before) * 1000
-                    state.public_runs += 1
                     state.final_public, state.final_reason = public_passed, ver_reason
                     state.tampered_files = tampered
+                    if ver_reason in {"candidate_drift", "test_tampered", "invalid_test_config"}:
+                        state.revoke_evidence(ver_reason, tampered)
 
             # 模型和 MCP 已随 run() 结束关闭，先导出补丁，再由评测器注入隐藏测试。
             await session.export(outcome)
             hidden_passed: bool | None = None
             hidden_ms = 0.0
-            if public_passed:
+            if public_passed and hidden_digest is not None:
                 before = time.perf_counter()
-                hidden_passed, hidden_reason = await run_hidden_tests_holdout(
-                    task.repo_path, session.sandbox.root, timeout_sec=config.tool_timeout_sec,
-                    sandbox=session.sandbox,
+                permission = await session.policy.authorize(
+                    "run_pytest", PermissionLevel.HIGH_RISK,
+                    {"target": "hidden_tests", "purpose": "eval_hidden", "revision": state.revision if state else 0},
                 )
+                if permission.allowed:
+                    hidden_passed, hidden_reason = await run_hidden_tests_holdout(
+                        task.repo_path, session.sandbox.root, timeout_sec=config.tool_timeout_sec,
+                        candidate=session.candidate, hidden_digest=hidden_digest,
+                    )
+                else:
+                    hidden_passed, hidden_reason = False, "hidden_tests_denied"
                 if hidden_passed is not None:
                     hidden_ms = round((time.perf_counter() - before) * 1000, 3)
                     ver_reason = hidden_reason
@@ -396,6 +455,10 @@ async def run_single_trial(
             trace_path=summary.trace_path,
             patch_path=str(outcome.patch) if outcome.patch else None,
             patch_error=outcome.patch_error,
+            candidate_digest=outcome.candidate_digest,
+            baseline_digest=outcome.baseline_digest,
+            changes_digest=outcome.changes_digest,
+            hidden_digest=hidden_digest,
             error=summary.final_answer if summary.stop_reason == StopReason.ERROR else None,
         )
     except Exception as exc:  # noqa: BLE001 - 单试次故障隔离，不中断整批评测

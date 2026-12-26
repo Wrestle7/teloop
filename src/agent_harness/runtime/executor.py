@@ -20,6 +20,7 @@ from agent_harness.memory import ConflictPolicy, LightweightMemoryManager, Memor
 from agent_harness.plan import PlanState, create_plan_tool
 from agent_harness.runtime.spec import RunSpec
 from agent_harness.sandbox import SandboxWorkspace
+from agent_harness.sandbox.candidate import Candidate, CandidateDrift, freeze_candidate
 from agent_harness.sandbox.patch import export_patch
 from agent_harness.schemas import RunSummary, StopReason
 from agent_harness.tools import (
@@ -70,7 +71,7 @@ def _checked(passed: bool | None, reason: str) -> CheckState:
         return CheckState.DENIED
     if "timeout" in reason:
         return CheckState.TIMEOUT
-    if "error" in reason:
+    if "error" in reason or reason == "pytest_environment":
         return CheckState.ERROR
     return CheckState.FAILED if passed is False else CheckState.NOT_RUN
 
@@ -94,6 +95,9 @@ class RunOutcome:
     artifact: ArtifactState = ArtifactState.NO_CHANGES
     patch: Path | None = None
     patch_error: str | None = None
+    candidate_digest: str | None = None
+    baseline_digest: str | None = None
+    changes_digest: str | None = None
 
     @property
     def stop_reason(self) -> StopReason | None:
@@ -123,6 +127,7 @@ class RunSession:
     plan_state: PlanState | None
     memory_bundle: MemoryBundle | None = field(repr=False)
     loop: AgentLoop | None = None
+    candidate: Candidate | None = field(default=None, repr=False)
     outcome: RunOutcome = field(default_factory=RunOutcome)
     _resources: AsyncExitStack = field(repr=False)
     _llm_factory: LLMFactory = field(repr=False)
@@ -154,6 +159,7 @@ class RunSession:
                     config=self.spec.config, llm=llm, registry=self.registry, permission_policy=self.policy,
                     verifier=self.verifier, plan_state=self.plan_state, memory_bundle=self.memory_bundle,
                     on_event=self._on_event, checkpoint=checkpoint, runtime_config=self.effective_config,
+                    verify_at_limit=self.spec.source == "managed",
                 )
                 out.summary = await self.loop.run(self.spec.task, run_id=self.spec.run_id)
             finally:
@@ -161,12 +167,27 @@ class RunSession:
                 await self._resources.aclose()
             out.control = ControlState.FINALIZING
             state = out.summary.closeout
+            try:
+                candidate = freeze_candidate(self.sandbox)
+                if state and state.candidate_digest and state.candidate_digest != candidate.digest:
+                    raise CandidateDrift(list(candidate.changes), "candidate_drift")
+            except CandidateDrift as exc:
+                out.artifact = ArtifactState.CONFLICT
+                out.patch_error = str(exc)
+                if state is not None:
+                    state.revoke_evidence(exc.reason, exc.files)
+                out.record_verification(public=False, hidden=None, reason=exc.reason)
+            else:
+                self.candidate = candidate
+                out.candidate_digest = candidate.digest
+                out.baseline_digest = candidate.baseline_digest
+                out.changes_digest = candidate.changes_digest
+                if candidate.changes:
+                    out.artifact = ArtifactState.PENDING
             if state is not None:
                 out.record_verification(public=state.final_public, hidden=None, reason=state.final_reason or "")
             if self.spec.source == "eval":
                 out.verification.hidden = CheckState.NOT_RUN
-            if any(before != after for before, after in self.sandbox.changes.values()):
-                out.artifact = ArtifactState.PENDING
             if self.spec.source == "cli" and (
                 self.spec.out_patch is not None or self.spec.show_diff or self.spec.development
             ):
@@ -184,13 +205,18 @@ class RunSession:
         """导出当前会话的净变化，交付错误与模型停止原因分别记录。"""
         if self._closed or outcome is not self.outcome or outcome.summary is None:
             raise RuntimeError("只能导出本次运行产生的候选版本")
-        if outcome.artifact in {ArtifactState.READY, ArtifactState.NO_CHANGES}:
+        if outcome.artifact in {ArtifactState.READY, ArtifactState.NO_CHANGES, ArtifactState.CONFLICT}:
             return
+        candidate = self.candidate
+        if candidate is None or candidate.digest != outcome.candidate_digest:
+            raise RuntimeError("当前交付对象与运行结束时的候选版本不一致")
         destination = self.spec.out_patch or (
             self.spec.config.trace_dir / "patches" / f"{outcome.summary.run_id}.patch"
         )
         try:
-            outcome.patch = await asyncio.to_thread(export_patch, self.sandbox.changes.copy(), destination)
+            outcome.patch = await asyncio.to_thread(
+                export_patch, dict(candidate.changes), destination, baseline_digest=candidate.baseline_digest,
+            )
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
             outcome.artifact = ArtifactState.FAILED
             outcome.patch_error = str(exc)
@@ -223,6 +249,7 @@ async def open_run(
     """共享沙盒和验收器，按打开的逆序释放部分初始化或中途取消的资源。"""
     cfg = spec.config
     with SandboxWorkspace(spec.repo, mode=cfg.sandbox_mode.value, docker_image=cfg.docker_image) as box:
+        box.freeze_baseline(development=spec.development)
         if on_sandbox_created is not None:
             on_sandbox_created(box.root)
         policy = _policy(spec, box, policy_factory)

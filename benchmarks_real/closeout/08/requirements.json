@@ -1,0 +1,6 @@
+[
+  {"id":"marker","text":"两种引号内的反斜杠转义均由 Marker 拒绝","tests":["requirements_public/test_requirements.py::test_marker"]},
+  {"id":"requirement","text":"带有此类环境标记的依赖抛出 InvalidRequirement","tests":["requirements_public/test_requirements.py::test_requirement"]},
+  {"id":"metadata","text":"延迟验证的元数据在写出 Requires-Dist 时给出对应领域错误","tests":["requirements_public/test_requirements.py::test_metadata"]},
+  {"id":"valid","text":"普通单引号和双引号在三个入口保持可用","tests":["requirements_public/test_requirements.py::test_valid_quotes"]}
+]

@@ -1,0 +1,7 @@
+[
+  {"id":"materials","text":"源码包包含测试、文档源文件和开发依赖清单","tests":["requirements_public/test_requirements.py::test_materials"]},
+  {"id":"helpers","text":"构建辅助文件 Makefile、MANIFEST.in、setup.cfg 和 tox.ini 均可从源码包取出","tests":["requirements_public/test_requirements.py::test_helpers"]},
+  {"id":"ci","text":"保留项目的 CI 工作流和文档构建配置","tests":["requirements_public/test_requirements.py::test_ci"]},
+  {"id":"exclude","text":"已生成的文档不能进入源码包","tests":["requirements_public/test_requirements.py::test_no_built_docs"]},
+  {"id":"compatibility","text":"原包实现、项目元数据和许可证仍然存在","tests":["requirements_public/test_requirements.py::test_package"]}
+]

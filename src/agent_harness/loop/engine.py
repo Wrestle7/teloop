@@ -246,6 +246,7 @@ class AgentLoop:
         system_prompt: str = DEFAULT_SYSTEM_PROMPT,
         checkpoint: Checkpoint | None = None,
         runtime_config: Callable[[], dict[str, Any]] | None = None,
+        verify_at_limit: bool = False,
     ) -> None:
         self.config = config
         self.llm = llm
@@ -273,6 +274,7 @@ class AgentLoop:
         self.system_prompt = system_prompt
         self.checkpoint = checkpoint
         self.runtime_config = runtime_config
+        self.verify_at_limit = verify_at_limit
 
     async def run(self, task: str, *, run_id: str | None = None) -> RunSummary:
         """执行单次任务直到进入显式终态 StopReason，并完整落盘 JSONL Trace（支持外部取消落盘）。"""
@@ -640,6 +642,7 @@ class AgentLoop:
                     payload={
                         "passed": ver.passed,
                         "reason": ver.reason,
+                        "candidate_digest": ver.candidate_digest,
                         "tampered_files": ver.tampered_files,
                         "exit_code": ver.exit_code,
                         "output_preview": ver.output[:500],
@@ -653,14 +656,16 @@ class AgentLoop:
                     stop_reason = StopReason.COMPLETED
                     break
 
-                if ver.reason == "test_tampered":
+                if ver.reason in {
+                    "test_tampered", "candidate_drift", "permission_denied", "pytest_environment", "pytest_timeout",
+                }:
                     stop_reason = StopReason.VERIFIER_FAILED
                     final_answer = ver.output
                     trace.write_event(
                         step=step,
                         event_type="guardrail_triggered",
                         payload={
-                            "reason": "test_tampered",
+                            "reason": ver.reason,
                             "tampered_files": ver.tampered_files,
                         },
                     )
@@ -998,7 +1003,8 @@ class AgentLoop:
                 payload={"reason": StopReason.MAX_STEPS.value, "steps_used": budget.steps_used},
             )
 
-        if self.config.closeout.enabled and completion.state.final_public is None and stop_reason in {
+        at_limit = self.verify_at_limit and bool(completion.state.net_files)
+        if (self.config.closeout.enabled or at_limit) and completion.state.final_public is None and stop_reason in {
             StopReason.MAX_STEPS, StopReason.MAX_COST, StopReason.LOOP_DETECTED, StopReason.VALIDATION_EXHAUSTED,
         }:
             await completion.check_at_limit(budget.steps_used)
@@ -1012,6 +1018,8 @@ class AgentLoop:
                 "budget": budget.model_dump(),
                 "final_answer_preview": final_answer[:300],
                 "closeout": completion.state.model_dump(mode="json"),
+                "accepted": completion.state.accepted,
+                "acceptance_reason": completion.state.acceptance_reason,
             },
         )
         return RunSummary(

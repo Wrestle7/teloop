@@ -1,0 +1,5 @@
+[
+  {"id":"constructor","text":"构造两个异常类的子类时均不触发其字符串转换","tests":["requirements_public/test_requirements.py::test_constructor"]},
+  {"id":"deferred","text":"读取 message 时才格式化参数，第二次读取沿用缓存","tests":["requirements_public/test_requirements.py::test_deferred"]},
+  {"id":"explicit","text":"显式消息、源文本、位置和普通展示互不覆盖","tests":["requirements_public/test_requirements.py::test_explicit"]}
+]
