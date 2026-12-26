@@ -41,6 +41,13 @@ jobs:
         run: python scripts/package_smoke.py
       - name: Install test and service dependencies
         run: python -m pip install -e '.[dev,service]'
+      - name: Verify blind-v1 and recompute historical pairings offline
+        shell: bash
+        run: |
+          set -eo pipefail
+          python -m scripts.blind_suite --check
+          python -m scripts.study_report frozen history |
+            python -c 'import json, sys; h = json.load(sys.stdin); print("Trials verified", h["verified"], "rows paired", h["included"])'
       - name: Run cross-platform tests without Docker or API keys
         run: python -m pytest -p no:cacheprovider -ra tests -k "not docker"
   tests:
@@ -68,7 +75,7 @@ jobs:
           PYTHONPATH=src python -m scripts.coverage_analysis --check benchmarks_real/results/20261215-coverage/results.json
           PYTHONPATH=src python -m scripts.coverage_analysis --check benchmarks_real/results/20261215-coverage/history.json
           PYTHONPATH=src python -m scripts.coverage_analysis --check benchmarks_real/results/20261215-coverage/qwen.json
-          PYTHONPATH=src python -m scripts.frozen_suite --check
+          PYTHONPATH=src python -m scripts.frozen_suite --check > /dev/null
       - name: Verify upstream task baselines and reference fixes
         if: github.event_name == 'workflow_dispatch' && inputs.validate_upstream
         run: python scripts/real_suite.py --sandbox docker

@@ -2,13 +2,24 @@
 
 > 基于原生 `Python 3.11 + Pydantic v2 + asyncio` 自研的 Coding Agent 执行框架与评测实验室（不依赖编排框架）。支持隔离沙盒与安全补丁交付、评测/开发双模式、断点续跑、上下文互补保留、收尾证据核对、真实开源仓库基准测试、stdio MCP 与 FastAPI SSE Web 控制台。
 
-[设计取舍与实验决策](docs/design_decisions.md) · [CLI 交付与续跑手册](docs/agent_workflow.md) · [20 题上游仓库实验报告](benchmarks_real/results/20261214/REPORT.md) · [停止条件与双模型探针](benchmarks_real/results/20261215/REPORT.md) · [收尾策略 24 趟对照](benchmarks_real/results/20261215-closeout/REPORT.md) · [首次编辑检查配对](benchmarks_real/results/20261215-coverage/REPORT.md)
+[运行、审批与交付手册](docs/agent_workflow.md) · [分阶段选型与实测](docs/decisions/README.md) · [故障验收与 Click 演示](docs/decisions/08-acceptance.md) · [设计取舍与实验决策](docs/design_decisions.md) · [20 题上游仓库实验报告](benchmarks_real/results/20261214/REPORT.md) · [停止条件与双模型探针](benchmarks_real/results/20261215/REPORT.md) · [收尾策略 24 趟对照](benchmarks_real/results/20261215-closeout/REPORT.md) · [首次编辑检查配对](benchmarks_real/results/20261215-coverage/REPORT.md)
+
+**先试同机托管。** 用 Python 3.11+ 在源码根目录安装并启动服务，另开一个终端配对。以下步骤不发起模型请求。
+
+```powershell
+python -m pip install ".[service]"
+teloop serve --managed --repo "ini=benchmarks/task_02_ini_parser" --provider deepseek --model deepseek-flash
+```
+
+在同一目录、同一 Python 环境的第二个终端运行 `teloop managed pair`，打开[本机控制台](http://127.0.0.1:8000)，输入一次性配对码。页面关闭后，托管任务仍由服务执行。创建任务前按[手册](docs/agent_workflow.md#6-同机托管与网页审批)核对仓库、沙盒和授权范围。模型密钥由服务进程读取，若刚补填 `DEEPSEEK_API_KEY`，先重启服务。只复算历史数据可直接看[第 5 节](#5-快速复现与离线核验)。
 
 ---
 
 ## 1. 一览：核心工程能力与真实开源仓库结果
 
-项目在 3 个真实开源 Python 仓库（`more-itertools`、`click`、`packaging`）上固定了 **20 个上游第一父提交**（10 道关联独立 Issue，10 道来自 PR，题面不提供源码路径；见 [SOURCES.md](benchmarks_real/SOURCES.md)），并与原有 20 道自建小型任务分开计分。全部统计均附带脱敏归档，可零密钥离线复算。
+以下结果来自历史实验。项目在 3 个真实开源 Python 仓库（`more-itertools`、`click`、`packaging`）上固定了 **20 个上游第一父提交**（10 道关联独立 Issue，10 道来自 PR，题面不提供源码路径，见 [SOURCES.md](benchmarks_real/SOURCES.md)），与原有 20 道自建小型任务分开计分。历史统计附带脱敏归档，可零密钥离线复算。
+
+本轮把这 20 题用于诊断，另从 5 个仓库冻结 [24 道确认题](docs/decisions/08-freeze.md)，单文件与跨文件各 12 题。新主指标要求正常交卷、非空补丁可从原始基线回放、公开检查、必验项和独立隐藏测试全部通过。参考修复和零发送预演只验证评测流程。尚无新批次的正式模型效果结论，双路调查和变更复核均需显式开启。
 
 ### 1.1 上下文互补保留对照（20 道真实开源仓库题，同版本 DeepSeek）
 
@@ -45,25 +56,32 @@
 ```mermaid
 flowchart LR
     subgraph Entry["1. 多入口接入"]
-        CLI["CLI: run / eval / apply-patch / serve"]
-        Web["FastAPI + SSE Web 控制台<br/>(基础交互运行 / 逐行 Diff / SQLite 历史)"]
-        Web -->|"POST SSE"| CLI
+        CLI["CLI · run / eval"]
+        Web["Web 控制台"]
+        Web -->|"v1 · 断连取消"| API["FastAPI + SSE"]
+        Web -->|"v2 · 配对后管理"| Service["托管服务<br/>SQLite · 审批 / 续跑 / 交付"]
+        Client["teloop managed"] --> Service
+        CLI --> Core["RunSpec / open_run"]
+        API --> Core
+        Service --> Core
     end
 
-    CLI --> SB["2. 隔离工作副本 + 模式隔离<br/>local / Docker(--network none --read-only)<br/>Eval(护测试) vs Dev(create_file / 限定命令)"]
-    SB --> PREP["3. 可选上下文增强(默认关)<br/>AST 符号图 / 只读探索 / Skills / 冲突屏蔽 Memory"]
+    Core --> SB["2. 隔离工作副本 + 模式隔离<br/>local / Docker(--network none --read-only)<br/>Eval(护测试) vs Dev(create_file / 限定命令)"]
+    SB --> PREP["3. 上下文与可选调查<br/>项目规则和经验 / AST 图 / 单助手或双路只读 / Skills"]
     PREP --> CTX["4. ContextManager<br/>40/60 头尾截断 + 互补片段保留(64k) + 尾钉 Plan"]
     CTX --> LLM["5. LLMClient (OpenAI 兼容)<br/>DeepSeek / Qwen / 豆包 · 分类退避重试 · cached_tokens"]
     LLM -->|"有 tool_calls"| GUARD["6. 护栏与循环熔断<br/>预算 / 差分数组可见区间重读 / 半程提醒 / 重复测试签名"]
     GUARD --> REG["7. ToolRegistry & Permissions<br/>Pydantic 校验 / Top-K 菜单裁剪 / 原子写 / stdio MCP"]
     REG --> EXEC["8. 执行与检查点<br/>进程树清理 & Docker force-rm · FileLock Checkpoint"]
     EXEC --> CTX
+    EXEC -->|"显式启用且通过自测与公开检查"| REVIEW["只读变更复核"]
+    REVIEW --> CTX
     LLM -->|"无 tool_calls"| VER["9. CompletionController & Verifier<br/>invalid_submission 拦截 · SHA-256 + pytest · 可选需求证据"]
     VER -->|"未通过"| CTX
     VER -->|"通过 / 到限"| OUT["10. 交付与终审<br/>patch.py 净差异 + .patch.json 预演写回<br/>eval 注入 hidden_tests/ 独立终审"]
 ```
 
-> **入口边界说明**：Web 控制台（`server/app.py` + `server/static/index.html`）覆盖基础运行流、工具 Diff 展示、stdio MCP 切换与 SQLite 历史查询；v3 的补丁导出与应用（`apply-patch`）、开发模式（`--mode dev`）、断点续跑（`--checkpoint/--resume`）和收尾策略开关均在 CLI 主链路提供（详见 [agent_workflow.md](docs/agent_workflow.md)）。
+> **入口怎么选**　一次性修改用 `teloop run`，本地检查点配合 `--resume` 恢复。旧版 `serve` 的 v1 执行流断开会取消任务。需要关闭页面、跨终端审批、找回历史尝试或下载补丁时，用 `serve --managed` 登记仓库，浏览器和 `teloop managed` 共用同一任务。下图保留早期 v1 界面。当前流程见[托管控制台实测](docs/decisions/07-console.md)。
 
 ![Web 控制台实跑截图（Docker 沙盒 + 逐行红绿 Diff + 折叠统计 + SQLite 历史）](docs/assets/web-console-demo.png)
 
@@ -71,7 +89,7 @@ flowchart LR
 
 ## 3. 核心模块速览
 
-- **原生无框架核心**：`AgentLoop`、工具注册与权限门、`PlanState`、`ContextManager`、`Checkpoint`、`CompletionController`、补丁交付与并发评测引擎全部基于 `Python 3.11 + Pydantic v2 + asyncio` 自研；外部仅依赖官方 `openai` SDK、`mcp` SDK、`FastAPI`/`uvicorn`/`aiosqlite`、`filelock` 与 `pytest`。
+- **共用运行内核**　CLI、Web 与评测入口通过 [RunSpec](src/agent_harness/runtime/) 装配沙盒、工具和权限。主 Agent 负责编辑。可选的双路调查和独立变更复核只读，和主循环共享逻辑步数、物理请求与费用预算。依赖分组见 [pyproject.toml](pyproject.toml)。
 - **隔离沙盒与安全交付**：
   - 每次运行复制仓库至临时工作副本（物理过滤 `.git`、`.env*`、`hidden_tests/`、`runs/`、符号链接与 Windows 重解析点）；
   - `edit_file` 采用临时文件 + `asyncio.shield` + `os.replace` 原子提交并保留混合换行符，超时后先经状态探针确认是否已落盘再决定下一步；`create_file` 采用 `os.link` 独占新建绝不覆盖；
@@ -92,7 +110,9 @@ src/agent_harness/
   schemas.py         # 核心契约（Role / StopReason / ToolCall / ToolResult / TraceEvent）
   closeout.py        # 需求证据模型、状态机与动态尾预算建议
   trace.py           # 单行追加 + flush 的 JSONL Trace 写入器
-  cli.py             # doctor / run / eval / apply-patch / serve 命令行入口
+  cli.py             # doctor / run / eval / apply-patch / export-patch / serve / managed
+  managed_client.py  # 本机配对、任务、审批、订阅、交付与经验客户端
+  runtime/           # 共用运行配置、执行器、预算账本与协作调度
   sandbox/           # local / Docker 沙盒、进程树清理、patch.py 净补丁导出与预演应用
   tools/             # builtin（含原子编辑与 ::nodeid）、development、repository、symbols、skills、permissions、registry、stdio MCP
   plan/              # PlanState 结构化白板与 update_plan 动态重规划
@@ -100,12 +120,12 @@ src/agent_harness/
   context/           # 40/60 头尾截断、工作集感知折叠、64k 互补片段保留、尾钉 Plan
   loop/              # AgentLoop、checkpoint、completion、coverage、explorer、evidence、errors、llm、verifier
   evals/             # 并发评测引擎（Semaphore + Lock）、hidden_tests 二阶段终审与失败归因
-  server/            # FastAPI POST SSE 服务、aiosqlite 历史与单文件 Web 控制台
+  server/            # v1 即时运行、v2 同机托管、SQLite 历史、审批、交付与 Web 控制台
 benchmarks/          # 20 道自建梯度小型任务（task_01 ~ task_20，配 tests/ + hidden_tests/）
-benchmarks_real/     # 20 道上游开源仓库任务清单、验收用例与全部脱敏实验归档
+benchmarks_real/     # 20 道诊断题、24 道独立确认题、验收检查与脱敏研究归档
 scripts/             # 故障注入、出题回放、对照实验与离线复算脚本（索引见 scripts/README.md）
 tests/               # 自动化测试套件（含真实 Docker、stdio MCP 与 Uvicorn TCP）
-docs/                # design_decisions.md、agent_workflow.md、notes/（failures / harness_reading / session_memory_rag）
+docs/                # agent_workflow.md、decisions/ 选型与验收、design_decisions.md、notes/ 排障记录
 examples/skills/     # 按需加载的项目技能示例（package-review/SKILL.md）
 Dockerfile.sandbox   # 断网只读评测容器镜像定义（Python 3.11 + pytest）
 ```
@@ -114,7 +134,7 @@ Dockerfile.sandbox   # 断网只读评测容器镜像定义（Python 3.11 + pyte
 
 ## 5. 快速复现与离线核验
 
-以下所有命令从项目根目录执行，需 Python 3.11+（本项目使用 conda 环境 `agentforge`）。
+以下 PowerShell 命令从源码根目录执行，需 Python 3.11+。首次使用先运行 `python -m pip install -e ".[dev,service]"`。只使用独立 CLI 可安装基础包 `python -m pip install .`。`teloop` 与 `agent-harness` 指向同一入口。发行包包含控制台资源，样题、历史归档及 `scripts/` 需要源码目录。
 
 ### 5.1 零 API 密钥、无需 Docker：离线复算全部公开实验报告
 
@@ -135,18 +155,25 @@ python -m scripts.closeout_audit --check benchmarks_real/results/20261215-closeo
 python -m scripts.coverage_analysis --check benchmarks_real/results/20261215-coverage/results.json
 python -m scripts.coverage_analysis --check benchmarks_real/results/20261215-coverage/history.json
 python -m scripts.coverage_analysis --check benchmarks_real/results/20261215-coverage/qwen.json
+
+# 5. 核对 20 题诊断集和 24 题确认集的冻结归档，用历史配对数据核对统计方法
+python -m scripts.frozen_suite --check
+python -m scripts.blind_suite --check
+python -m scripts.study_report frozen history
 ```
+
+以上命令不重建上游仓库，不运行参考补丁。重建条件和评测开关见[脚本索引](scripts/README.md)、[冻结协议](docs/decisions/08-protocol.md)与[评分说明](docs/decisions/08-scoring.md)。
 
 ### 5.2 安装依赖、构建沙盒镜像并运行完整测试套件
 
 ```powershell
-# 1. 安装依赖（如需在线跑模型，复制模板并填写 API Key）
-python -m pip install -e ".[dev,service]"
+# 1. 在已安装开发和服务依赖的环境中，仅在线使用时创建模板并填写 DEEPSEEK_API_KEY
 if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 
 # 2. 构建断网测试镜像（仅传入 Dockerfile，避免打包整个工作区）
 $env:TMP = (New-Item -ItemType Directory -Force .tmp_sandbox/work).FullName
 $env:TEMP = $env:TMP
+$env:TMPDIR = $env:TMP
 $env:PYTHONUTF8 = '1'
 Get-Content -Raw -Encoding UTF8 Dockerfile.sandbox | docker build -t agent-harness-sandbox:py311 -
 
@@ -157,26 +184,27 @@ python -m pytest -p no:cacheprovider -ra tests
 python scripts/fault_injection.py --output-dir runs/fault_injection
 ```
 
+常规测试使用刚构建的沙盒镜像。需要完整上游装配、特定镜像或缓存的用例会检查额外条件，未满足时留意 pytest 的跳过说明。仅运行非 Docker 用例可加 `-k "not docker"`。
+
 ### 5.3 在线运行、补丁审阅与断点续跑
 
 ```powershell
-# 配置自检（自动脱敏 API Key）
-python -m agent_harness.cli doctor
+# 本地检查配置、模型和沙盒。线上认证仍以真实请求为准
+teloop doctor --provider deepseek --model deepseek-flash --json
 
-# 评测模式运行单任务并导出可回放补丁
-python -m agent_harness.cli --provider deepseek run `
+# 下方 run 会调用模型，自动授权这个独立任务的 pytest
+$out = 'runs/invoice-' + [guid]::NewGuid().ToString('N')
+teloop run --provider deepseek --model deepseek-flash `
   --repo benchmarks/task_06_invoice_ledger `
   --task "阅读 AGENTS.md、源码与测试，修复账单精度、折后计税与锁定汇率退款 Bug，确保 pytest 通过" `
-  --sandbox docker --auto-approve-pytest --out-patch runs/invoice.patch
+  --sandbox docker --auto-approve-pytest --max-output-tokens 1024 `
+  --checkpoint "$out/state.json" --out-patch "$out/solution.patch"
 
-# 预检补丁（默认只做摘要与临时副本预演，加 --write 才写回）
-python -m agent_harness.cli apply-patch --repo benchmarks/task_06_invoice_ledger --patch runs/invoice.patch
-
-# 启动 Web 控制台（访问 http://127.0.0.1:8000）
-python -m agent_harness.cli serve --host 127.0.0.1 --port 8000 --max-concurrency 4
+# 有净修改时核对补丁和同名清单，在独立副本预演
+teloop apply-patch --repo benchmarks/task_06_invoice_ledger --patch "$out/solution.patch" --status
 ```
 
-更多开发模式（`--mode dev`）、断点续跑（`--checkpoint/--resume`）、收尾开关与 20 题上游仓库全套复现命令见 [docs/agent_workflow.md](docs/agent_workflow.md) 与 [benchmarks_real/EXPERIMENTS.md](benchmarks_real/EXPERIMENTS.md)。
+`run` 保护评测材料并运行公开验收，隐藏终审由 `eval` 在模型退出后独立执行。到限后也可能有补丁，先看停止原因和验收证据。原仓写回须显式加 `--write`，与 `--status` 互斥。开发模式、续跑、离线补交付和托管审批见[使用手册](docs/agent_workflow.md)，历史 20 题实验见[复现说明](benchmarks_real/EXPERIMENTS.md)。
 
 ---
 
@@ -215,7 +243,8 @@ python -m agent_harness.cli serve --host 127.0.0.1 --port 8000 --max-concurrency
 **延伸技术文档**：
 - [分阶段技术选型与验收记录](docs/decisions/README.md)
 - 10 项核心工程取舍与实证边界：[docs/design_decisions.md](docs/design_decisions.md)
-- CLI 开发模式、补丁应用、断点续跑与收尾开关：[docs/agent_workflow.md](docs/agent_workflow.md)
+- [独立 CLI 与托管控制台的开发、审批、恢复和交付](docs/agent_workflow.md)
+- [冻结评测的统计方法和发布条件](docs/decisions/08-statistics.md)
 - 排障演进实录（含真实踩坑与 Trace 定位）：[docs/notes/failures.md](docs/notes/failures.md)
 - 开源框架源码对照（`mini-swe-agent` / `Gemini CLI` / `Claude Code`）：[docs/notes/harness_reading.md](docs/notes/harness_reading.md)
 - Session / Memory / RAG 边界笔记：[docs/notes/session_memory_rag.md](docs/notes/session_memory_rag.md)
