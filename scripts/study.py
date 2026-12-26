@@ -91,6 +91,10 @@ def schedule(tasks, variants, repeats, seed):
 
 
 async def main():
+    if sys.argv[1:2] == ["frozen"]:
+        from scripts.frozen_study import main as frozen_main
+
+        return await frozen_main(sys.argv[2:])
     parser = argparse.ArgumentParser(description="同题交错运行模型实验，原始轨迹只存于 runs")
     parser.add_argument("study", choices=STUDIES)
     parser.add_argument("suite", type=Path)

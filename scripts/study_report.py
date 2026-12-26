@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 from statistics import median
+import sys
 import tempfile
 
 from agent_harness.evals.runner import TrialResult, _classify_bad_case
@@ -409,6 +410,9 @@ def verify_export(directory: Path):
 
 
 def main():
+    if sys.argv[1:2] == ["frozen"]:
+        from scripts.frozen_report import main as frozen_main
+        return frozen_main(sys.argv[2:])
     parser = argparse.ArgumentParser()
     parser.add_argument("batches", type=Path, nargs="*")
     parser.add_argument("--verify-export", type=Path, help="离线复算已发布的脱敏统计")

@@ -346,6 +346,7 @@ async def run_single_trial(
     llm_factory: LLMFactory | None = None,
     use_mcp: bool = False,
     request_pool: ModelRequestPool | None = None,
+    on_sandbox_created: Callable[[Path], None] | None = None,
 ) -> TrialResult:
     """在独立隔离沙盒中执行单次评测试次，并捕获异常防止污染整批评测。"""
     run_id = f"{eval_id}-{variant}-{task.task_id}-t{trial_index}"
@@ -356,7 +357,9 @@ async def run_single_trial(
         config = spec.config
         hidden_root = task.repo_path / "hidden_tests"
         hidden_digest = manifest_digest(tree_hashes(hidden_root, source=True)) if hidden_root.is_dir() else None
-        async with open_run(spec, llm_factory=llm_factory, request_pool=request_pool) as session:
+        async with open_run(
+            spec, llm_factory=llm_factory, request_pool=request_pool, on_sandbox_created=on_sandbox_created,
+        ) as session:
             outcome = await session.run()
             summary = outcome.summary
             if summary is None:
