@@ -213,6 +213,7 @@ python -m agent_harness.cli serve --host 127.0.0.1 --port 8000 --max-concurrency
 </details>
 
 **延伸技术文档**：
+- [分阶段技术选型与验收记录](docs/decisions/README.md)
 - 10 项核心工程取舍与实证边界：[docs/design_decisions.md](docs/design_decisions.md)
 - CLI 开发模式、补丁应用、断点续跑与收尾开关：[docs/agent_workflow.md](docs/agent_workflow.md)
 - 排障演进实录（含真实踩坑与 Trace 定位）：[docs/notes/failures.md](docs/notes/failures.md)

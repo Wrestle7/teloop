@@ -14,6 +14,7 @@ import platform
 import subprocess
 import sys
 from collections.abc import Callable
+from importlib.util import find_spec
 from pathlib import Path
 
 from agent_harness import __version__
@@ -791,6 +792,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "serve":
+        missing = [name for name in ("fastapi", "uvicorn", "aiosqlite") if find_spec(name) is None]
+        if missing:
+            parser.error(f"缺少服务依赖 {', '.join(missing)}，请安装 teloop[service]。")
         import uvicorn
         from agent_harness.server import create_app
 

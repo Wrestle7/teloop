@@ -159,15 +159,16 @@ def create_app(
         index = Path(__file__).with_name("static") / "index.html"
         return FileResponse(index, media_type="text/html; charset=utf-8")
 
+    def _has_benchmarks(root: Path) -> bool:
+        return root.is_dir() and any(root.glob("task_*/task.json"))
+
     @app.get("/api/v1/benchmarks")
     def list_benchmarks() -> list[dict[str, Any]]:
         project_root = Path.cwd().resolve()
         items: list[dict[str, Any]] = []
         seen_ids: set[str] = set()
         for root in resolved_roots:
-            if not root.exists() or not root.is_dir():
-                continue
-            if not any(root.glob("task_*/task.json")):
+            if not _has_benchmarks(root):
                 continue
             for task in load_benchmark_tasks(root):
                 if task.task_id in seen_ids:
@@ -190,11 +191,18 @@ def create_app(
     async def health() -> dict[str, Any]:
         default_cfg = base_config or AgentConfig.from_env()
         docker_status = await _get_docker_status(default_cfg.docker_image)
+        # 仅公开运行选项和题库是否存在，不返回各服务的配置、地址或密钥状态。
+        benchmarks_present = await asyncio.to_thread(any, map(_has_benchmarks, resolved_roots))
         return {
             "status": "ok",
             "version": __version__,
             "default_provider": default_cfg.provider.value,
             "default_sandbox_mode": default_cfg.sandbox_mode.value,
+            "capabilities": {
+                "providers": [provider.value for provider in default_cfg.profiles],
+                "sandbox_modes": [mode.value for mode in SandboxMode],
+                "benchmarks_present": benchmarks_present,
+            },
             "docker_available": docker_status.ready,
             "docker_detail": docker_status.detail,
             "active_runs": len(active_tasks),

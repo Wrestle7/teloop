@@ -1073,7 +1073,8 @@
               <div id="welcome" class="welcome">
                 <div class="welcome-head">
                   <h2>teloop</h2>
-                  <p>在隔离沙盒或断网 Docker 容器中自主定位、修复并验证代码问题。选择下方基准任务快速开始，或直接输入指令。</p>
+                  <p>在隔离沙盒或断网 Docker 容器中自主定位、修复并验证代码问题。选择基准任务，或在运行选项里填写仓库路径。</p>
+                  <p id="benchmark-note" role="status" hidden></p>
                 </div>
                 <div id="starter-grid" class="starter-grid"></div>
               </div>
@@ -1219,7 +1220,7 @@
     let dockerAvailable = null;
     let dockerDetail = '';
     let useMcp = false;
-    let benchmarkError = '';
+    let benchmarkNotice = '正在加载基准任务…';
     let selectedBenchmark = null;
     let menuMode = null;
     let menuIndex = -1;
@@ -1804,10 +1805,12 @@
       try {
         const resp = await request('/api/v1/benchmarks');
         for (const task of await resp.json()) benchmarks.set(task.task_id, task);
+        benchmarkNotice = benchmarks.size ? '' : '没有可用的基准任务。用 teloop serve --allowed-root "项目目录" 启动服务，在运行选项中填写该目录下的仓库路径。';
         renderStarterCards();
       } catch (err) {
-        benchmarkError = `读取基准任务失败（${err.message}）`;
+        benchmarkNotice = `读取基准任务失败（${err.message}）`;
       } finally {
+        showMessage($('benchmark-note'), benchmarkNotice);
         if (menuMode === 'bench') showMenu('bench');
       }
     }
@@ -2641,7 +2644,7 @@
        Slash Commands & Menus
        ========================================================================= */
     const commandList = [
-      ['bench', '选择 20 道内置基准任务'],
+      ['bench', '选择已登记的基准任务'],
       ['model', '切换模型提供方'],
       ['sandbox', '切换本地 / Docker 沙盒'],
       ['mcp', '开关 stdio MCP 只读服务'],
@@ -2676,7 +2679,7 @@
       $('command-menu').hidden = false;
       $('menu-title').textContent = { commands: '斜杠命令', bench: '选择基准任务', model: '切换模型', sandbox: '选择隔离沙盒' }[mode];
       $('menu-list').replaceChildren();
-      showMessage($('menu-note'), mode === 'bench' ? (benchmarkError || (benchmarks.size ? '' : '正在加载基准任务…')) : '');
+      showMessage($('menu-note'), mode === 'bench' ? benchmarkNotice : '');
       document.querySelector(`[data-command="${mode}"]`)?.setAttribute('aria-expanded', 'true');
 
       const addItem = (title, desc, action, { tone = 'muted', disabled = false } = {}) => {

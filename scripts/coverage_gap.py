@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
+from typing import NamedTuple
 
 from defusedxml.ElementTree import parse
 
@@ -32,6 +33,23 @@ from scripts.study_report import require, write_json
 TASK = "task_real_03"
 ADAPTER = PUBLIC / "03/upstream_adapter.py"
 EXTRA = "requirements_public/test_upstream.py::test_slicing_reset"
+
+
+class DiagnosticHashes(NamedTuple):
+    raw_sha256: str
+    lf_sha256: str
+
+
+def diagnostic_hashes(source: Path) -> DiagnosticHashes:
+    """仅用于第 02、03 题诊断脚本。历史归档使用 LF，运行时另记本地原始摘要。"""
+    raw = source.read_bytes()
+    return DiagnosticHashes(sha256(raw).hexdigest(), sha256(raw.replace(b"\r\n", b"\n")).hexdigest())
+
+
+def archive_digest(source: Path) -> str:
+    hashes = diagnostic_hashes(source)
+    print(source.name, "raw_sha256", hashes.raw_sha256, "lf_sha256", hashes.lf_sha256)
+    return hashes.lf_sha256
 
 
 async def iterator_probe():
@@ -66,7 +84,7 @@ async def iterator_probe():
                     "原始输出与逐项证据不一致")
             cases[version] = dict(version_key=key, **values, status={k: v.status for k, v in evidence.items()})
             print(version, values, cases[version]["status"], flush=True)
-    return dict(task_id=name, node=node, probe_sha256=sha256(source.read_bytes()).hexdigest(), cases=cases)
+    return dict(task_id=name, node=node, probe_sha256=archive_digest(source), cases=cases)
 
 
 async def replay(task, edits, expanded):
@@ -105,7 +123,7 @@ async def run():
     old = await replay(task, calls["early"], False)
     new = await replay(task, calls["early"], True)
     require([p["version_key"] for p in old] == [p["version_key"] for p in new], "映射改变了回放文件")
-    data = dict(task_id=TASK, node=EXTRA, adapter_sha256=sha256(ADAPTER.read_bytes()).hexdigest(),
+    data = dict(task_id=TASK, node=EXTRA, adapter_sha256=archive_digest(ADAPTER),
                 original=old, extended=new)
     for mode in ("original", "extended"):
         for p in data[mode]:

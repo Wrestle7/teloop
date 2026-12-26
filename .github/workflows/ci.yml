@@ -10,16 +10,42 @@ on:
         default: false
 permissions:
   contents: read
+env:
+  TMPDIR: ${{ github.workspace }}/.tmp_sandbox/work
+  TEMP: ${{ github.workspace }}/.tmp_sandbox/work
+  TMP: ${{ github.workspace }}/.tmp_sandbox/work
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUTF8: "1"
 jobs:
+  distribution:
+    name: Install and test on ${{ matrix.os }} / Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p .tmp_sandbox/work
+        shell: bash
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install build tools
+        run: python -m pip install "pip>=22.3" build "setuptools>=68" wheel
+      - name: Check clean installs from wheel and sdist
+        run: python scripts/package_smoke.py
+      - name: Install test and service dependencies
+        run: python -m pip install -e '.[dev,service]'
+      - name: Run cross-platform tests without Docker or API keys
+        run: python -m pytest -p no:cacheprovider -ra tests -k "not docker"
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      TMPDIR: ${{ github.workspace }}/.tmp_sandbox/work
-      TEMP: ${{ github.workspace }}/.tmp_sandbox/work
-      TMP: ${{ github.workspace }}/.tmp_sandbox/work
-      PYTHONDONTWRITEBYTECODE: "1"
-      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
       - run: mkdir -p .tmp_sandbox/work

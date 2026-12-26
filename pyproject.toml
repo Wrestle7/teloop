@@ -14,6 +14,7 @@ dependencies = [
     "python-dotenv>=1.0.0",
     "filelock>=3.13",
     "PyYAML>=6.0.1",
+    "mcp>=1.12.0,<2",
 ]
 
 [project.optional-dependencies]
@@ -26,7 +27,6 @@ service = [
     "fastapi>=0.115.0",
     "uvicorn>=0.30.0",
     "aiosqlite>=0.20.0",
-    "mcp>=1.12.0,<2",
     "httpx-sse>=0.4,<1",
 ]
 
@@ -36,6 +36,9 @@ agent-harness = "agent_harness.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"agent_harness.server" = ["static/*", "static/**/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

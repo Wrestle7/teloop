@@ -7,7 +7,10 @@ from pathlib import Path
 import pytest
 
 from agent_harness.closeout import CloseoutConfig
+from agent_harness.sandbox.patch import export_patch, inspect_patch
+from agent_harness.tools.development import create_exclusive
 from scripts.coverage_analysis import verify_export
+from scripts.coverage_gap import archive_digest, diagnostic_hashes
 from scripts.coverage_pair import CNY_CAP, TASKS, TOKEN_CAP
 
 DATA = Path(__file__).resolve().parents[1] / "benchmarks_real"
@@ -107,7 +110,7 @@ def test_same_first_edit_has_a_missed_upstream_regression():
     gap, data = read("gap"), read("results")
     upstream = read("upstream")["cases"][gap["task_id"]]
     assert upstream["B"]["failed_cases"] == ["test_slicing_reset"]
-    assert gap["adapter_sha256"] == sha256((DATA / "closeout/03/upstream_adapter.py").read_bytes()).hexdigest()
+    assert gap["adapter_sha256"] == archive_digest(DATA / "closeout/03/upstream_adapter.py")
     early = next(r for r in data["entries"] if r["trial"]["task_id"] == gap["task_id"]
                  and r["trial"]["variant"] == "early")
     for mode in ("original", "extended"):
@@ -122,7 +125,7 @@ def test_same_first_edit_has_a_missed_upstream_regression():
 
 def test_iterator_regression_is_separate_from_original_scores():
     probe, main = read("iterator"), read("results")
-    assert probe["probe_sha256"] == sha256((DATA / "closeout/02/iterator_probe.py").read_bytes()).hexdigest()
+    assert probe["probe_sha256"] == archive_digest(DATA / "closeout/02/iterator_probe.py")
     cases = probe["cases"]
     control = cases["reference"]["list"]
     assert cases["reference"]["iterator"] == cases["original"]["iterator"] == control
@@ -134,3 +137,35 @@ def test_iterator_regression_is_separate_from_original_scores():
         if t["task_id"] == probe["task_id"]:
             assert entry["versions"][-1]["version_key"] == cases[t["variant"]]["version_key"]
             assert t["passed"] == (t["variant"] == "B")
+
+
+@pytest.mark.parametrize("script, archive, key", [
+    ("02/iterator_probe.py", "iterator", "probe_sha256"),
+    ("03/upstream_adapter.py", "gap", "adapter_sha256"),
+])
+def test_diagnostic_text_and_patch_use_distinct_hash_contracts(tmp_path, script, archive, key):
+    source = DATA / "closeout" / script
+    expected = read(archive)[key]
+    lf = source.read_bytes().replace(b"\r\n", b"\n")
+    crlf = lf.replace(b"\n", b"\r\n")
+    mixed = lf.replace(b"\n", b"\r\n", 1)
+    other = source.with_name("test_requirements.py").read_bytes()
+    assert len({lf, crlf, mixed, other}) == 4
+
+    for name, content in (("LF", lf), ("CRLF", crlf), ("混合", mixed)):
+        target = tmp_path / name / "归档 诊断.txt"
+        create_exclusive(target, content)
+        with pytest.raises(FileExistsError):
+            create_exclusive(target, other)
+        hashes = diagnostic_hashes(target)
+        assert hashes.raw_sha256 == sha256(content).hexdigest()
+        assert hashes.lf_sha256 == expected
+
+    assert diagnostic_hashes(source.with_name("test_requirements.py")).lf_sha256 != expected
+
+    patch = export_patch({"归档 诊断.txt": (lf, other)}, tmp_path / "诊断 变更.patch")
+    assert inspect_patch(tmp_path / "LF", patch) == ["归档 诊断.txt"]
+    for name, content in (("CRLF", crlf), ("混合", mixed)):
+        with pytest.raises(ValueError, match="基线"):
+            inspect_patch(tmp_path / name, patch, write=True)
+        assert (tmp_path / name / "归档 诊断.txt").read_bytes() == content
