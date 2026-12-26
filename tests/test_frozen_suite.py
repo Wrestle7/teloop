@@ -3,10 +3,49 @@ from hashlib import sha256
 import json
 import shutil
 
-from scripts.closeout_suite import FROZEN, PUBLIC, TASKS, legacy_mapping
+import pytest
+
+from scripts.closeout_suite import FROZEN, PUBLIC, TASKS, hash_tree, legacy_mapping, verify_tree
 from scripts.coverage_pair import TASKS as PAIRED_TASKS
 from scripts.frozen_suite import verify_report
 from scripts.real_suite import DATA, STRESS_EXCLUSION
+
+
+@pytest.mark.parametrize("change", ["case", "rename", "missing", "newline"])
+def test_suite_hash_accepts_both_historical_orders_but_no_file_drift(tmp_path, change):
+    # 同名目录前缀使逐层排序与对整个字符串排序不同，大小写使两个平台的旧顺序不同。
+    readme, guide, case = "README.md", "blind/v1/README.md", "blind/v1/cases/01/case.json"
+    for name in (readme, guide, case):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(DATA / name, tmp_path / name)
+    sibling = "blind.md"
+    shutil.copyfile(DATA / guide, tmp_path / sibling)
+
+    def digest(names):
+        return sha256(b"".join(name.encode() + b"\0" + sha256((tmp_path / name).read_bytes()).digest()
+                                for name in names)).hexdigest()
+
+    posix = digest([readme, guide, case, sibling])
+    windows = digest([case, guide, sibling, readme])
+    assert hash_tree(tmp_path) == posix != windows
+    verify_tree(tmp_path, posix)
+    verify_tree(tmp_path, windows)
+    with pytest.raises(ValueError, match="验收集已改变"):
+        verify_tree(tmp_path, digest([readme, sibling, guide, case]))
+
+    file = tmp_path / readme
+    if change == "case":
+        file.rename(tmp_path / readme.lower())
+    elif change == "rename":
+        file.rename(tmp_path / ("blind/" + readme))
+    elif change == "missing":
+        file.unlink()
+    else:
+        raw = file.read_bytes()
+        file.write_bytes(raw.replace(b"\r\n", b"\n") if b"\r\n" in raw else raw.replace(b"\n", b"\r\n"))
+    for expected in (posix, windows):
+        with pytest.raises(ValueError, match="验收集已改变"):
+            verify_tree(tmp_path, expected)
 
 
 def test_all_real_tasks_have_a_red_target_green_regression_and_passing_fix():

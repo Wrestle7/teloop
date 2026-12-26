@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import io
+import ntpath
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
@@ -21,6 +22,13 @@ CACHE = WORK / "blind_sources"
 MAX_BYTES = 32 * 1024 * 1024
 
 
+def _windows_reserved(part: str) -> bool:
+    # 归档可能在 Linux 上生成、在 Windows 上还原。ntpath 从 Python 3.13 起提供此检查。
+    if hasattr(ntpath, "isreserved"):
+        return ntpath.isreserved(part)
+    return PureWindowsPath(part).is_reserved()
+
+
 def check_path(name: str) -> None:
     """Linux 上同样拒绝不便在 Windows 安全还原的路径和项目保留名。"""
     path = PurePosixPath(name)
@@ -28,7 +36,7 @@ def check_path(name: str) -> None:
             and not re.search(r'[\x00-\x1f<>:"\\|?*]', name), f"非法 Git 路径 {name!r}")
     for index, part in enumerate(path.parts):
         low = part.casefold()
-        require(part == part.rstrip(". ") and not PureWindowsPath(part).is_reserved()
+        require(part == part.rstrip(". ") and not _windows_reserved(part)
                 and not low.startswith((".env", ".git")) and low not in DEFAULT_IGNORE_NAMES
                 and not private_component(low, root=index == 0)
                 and low not in {"acceptance", "requirements_public", "agents.md", "task.json",

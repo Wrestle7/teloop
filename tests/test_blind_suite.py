@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 
@@ -131,6 +131,18 @@ def test_export_rejects_absolute_parent_protected_and_colliding_paths(tmp_path):
     with pytest.raises(ValueError, match="缺少"):
         open_cache(case["upstream"], directory=tmp_path)
     assert not list(tmp_path.iterdir())
+
+
+def test_export_rejects_windows_device_names_on_every_host():
+    source = PurePosixPath(read_case(NUMBERS[0])["changed"][0])
+    check_path(source.as_posix())
+    for device in ("NUL", "cOn", "COM1", "LPT²"):
+        for path in (source.with_stem(device), source.parent / device / source.name):
+            with pytest.raises(ValueError, match="拒绝保留路径"):
+                check_path(path.as_posix())
+    for suffix in (" ", "."):
+        with pytest.raises(ValueError, match="拒绝保留路径"):
+            check_path(source.as_posix() + suffix)
 
 
 @pytest.mark.asyncio

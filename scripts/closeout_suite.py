@@ -5,7 +5,7 @@ import argparse
 import asyncio
 from hashlib import sha256
 import json
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 import shutil
 from tempfile import TemporaryDirectory
 
@@ -46,19 +46,33 @@ def legacy_mapping(key: str, folder: Path, items: list[dict]) -> tuple:
     return bind_instances(items, record["instances"])
 
 
+def _tree_hashes(root: Path) -> tuple[str, str]:
+    """新归档固定按 POSIX 路径组件排序。旧 Windows 顺序复用同一批文件摘要。"""
+    files = {path.relative_to(root).as_posix(): sha256(path.read_bytes()).digest()
+             for path in root.rglob("*") if path.is_file()}
+
+    def ordered_digest(order: type[PurePath]) -> str:
+        digest = sha256()
+        for name in sorted(files, key=lambda n: (order(n), n)):
+            digest.update(name.encode("utf8") + b"\0")
+            digest.update(files[name])
+        return digest.hexdigest()
+
+    return ordered_digest(PurePosixPath), ordered_digest(PureWindowsPath)
+
+
 def hash_tree(root: Path) -> str:
-    digest = sha256()
-    for path in sorted(root.rglob("*")):
-        if path.is_file():
-            digest.update(path.relative_to(root).as_posix().encode("utf8") + b"\0")
-            digest.update(sha256(path.read_bytes()).digest())
-    return digest.hexdigest()
+    return _tree_hashes(root)[0]
+
+
+def verify_tree(root: Path, expected: str) -> None:
+    require(expected in _tree_hashes(root), "验收集已改变")
 
 
 def load_tasks(out: Path = OUT, *, task_ids=TASKS):
     meta = json.loads((out / "suite.json").read_text(encoding="utf8"))
     suite = out / "suite"
-    require(hash_tree(suite) == meta["sha256"], "验收集已改变")
+    verify_tree(suite, meta["sha256"])
     tasks = {task.task_id: task for task in load_benchmark_tasks(suite)}
     require(tuple(tasks) == tuple(task_ids), "实验题目不完整")
     if not meta.get("version"):
@@ -132,13 +146,16 @@ async def prepare_suite(out: Path = OUT, *, task_ids=TASKS):
                 checks["reference" if fixed else "original"] = await check_variant(
                     folder, mapping, row, changed, fixed=fixed)
             seeds[key] = dict(base=base, fix=fix, **checks)
-        result = dict(sha256=hash_tree(suite), tasks=seeds)
+        canonical, windows = _tree_hashes(suite)
         if not (out / "suite").exists():
             shutil.copytree(suite, out / "suite")
-        require(hash_tree(out / "suite") == result["sha256"], "现有任务与新任务不一致，拒绝覆盖")
-        if not (out / "suite.json").exists():
-            write_json(out / "suite.json", result)
-        require(result == json.loads((out / "suite.json").read_text(encoding="utf8")), "已有校验记录不一致")
+        require(hash_tree(out / "suite") == canonical, "现有任务与新任务不一致，拒绝覆盖")
+        record = out / "suite.json"
+        if not record.exists():
+            write_json(record, dict(sha256=canonical, tasks=seeds))
+        result = json.loads(record.read_bytes())
+        require(result in (dict(sha256=canonical, tasks=seeds), dict(sha256=windows, tasks=seeds)),
+                "已有校验记录不一致")
     load_tasks(out, task_ids=task_ids)
     print("Verified", result["sha256"])
 
