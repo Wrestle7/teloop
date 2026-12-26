@@ -12,6 +12,7 @@ import asyncio
 import json
 import posixpath
 import re
+from collections.abc import Callable
 from contextlib import nullcontext
 from datetime import datetime, timezone
 from typing import Any
@@ -244,6 +245,7 @@ class AgentLoop:
         max_verifier_rejections: int = 3,
         system_prompt: str = DEFAULT_SYSTEM_PROMPT,
         checkpoint: Checkpoint | None = None,
+        runtime_config: Callable[[], dict[str, Any]] | None = None,
     ) -> None:
         self.config = config
         self.llm = llm
@@ -270,6 +272,7 @@ class AgentLoop:
         self.max_verifier_rejections = max_verifier_rejections
         self.system_prompt = system_prompt
         self.checkpoint = checkpoint
+        self.runtime_config = runtime_config
 
     async def run(self, task: str, *, run_id: str | None = None) -> RunSummary:
         """执行单次任务直到进入显式终态 StopReason，并完整落盘 JSONL Trace（支持外部取消落盘）。"""
@@ -370,6 +373,8 @@ class AgentLoop:
             step=0,
             event_type="run_started",
             payload={
+                **({"runtime": self.runtime_config()} if self.runtime_config else {}),
+                "selected_tools": [tool["function"]["name"] for tool in openai_tools],
                 "provider": self.config.provider.value,
                 "model": self.config.model,
                 "task": task,

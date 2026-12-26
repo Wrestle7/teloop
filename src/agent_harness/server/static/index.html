@@ -1107,8 +1107,8 @@
                 <input id="repo" class="mono" maxlength="500" autocomplete="off" spellcheck="false" placeholder="benchmarks/task_01_rate_limiter">
               </label>
               <label class="field-group">
-                <span>最大步数（1–50）</span>
-                <input id="steps" class="mono" type="number" min="1" max="50" step="1" value="20" required style="width: 7rem;">
+                <span id="steps-label">最大步数（读取中）</span>
+                <input id="steps" class="mono" type="number" min="1" step="1" disabled required style="width: 7rem;">
               </label>
               <div class="row wrap" style="gap: 0.85rem; padding-top: 0.2rem;">
                 <label class="check-label"><input type="checkbox" id="enable-plan" checked>启用计划</label>
@@ -1217,6 +1217,9 @@
     let sandboxMode = 'local';
     let providerInitialized = false;
     let sandboxInitialized = false;
+    let dockerRequired = false;
+    let stepLimit = null;
+    let stepsEdited = false;
     let dockerAvailable = null;
     let dockerDetail = '';
     let useMcp = false;
@@ -1677,7 +1680,7 @@
       $('stop').hidden = !controller;
       $('stop').disabled = !controller || controller.signal.aborted;
       $('start').hidden = Boolean(controller);
-      $('start').disabled = Boolean(controller);
+      $('start').disabled = Boolean(controller) || stepLimit === null;
       $('current-model').textContent = run.model ?? run.provider ?? provider;
       $('current-sandbox').textContent = run.sandbox ?? sandboxMode;
       $('step-summary').textContent = `${run.steps} 步`;
@@ -1710,7 +1713,7 @@
       }
       $('model-chip').textContent = provider;
       $('sandbox-chip').textContent = sandboxMode === 'docker' ? 'Docker' : '本地沙盒';
-      $('sandbox-chip').title = dockerDetail || '切换隔离沙盒模式';
+      $('sandbox-chip').title = dockerRequired ? '服务要求使用 Docker 沙盒' : (dockerDetail || '切换隔离沙盒模式');
       $('sandbox-chip').classList.toggle('active-toggle', sandboxMode === 'docker');
       $('mcp-chip').textContent = useMcp ? 'MCP 开' : 'MCP 关';
       $('mcp-chip').setAttribute('aria-pressed', String(useMcp));
@@ -1748,15 +1751,31 @@
         $('slots').textContent = `并发 ${h.active_runs} / ${h.max_concurrent_runs}`;
         $('roots-list').textContent = (h.allowed_repo_roots ?? []).join('\n');
         $('roots').hidden = !$('roots-list').textContent;
+        const limit = h.capabilities?.max_steps;
+        if (Number.isInteger(limit) && limit > 0 && stepLimit !== limit) {
+          stepLimit = limit;
+          const steps = $('steps');
+          steps.disabled = false;
+          steps.max = String(limit);
+          steps.defaultValue = String(limit);
+          if (!stepsEdited || !steps.validity.valid) steps.value = String(limit);
+          $('steps-label').textContent = `最大步数（1–${limit}）`;
+        }
         if (!providerInitialized && providerChoices.includes(h.default_provider)) {
           provider = h.default_provider;
           providerInitialized = true;
         }
-        if (!sandboxInitialized && ['local', 'docker'].includes(h.default_sandbox_mode)) {
+        const required = h.capabilities?.sandbox_modes?.includes('local') === false;
+        if (required) {
+          sandboxMode = 'docker';
+          sandboxInitialized = true;
+        } else if (!sandboxInitialized && ['local', 'docker'].includes(h.default_sandbox_mode)) {
           sandboxMode = h.default_sandbox_mode;
           sandboxInitialized = true;
         }
-        const dockerChanged = dockerAvailable !== (h.docker_available ?? null) || dockerDetail !== (h.docker_detail ?? '');
+        const dockerChanged = required !== dockerRequired || dockerAvailable !== (h.docker_available ?? null)
+          || dockerDetail !== (h.docker_detail ?? '');
+        dockerRequired = required;
         dockerAvailable = h.docker_available ?? null;
         dockerDetail = h.docker_detail ?? '';
         $('docker-status-text').textContent = dockerAvailable ? '已就绪' : (dockerDetail || '不可用');
@@ -2547,6 +2566,10 @@
         return;
       }
       if (!task) { $('task').focus(); return; }
+      if (stepLimit === null) {
+        showMessage($('run-error'), '尚未获取服务运行限制，请刷新后再试。');
+        return;
+      }
 
       const payload = {
         repo_path: $('repo').value.trim(),
@@ -2560,12 +2583,14 @@
         enable_memory: $('enable-memory').checked,
       };
       if (!payload.repo_path || !$('steps').validity.valid) {
-        showMessage($('run-error'), '请先选择基准任务或在运行选项中填写仓库路径（步数 1–50）。');
-        activateCommand('options');
+        showMessage($('run-error'), `请在运行选项中填写仓库路径，并将步数设为 1–${stepLimit} 的整数。`);
+        if ($('options').hidden) activateCommand('options');
+        if (!$('steps').validity.valid) $('steps').focus();
         return;
       }
-      if (sandboxMode === 'docker' && dockerAvailable === false) {
-        showMessage($('run-error'), dockerDetail || 'Docker 沙盒不可用，请切换到本地沙盒。');
+      if (sandboxMode === 'docker' && dockerAvailable !== true) {
+        const reason = dockerDetail || 'Docker 沙盒不可用';
+        showMessage($('run-error'), dockerRequired ? `服务要求使用 Docker，请先检查容器环境。 ${reason}` : reason);
         return;
       }
 
@@ -2714,9 +2739,11 @@
         }
       } else if (mode === 'sandbox') {
         for (const val of ['local', 'docker']) {
-          const unavailable = val === 'docker' && dockerAvailable !== true;
-          const label = val === 'docker' ? 'Docker 断网只读容器' : '本地临时目录沙盒';
-          const desc = unavailable ? (dockerDetail || 'Docker 未就绪') : (val === sandboxMode ? '当前' : '');
+          const forbidden = val === 'local' && dockerRequired;
+          const unavailable = forbidden || (val === 'docker' && dockerAvailable !== true);
+          const label = val === 'docker' ? 'Docker 断网容器' : '本地临时目录沙盒';
+          const desc = forbidden ? '服务要求使用 Docker'
+            : (unavailable ? (dockerDetail || 'Docker 未就绪') : (val === sandboxMode ? '当前' : ''));
           addItem(label, desc, () => {
             sandboxMode = val;
             sandboxInitialized = true;
@@ -2813,6 +2840,7 @@
       if (selectedBenchmark?.repo_path !== $('repo').value.trim()) selectedBenchmark = null;
       showConfig();
     });
+    $('steps').addEventListener('input', () => { stepsEdited = true; });
     $('task').addEventListener('input', () => {
       const val = $('task').value.trim();
       if (/^\/\w*$/.test(val)) showMenu('commands', val.slice(1));

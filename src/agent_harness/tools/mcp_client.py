@@ -17,6 +17,7 @@ from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any
 
+from anyio import BrokenResourceError
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from pydantic import BaseModel, ConfigDict, create_model
@@ -151,27 +152,34 @@ class StdioMCPClient:
         return cls(params, call_timeout_sec=call_timeout_sec)
 
     async def __aenter__(self) -> StdioMCPClient:
-        stack = AsyncExitStack()
-        try:
+        # 外层直到本方法返回才能登记退出回调。握手被取消时，由当前任务清理已打开的传输和会话。
+        async with AsyncExitStack() as stack:
             read_stream, write_stream = await stack.enter_async_context(
                 stdio_client(self.server_params)
             )
             session = await stack.enter_async_context(
                 ClientSession(read_stream, write_stream)
             )
-            await asyncio.wait_for(session.initialize(), timeout=self.call_timeout_sec)
-        except Exception:
-            await stack.aclose()
-            raise
-        self._stack = stack
-        self._session = session
+            try:
+                await asyncio.wait_for(session.initialize(), timeout=self.call_timeout_sec)
+            except asyncio.CancelledError as stop:
+                # 迟到的握手响应可能发往刚关闭的 SDK 接收流。保留原停止原因和关闭诊断。
+                try:
+                    await stack.aclose()
+                except (BrokenResourceError, BaseExceptionGroup) as closed:
+                    if isinstance(closed, BaseExceptionGroup) and closed.split(BrokenResourceError)[1] is not None:
+                        raise
+                    stop.add_note(f"MCP 握手已中断，关闭期间收到迟到响应：{closed!r}")
+                raise
+            self._stack = stack.pop_all()
+            self._session = session
         return self
 
     async def __aexit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
-        if self._stack is not None:
-            await self._stack.aclose()
-        self._stack = None
+        stack, self._stack = self._stack, None
         self._session = None
+        if stack is not None:
+            await stack.aclose()
 
     def _require_session(self) -> ClientSession:
         if self._session is None:

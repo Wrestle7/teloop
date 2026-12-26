@@ -21,26 +21,11 @@ from agent_harness import __version__
 from agent_harness.closeout import CloseoutConfig
 from agent_harness.config import AgentConfig, LLMProvider, SandboxMode
 from agent_harness.evals import TrialResult, load_benchmark_tasks, render_markdown_report, run_eval_suite
-from agent_harness.loop import (
-    AgentLoop,
-    OpenAICompatibleLLMClient,
-    PytestCompletionVerifier,
-    make_no_test_edit_guard,
-)
-from agent_harness.memory import ConflictPolicy, LightweightMemoryManager, MemoryBundle
-from agent_harness.loop.checkpoint import Checkpoint, load_snapshot
-from agent_harness.plan import PlanState, create_plan_tool
-from agent_harness.sandbox import SandboxInitError, SandboxWorkspace, check_docker_available
-from agent_harness.sandbox.patch import export_patch, inspect_patch
-from agent_harness.tools.development import register_development
+from agent_harness.loop.checkpoint import load_snapshot
+from agent_harness.runtime import RunSpec, open_run, validated_config
+from agent_harness.sandbox import SandboxInitError, check_docker_available
+from agent_harness.sandbox.patch import inspect_patch
 from agent_harness.schemas import RunSummary, StopReason, TraceEvent
-from agent_harness.tools import (
-    AutoApprovePolicy,
-    InteractivePermissionPolicy,
-    PermissionPolicy,
-    StdioMCPClient,
-    create_builtin_registry,
-)
 from agent_harness.trace import TraceEventCallback
 
 
@@ -294,6 +279,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument("--requirements", type=Path, help="读取公开需求 JSON 数组并开启覆盖检查")
     for entry in (run_parser, eval_parser):
+        entry.add_argument("--max-output-tokens", type=int, metavar="N", help="单次模型响应的 Token 上限")
         entry.add_argument("--completion-hint", action="store_true", help="编辑后自测通过时核验并提示收尾")
         entry.add_argument("--coverage", action="store_true", help="核对需求，评测时优先使用 task.json 的 requirements")
         entry.add_argument("--early-coverage", action="store_true", help="开启需求覆盖，并在首次编辑轮后先检查一次")
@@ -454,6 +440,28 @@ def make_cli_event_printer(
     return _on_event
 
 
+def build_cli_spec(
+    config: AgentConfig,
+    repo_path: str | Path,
+    task: str,
+    *,
+    auto_approve_pytest: bool = False,
+    use_mcp: bool = False,
+    out_patch: Path | None = None,
+    development: bool = False,
+    allow_commands: bool = False,
+    show_diff: bool = False,
+    checkpoint_path: Path | None = None,
+    resume: bool = False,
+) -> RunSpec:
+    return RunSpec.create(
+        source="cli", config=config, repo=repo_path, task=task,
+        auto_approve_pytest=auto_approve_pytest, use_mcp=use_mcp, out_patch=out_patch,
+        development=development, allow_commands=allow_commands, show_diff=show_diff,
+        checkpoint_path=checkpoint_path, resume=resume,
+    )
+
+
 async def _execute_agent_run(
     config: AgentConfig,
     repo_path: str | Path,
@@ -469,95 +477,23 @@ async def _execute_agent_run(
     checkpoint_path: Path | None = None,
     resume: bool = False,
 ) -> RunSummary:
-    """在隔离沙盒中运行完整 Agent Loop，自动装配防作弊护栏、Plan、轻量 Memory 与 pytest 验证器。"""
-    source_repo_name = Path(repo_path).resolve().name
-    with SandboxWorkspace(
-        repo_path,
-        mode=config.sandbox_mode.value,
-        docker_image=config.docker_image,
-    ) as sandbox:
-        write_guard = None if development else make_no_test_edit_guard(sandbox)
-        auto_tools = frozenset({"run_pytest", "run_command"} if allow_commands else {"run_pytest"})
-        policy: PermissionPolicy = (
-            AutoApprovePolicy(write_guard=write_guard, allowed_high_risk_tools=auto_tools)
-            if auto_approve_pytest
-            else InteractivePermissionPolicy(write_guard=write_guard)
-        )
-        verifier = PytestCompletionVerifier(
-            sandbox,
-            timeout_sec=config.tool_timeout_sec,
-            development=development,
-        )
-        registry = create_builtin_registry(
-            sandbox,
-            default_timeout_sec=config.tool_timeout_sec,
-            edit_feedback=config.edit_feedback,
-        )
-        if development:
-            register_development(registry, sandbox, config.tool_timeout_sec)
-        plan_state: PlanState | None = None
-        if config.enable_plan_tool:
-            plan_state = PlanState()
-            registry.register(create_plan_tool(plan_state))
-
-        memory_bundle: MemoryBundle | None = None
-        if config.enable_memory:
-            mem_mgr = LightweightMemoryManager(
-                memory_file=config.memory_file,
-                max_rules_chars=config.max_project_rules_chars,
-                top_k=config.max_memory_lessons,
-                tag_pairs=config.memory_tag_pairs,
-                max_lessons_chars=config.max_memory_lessons_chars,
-                conflict_policy=ConflictPolicy(config.memory_conflict_policy),
-            )
-            memory_bundle = mem_mgr.load_for_task(
-                repo_root=sandbox.root,
-                task=task,
-                repo_label=source_repo_name,
-            )
-
-        async def run_and_export(loop: AgentLoop) -> RunSummary:
-            if checkpoint_path:
-                loop.checkpoint = Checkpoint(checkpoint_path, sandbox, resume=resume)
-            result = await loop.run(task=task)
-            if out_patch is not None or show_diff or development:
-                dest = out_patch or config.trace_dir / "patches" / f"{result.run_id}.patch"
-                saved = await asyncio.to_thread(export_patch, sandbox.changes, dest)
-                print(f"补丁已保存到 {saved}" if saved else "本次没有可导出的净修改")
-                if saved and show_diff:
-                    print(saved.read_text(encoding="utf8", errors="replace"))
-            return result
-
-        async with OpenAICompatibleLLMClient(config) as llm:
-            if use_mcp:
-                async with StdioMCPClient.for_readonly_sandbox(
-                    sandbox.root,
-                    call_timeout_sec=config.tool_timeout_sec,
-                ) as mcp_client:
-                    await mcp_client.register_into(registry, replace=True)
-                    loop = AgentLoop(
-                        config=config,
-                        llm=llm,
-                        registry=registry,
-                        permission_policy=policy,
-                        verifier=verifier,
-                        plan_state=plan_state,
-                        memory_bundle=memory_bundle,
-                        on_event=on_event,
-                    )
-                    return await run_and_export(loop)
-
-            loop = AgentLoop(
-                config=config,
-                llm=llm,
-                registry=registry,
-                permission_policy=policy,
-                verifier=verifier,
-                plan_state=plan_state,
-                memory_bundle=memory_bundle,
-                on_event=on_event,
-            )
-            return await run_and_export(loop)
+    """保持单机调用约定，运行资源由共享会话管理。"""
+    spec = build_cli_spec(
+        config, repo_path, task, auto_approve_pytest=auto_approve_pytest, use_mcp=use_mcp,
+        out_patch=out_patch, development=development, allow_commands=allow_commands,
+        show_diff=show_diff, checkpoint_path=checkpoint_path, resume=resume,
+    )
+    async with open_run(spec, on_event=on_event) as session:
+        outcome = await session.run()
+    if outcome.patch_error is not None:
+        raise RuntimeError(outcome.patch_error)
+    if out_patch is not None or show_diff or development:
+        print(f"补丁已保存到 {outcome.patch}" if outcome.patch else "本次没有可导出的净修改")
+        if outcome.patch and show_diff:
+            print(outcome.patch.read_text(encoding="utf8", errors="replace"))
+    if outcome.summary is None:
+        raise RuntimeError("执行未产生终态摘要")
+    return outcome.summary
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -600,7 +536,9 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--retain-observation-chars 需要 0 到 500000 的整数")
         if (args.explore or args.explore_evidence) and args.max_steps is not None and args.max_steps < 3:
             parser.error("--explore 至少需要 3 步总预算")
-        for name in ("retrieval", "edit_feedback", "read_window_chars", "retain_observation_chars"):
+        if args.max_output_tokens is not None and args.max_output_tokens < 1:
+            parser.error("--max-output-tokens 需要正整数")
+        for name in ("retrieval", "edit_feedback", "read_window_chars", "retain_observation_chars", "max_output_tokens"):
             if getattr(args, name) is not None:
                 features[name] = getattr(args, name)
         if args.no_progress_reminder:
@@ -654,8 +592,10 @@ def main(argv: list[str] | None = None) -> int:
             overrides.update(memory_file=Path(args.memory_file), enable_memory=True)
         if args.sandbox:
             overrides["sandbox_mode"] = SandboxMode(args.sandbox)
-        if overrides:
-            confirmed = confirmed.model_copy(update=overrides)
+        try:
+            confirmed = validated_config(confirmed, overrides)
+        except ValueError as exc:
+            parser.error(f"运行参数无效 {exc}")
         if args.allow_commands and not (args.mode == "dev" and args.auto_approve_pytest
                                         and confirmed.sandbox_mode == SandboxMode.DOCKER):
             parser.error("--allow-commands 需同时指定 --mode dev --sandbox docker --auto-approve-pytest")
@@ -753,8 +693,10 @@ def main(argv: list[str] | None = None) -> int:
             eval_overrides["protect_unique_read_files"] = args.working_set_files
         if args.sandbox is not None:
             eval_overrides["sandbox_mode"] = SandboxMode(args.sandbox)
-        if eval_overrides:
-            confirmed = confirmed.model_copy(update=eval_overrides)
+        try:
+            confirmed = validated_config(confirmed, eval_overrides)
+        except ValueError as exc:
+            parser.error(f"评测参数无效 {exc}")
 
         if confirmed.sandbox_mode == SandboxMode.DOCKER:
             docker_status = check_docker_available(confirmed.docker_image)

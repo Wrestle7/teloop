@@ -43,8 +43,21 @@ def test_graph_resolves_package_exports_and_rejects_unqualified_ambiguity():
     symbol = "agent_harness.memory.LightweightMemoryManager"
     refs = index.references(symbol, 50, qualified=True)
     assert "agent_harness.memory.store.LightweightMemoryManager" in refs
-    assert "call agent_harness/cli.py:" in refs
-    assert "call agent_harness/evals/runner.py:" in refs
+    assert "call agent_harness/runtime/executor.py:" in refs
+    executor = "agent_harness.runtime.executor.open_run"
+    adapters = {"agent_harness/cli.py", "agent_harness/server/app.py", "agent_harness/evals/runner.py"}
+    memory_calls = [r for r in index.graph.refs[index.graph.resolve(symbol)] if r.kind == "call"]
+    assert [r.caller for r in memory_calls if r.path == "agent_harness/runtime/executor.py"] == [executor]
+    assert not any(r.path in adapters for r in memory_calls)
+
+    exported = "agent_harness.runtime.open_run"
+    assert index.graph.resolve(exported) == executor
+    calls = [r for r in index.graph.refs[executor] if r.kind == "call" and r.path in adapters]
+    assert sorted(r.path for r in calls) == sorted(adapters)
+    for ref in calls:
+        module = ref.path.removesuffix(".py").replace("/", ".")
+        assert index.graph.aliases[module + ".open_run"] == exported
+
     assert "未合并引用" in index.references("__init__", 10, qualified=True)
     refs = index.references("AgentLoop._run_impl", 50, qualified=True)
     assert "AgentLoop.run -> agent_harness.loop.engine.AgentLoop._run_impl" in refs

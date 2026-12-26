@@ -115,6 +115,8 @@ class Checkpoint:
                  for p in sorted(self.box.root.rglob("*")) if p.is_file()}
         # 凭据、真实 URL、系统环境和整个仓库的原文均不落盘。
         settings = config.model_dump(mode="json", exclude={"profiles", "trace_dir"})
+        if config.max_output_tokens is None:
+            settings.pop("max_output_tokens")  # 未限制模型输出时兼容原有快照。
         if not config.closeout.enabled:
             settings.pop("closeout")  # 旧检查点没有此项，关闭策略时沿用原绑定。
         elif not config.closeout.early_coverage:

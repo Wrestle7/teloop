@@ -14,7 +14,7 @@ import asyncio
 import json
 import time
 from collections.abc import AsyncIterator, Callable, Sequence
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -22,33 +22,22 @@ from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from agent_harness import __version__
 from agent_harness.config import AgentConfig, LLMProvider, SandboxMode
 from agent_harness.evals import load_benchmark_tasks
-from agent_harness.loop import (
-    AgentLoop,
-    LLMClient,
-    OpenAICompatibleLLMClient,
-    PytestCompletionVerifier,
-    make_no_test_edit_guard,
-)
-from agent_harness.memory import ConflictPolicy, LightweightMemoryManager, MemoryBundle
-from agent_harness.plan import PlanState, create_plan_tool
-from agent_harness.sandbox import (
-    DockerAvailability,
-    SandboxWorkspace,
-    check_docker_available,
-)
+from agent_harness.loop import LLMClient
+from agent_harness.runtime import RunSpec, open_run
+from agent_harness.sandbox import DockerAvailability, check_docker_available
 from agent_harness.schemas import StopReason, TraceEvent
 from agent_harness.server.storage import RunRecord, SQLiteRunStore, utc_now_iso
-from agent_harness.tools import AutoApprovePolicy, StdioMCPClient, create_builtin_registry
 
 
 LLMFactory = Callable[[AgentConfig], LLMClient]
 SandboxHook = Callable[[Path], None]
 DockerChecker = Callable[[str], DockerAvailability]
+WEB_MAX_STEPS = 50
 
 
 class RunStreamRequest(BaseModel):
@@ -58,13 +47,34 @@ class RunStreamRequest(BaseModel):
 
     repo_path: str = Field(min_length=1, max_length=500, description="目标仓库路径（须落在服务白名单目录内）")
     task: str = Field(min_length=1, max_length=4_000, description="任务指令")
-    provider: LLMProvider | None = Field(default=None, description="可选覆盖 LLM provider（deepseek / qwen）")
+    provider: LLMProvider | None = Field(default=None, description="选择服务支持的模型提供方")
     sandbox_mode: SandboxMode | None = Field(default=None, description="可选沙盒模式（local / docker）")
-    max_steps: int | None = Field(default=None, ge=1, le=50, description="可选最大步数上限")
+    max_steps: int | None = Field(default=None, ge=1, le=WEB_MAX_STEPS, description="可选最大步数上限")
     enable_masking: bool | None = Field(default=None, description="是否开启旧输出折叠")
     enable_plan: bool | None = Field(default=None, description="是否启用 update_plan 工具")
     enable_memory: bool | None = Field(default=None, description="是否加载轻量 Memory")
     use_mcp: bool = Field(default=False, description="是否通过 stdio MCP Server 提供只读工具")
+
+
+def build_web_spec(
+    req: RunStreamRequest, *, config: AgentConfig, repo_dir: Path, run_id: str,
+) -> RunSpec:
+    """只传递 v1 允许覆盖的选项，保留原始服务配置供统一执行器校验。"""
+    if req.max_steps is not None and req.max_steps > WEB_MAX_STEPS:
+        raise ValueError("max_steps 超过 v1 服务上限")
+    overrides = {
+        "provider": req.provider,
+        "sandbox_mode": req.sandbox_mode,
+        "max_steps": req.max_steps if req.max_steps is not None else min(config.max_steps, WEB_MAX_STEPS),
+        "enable_observation_masking": req.enable_masking,
+        "enable_plan_tool": req.enable_plan,
+        "enable_memory": req.enable_memory,
+    }
+    return RunSpec.create(
+        source="web", config=config, repo=repo_dir, task=req.task, run_id=run_id,
+        use_mcp=req.use_mcp, auto_approve_pytest=True,
+        overrides={k: v for k, v in overrides.items() if v is not None},
+    )
 
 
 def _format_sse(event: str, data: dict[str, Any]) -> str:
@@ -193,6 +203,7 @@ def create_app(
         docker_status = await _get_docker_status(default_cfg.docker_image)
         # 仅公开运行选项和题库是否存在，不返回各服务的配置、地址或密钥状态。
         benchmarks_present = await asyncio.to_thread(any, map(_has_benchmarks, resolved_roots))
+        docker_required = default_cfg.sandbox_mode == SandboxMode.DOCKER
         return {
             "status": "ok",
             "version": __version__,
@@ -200,7 +211,8 @@ def create_app(
             "default_sandbox_mode": default_cfg.sandbox_mode.value,
             "capabilities": {
                 "providers": [provider.value for provider in default_cfg.profiles],
-                "sandbox_modes": [mode.value for mode in SandboxMode],
+                "sandbox_modes": [SandboxMode.DOCKER.value] if docker_required else [mode.value for mode in SandboxMode],
+                "max_steps": min(default_cfg.max_steps, WEB_MAX_STEPS),
                 "benchmarks_present": benchmarks_present,
             },
             "docker_available": docker_status.ready,
@@ -226,24 +238,19 @@ def create_app(
     @app.post("/api/v1/runs/stream")
     async def stream_run(req: RunStreamRequest, request: Request) -> StreamingResponse:
         repo_dir = resolve_allowed_repo(req.repo_path, resolved_roots)
-
-        # 构建本次运行的强类型不可变配置
-        cfg = base_config or AgentConfig.from_env()
-        if req.provider is not None:
-            cfg = cfg.with_provider(req.provider)
-        overrides: dict[str, Any] = {}
-        if req.sandbox_mode is not None:
-            overrides["sandbox_mode"] = req.sandbox_mode
-        if req.max_steps is not None:
-            overrides["max_steps"] = req.max_steps
-        if req.enable_masking is not None:
-            overrides["enable_observation_masking"] = req.enable_masking
-        if req.enable_plan is not None:
-            overrides["enable_plan_tool"] = req.enable_plan
-        if req.enable_memory is not None:
-            overrides["enable_memory"] = req.enable_memory
-        if overrides:
-            cfg = cfg.model_copy(update=overrides)
+        run_id = f"srv-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}-{uuid4().hex[:6]}"
+        try:
+            config = base_config or AgentConfig.from_env()
+        except ValueError as exc:
+            raise HTTPException(status_code=500, detail="服务配置无效，请检查启动环境。") from exc
+        try:
+            spec = build_web_spec(req, config=config, repo_dir=repo_dir, run_id=run_id)
+        except ValidationError as exc:
+            # 避免向 HTTP 客户端回显 Pydantic 的原始配置输入。
+            raise HTTPException(status_code=400, detail="服务运行配置无效，请检查提供方和资源限制。") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        cfg = spec.config
 
         if cfg.sandbox_mode == SandboxMode.DOCKER:
             docker_status = await _get_docker_status(cfg.docker_image, force_refresh=True)
@@ -259,31 +266,7 @@ def create_app(
                 detail=f"provider={cfg.provider.value} 尚未配置有效 API Key。",
             )
 
-        run_id = f"srv-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}-{uuid4().hex[:6]}"
         await store.init()
-
-        # 并发槽位保护：满载立刻返回 HTTP 429 拒绝雪崩
-        async with slot_lock:
-            if len(active_tasks) >= max_slots:
-                raise HTTPException(
-                    status_code=429,
-                    detail=f"当前并发运行数已达上限（{max_slots}），请稍后重试。",
-                )
-            # 先占位登记，随后替换为真实 Task
-            placeholder: asyncio.Task[Any] = asyncio.create_task(asyncio.sleep(0))
-            active_tasks[run_id] = placeholder
-
-        await store.create_run(
-            RunRecord(
-                run_id=run_id,
-                status="running",
-                provider=cfg.provider.value,
-                model=cfg.model,
-                repo_path=str(repo_dir),
-                task=req.task,
-                created_at=utc_now_iso(),
-            )
-        )
 
         queue: asyncio.Queue[tuple[str, str, dict[str, Any]]] = asyncio.Queue(maxsize=512)
 
@@ -303,63 +286,14 @@ def create_app(
 
         async def _run_agent_job() -> None:
             try:
-                with SandboxWorkspace(
-                    repo_dir,
-                    mode=cfg.sandbox_mode.value,
-                    docker_image=cfg.docker_image,
-                ) as sandbox:
-                    if on_sandbox_created is not None:
-                        on_sandbox_created(sandbox.root)
-
-                    write_guard = make_no_test_edit_guard(sandbox)
-                    policy = AutoApprovePolicy(write_guard=write_guard)
-                    verifier = PytestCompletionVerifier(sandbox, timeout_sec=cfg.tool_timeout_sec)
-                    registry = create_builtin_registry(sandbox, default_timeout_sec=cfg.tool_timeout_sec)
-
-                    plan_state: PlanState | None = None
-                    if cfg.enable_plan_tool:
-                        plan_state = PlanState()
-                        registry.register(create_plan_tool(plan_state))
-
-                    memory_bundle: MemoryBundle | None = None
-                    if cfg.enable_memory:
-                        mem_mgr = LightweightMemoryManager(
-                            memory_file=cfg.memory_file,
-                            max_rules_chars=cfg.max_project_rules_chars,
-                            top_k=cfg.max_memory_lessons,
-                            tag_pairs=cfg.memory_tag_pairs,
-                            max_lessons_chars=cfg.max_memory_lessons_chars,
-                            conflict_policy=ConflictPolicy(cfg.memory_conflict_policy),
-                        )
-                        memory_bundle = mem_mgr.load_for_task(
-                            repo_root=sandbox.root,
-                            task=req.task,
-                            repo_label=repo_dir.name,
-                        )
-
-                    llm = llm_factory(cfg) if llm_factory is not None else OpenAICompatibleLLMClient(cfg)
-                    try:
-                        async with AsyncExitStack() as stack:
-                            if req.use_mcp:
-                                client = await stack.enter_async_context(
-                                    StdioMCPClient.for_readonly_sandbox(sandbox.root, call_timeout_sec=cfg.tool_timeout_sec)
-                                )
-                                await client.register_into(registry, replace=True)
-                            loop = AgentLoop(
-                                config=cfg,
-                                llm=llm,
-                                registry=registry,
-                                permission_policy=policy,
-                                verifier=verifier,
-                                plan_state=plan_state,
-                                memory_bundle=memory_bundle,
-                                on_event=_on_trace_event,
-                            )
-                            summary = await loop.run(task=req.task, run_id=run_id)
-                    finally:
-                        aclose = getattr(llm, "aclose", None)
-                        if callable(aclose):
-                            await aclose()
+                async with open_run(
+                    spec, llm_factory=llm_factory, on_event=_on_trace_event,
+                    on_sandbox_created=on_sandbox_created,
+                ) as session:
+                    outcome = await session.run()
+                    summary = outcome.summary
+                    if summary is None:
+                        raise RuntimeError("运行结束后没有生成摘要")
 
                 final_status = "completed" if summary.stop_reason == StopReason.COMPLETED else "failed"
                 await store.finish_run(
@@ -372,7 +306,10 @@ def create_app(
                     trace_path=summary.trace_path,
                     final_answer=summary.final_answer,
                 )
-                _enqueue("done", "run_summary", summary.model_dump(mode="json"))
+                final = summary.model_dump(mode="json")
+                if summary.trace_path:
+                    final["trace_path"] = Path(summary.trace_path).name
+                _enqueue("done", "run_summary", final)
             except asyncio.CancelledError:
                 # 保护持久化收尾不被二次取消打断，同时沙盒已由 with 上下文自动清理完毕
                 await asyncio.shield(
@@ -392,13 +329,27 @@ def create_app(
                     stop_reason="error",
                     error=err_msg,
                 )
-                _enqueue("error", "error", {"run_id": run_id, "error_type": type(exc).__name__, "message": str(exc)})
+                _enqueue("error", "error", {
+                    "run_id": run_id, "error_type": type(exc).__name__, "message": "任务执行失败，请查看运行记录。",
+                })
             finally:
                 # 同步释放并发槽位（无 await），杜绝 Starlette/anyio CancelScope 二次取消导致槽位永久泄漏
                 active_tasks.pop(run_id, None)
 
-        agent_task = asyncio.create_task(_run_agent_job(), name=f"agent-{run_id}")
+        # 同一临界区登记 SQLite 与实际任务，建表或插入失败时不留下占位槽。
         async with slot_lock:
+            if len(active_tasks) >= max_slots:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"当前并发运行数已达上限（{max_slots}），请稍后重试。",
+                )
+            await store.create_run(
+                RunRecord(
+                    run_id=run_id, status="running", provider=cfg.provider.value, model=cfg.model,
+                    repo_path=str(repo_dir), task=req.task, created_at=utc_now_iso(),
+                )
+            )
+            agent_task = asyncio.create_task(_run_agent_job(), name=f"agent-{run_id}")
             active_tasks[run_id] = agent_task
 
         async def _sse_generator() -> AsyncIterator[str]:

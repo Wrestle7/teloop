@@ -41,6 +41,24 @@ class LLMClient(Protocol):
         ...
 
 
+def completion_options(config: AgentConfig, output_limit: int | None) -> dict[str, Any]:
+    """仅对明确支持该参数的模型关闭思考，工具轮不依赖隐含的推理历史。"""
+    options: dict[str, Any] = {}
+    if config.provider == LLMProvider.ARK or (
+        config.provider == LLMProvider.DEEPSEEK and config.model in {"deepseek-flash", "deepseek-v4-flash"}
+    ):
+        options["extra_body"] = {"thinking": {"type": "disabled"}}
+    if output_limit is not None:
+        options["max_tokens"] = output_limit
+    return options
+
+
+def cached_input_tokens(prompt: int, native: int | None, standard: int | None) -> int:
+    """字段并存时按原生计数，缺失或超出输入上限按全部未命中估价。"""
+    value = standard if native is None else native
+    return value if type(value) is int and 0 <= value <= prompt else 0
+
+
 class OpenAICompatibleLLMClient:
     """基于官方 AsyncOpenAI SDK 的 OpenAI 兼容客户端。"""
 
@@ -52,7 +70,12 @@ class OpenAICompatibleLLMClient:
         max_output_tokens: int | None = None,
     ) -> None:
         self.config = config
-        self.max_output_tokens = max_output_tokens
+        self.max_output_tokens = max_output_tokens if max_output_tokens is not None else config.max_output_tokens
+        if self.max_output_tokens is not None:
+            if type(self.max_output_tokens) is not int or self.max_output_tokens < 1:
+                raise ValueError("单次模型输出上限必须为正整数")
+            if config.max_output_tokens is not None and self.max_output_tokens > config.max_output_tokens:
+                raise ValueError("客户端输出上限超过运行配置")
         self._client = AsyncOpenAI(
             api_key=config.api_key.get_secret_value(),
             base_url=config.base_url,
@@ -66,12 +89,7 @@ class OpenAICompatibleLLMClient:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
     ) -> LLMResponse:
-        options: dict[str, Any] = {}
-        if self.config.provider == LLMProvider.ARK:
-            # 与 Instruct-2507 保持同为非思考模式，工具轮不依赖隐含的推理历史。
-            options["extra_body"] = {"thinking": {"type": "disabled"}}
-        if self.max_output_tokens is not None:
-            options["max_tokens"] = self.max_output_tokens
+        options = completion_options(self.config, self.max_output_tokens)
         resp = await self._client.chat.completions.create(
             model=self.config.model,
             messages=messages,  # type: ignore[arg-type]
@@ -109,7 +127,10 @@ class OpenAICompatibleLLMClient:
             or (prompt_tokens + completion_tokens)
         )
         details = getattr(raw_usage, "prompt_tokens_details", None)
-        cached = int(getattr(details, "cached_tokens", 0) or 0)
+        cached = cached_input_tokens(
+            prompt_tokens, getattr(raw_usage, "prompt_cache_hit_tokens", None),
+            getattr(details, "cached_tokens", None),
+        )
         cost_usd = self.config.estimate_cost_usd(prompt_tokens, completion_tokens, cached)
 
         return LLMResponse(

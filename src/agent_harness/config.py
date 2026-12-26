@@ -53,8 +53,9 @@ class LLMProfile(BaseModel):
     api_key: SecretStr = Field(default=SecretStr(""))
     base_url: str = Field(min_length=1)
     model: str = Field(min_length=1)
-    input_price_per_1m_usd: float = Field(default=0.0, ge=0.0)
-    output_price_per_1m_usd: float = Field(default=0.0, ge=0.0)
+    input_price_per_1m_usd: float = Field(default=0.0, ge=0.0, allow_inf_nan=False)
+    cached_input_price_per_1m_usd: float | None = Field(default=None, ge=0.0, allow_inf_nan=False)
+    output_price_per_1m_usd: float = Field(default=0.0, ge=0.0, allow_inf_nan=False)
 
     @property
     def has_api_key(self) -> bool:
@@ -114,10 +115,11 @@ class AgentConfig(BaseModel):
 
     # 熔断与自愈阈值
     max_steps: int = Field(default=20, ge=1, le=200)
-    max_cost_usd: float = Field(default=0.50, gt=0.0)
+    max_output_tokens: int | None = Field(default=None, ge=1)
+    max_cost_usd: float = Field(default=0.50, gt=0.0, allow_inf_nan=False)
     # 仅将人民币估算值折算到原有的美元预算，非实时汇率。对照报告直接用人民币。
     budget_cny_per_usd: float = Field(default=7.0, gt=0, allow_inf_nan=False)
-    tool_timeout_sec: float = Field(default=30.0, gt=0.0)
+    tool_timeout_sec: float = Field(default=30.0, gt=0.0, allow_inf_nan=False)
     max_validation_retries: int = Field(default=3, ge=1, le=10)
     loop_repeat_threshold: int = Field(default=3, ge=2, le=20)
 
@@ -204,7 +206,10 @@ class AgentConfig(BaseModel):
         if cny is not None:
             return round(cny / self.budget_cny_per_usd, 8)
         profile = self.active_profile
-        input_cost = (prompt_tokens / 1_000_000) * profile.input_price_per_1m_usd
+        cached_price = profile.cached_input_price_per_1m_usd
+        if cached_price is None:
+            cached_price = profile.input_price_per_1m_usd
+        input_cost = ((prompt_tokens - cached) * profile.input_price_per_1m_usd + cached * cached_price) / 1_000_000
         output_cost = (completion_tokens / 1_000_000) * profile.output_price_per_1m_usd
         return round(input_cost + output_cost, 8)
 
@@ -227,6 +232,8 @@ class AgentConfig(BaseModel):
         raw_sandbox = sandbox_mode or os.getenv("AGENT_SANDBOX_MODE", SandboxMode.LOCAL.value)
         selected_sandbox = SandboxMode(str(raw_sandbox).strip().lower())
 
+        cached_price = os.getenv("DEEPSEEK_CACHED_INPUT_PRICE_PER_1M", "").strip()
+        max_output = os.getenv("AGENT_MAX_OUTPUT_TOKENS", "").strip()
         profiles = {
             **_paid_profiles(load_keys=True),
             LLMProvider.DEEPSEEK: LLMProfile(
@@ -235,6 +242,7 @@ class AgentConfig(BaseModel):
                 base_url=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
                 model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
                 input_price_per_1m_usd=float(os.getenv("DEEPSEEK_INPUT_PRICE_PER_1M", "0.27")),
+                cached_input_price_per_1m_usd=float(cached_price) if cached_price else None,
                 output_price_per_1m_usd=float(os.getenv("DEEPSEEK_OUTPUT_PRICE_PER_1M", "1.10")),
             ),
             LLMProvider.QWEN: LLMProfile(
@@ -261,6 +269,7 @@ class AgentConfig(BaseModel):
             profiles=profiles,
             temperature=float(os.getenv("AGENT_TEMPERATURE", "0.0")),
             max_steps=int(os.getenv("AGENT_MAX_STEPS", "20")),
+            max_output_tokens=int(max_output) if max_output else None,
             max_cost_usd=float(os.getenv("AGENT_MAX_COST_USD", "0.50")),
             budget_cny_per_usd=float(os.getenv("AGENT_BUDGET_CNY_PER_USD", "7")),
             tool_timeout_sec=float(os.getenv("AGENT_TOOL_TIMEOUT_SEC", "30")),

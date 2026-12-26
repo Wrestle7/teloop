@@ -15,7 +15,6 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
-import subprocess
 import sys
 import time
 from collections import Counter
@@ -29,19 +28,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from agent_harness.closeout import CloseoutConfig, CloseoutState, Requirement
 from agent_harness.config import AgentConfig
-from agent_harness.loop import (
-    AgentLoop,
-    LLMClient,
-    OpenAICompatibleLLMClient,
-    PytestCompletionVerifier,
-    make_no_test_edit_guard,
-)
-from agent_harness.memory import ConflictPolicy, LightweightMemoryManager, MemoryBundle
-from agent_harness.plan import PlanState, create_plan_tool
+from agent_harness.loop import LLMClient
+from agent_harness.runtime import RunSpec, open_run, validated_config
 from agent_harness.sandbox import SandboxWorkspace, run_subprocess_in_sandbox
-from agent_harness.sandbox.patch import export_patch
 from agent_harness.schemas import StopReason
-from agent_harness.tools import AutoApprovePolicy, StdioMCPClient, create_builtin_registry
 
 
 DifficultyLevel = Literal["easy", "medium", "hard"]
@@ -311,6 +301,19 @@ async def run_hidden_tests_holdout(
     return False, "hidden_tests_failed" if res.exit_code == 1 else "hidden_tests_error"
 
 
+def build_trial_spec(
+    *, config: AgentConfig, task: BenchmarkTask, run_id: str, use_mcp: bool = False,
+) -> RunSpec:
+    """只向执行器交付任务正文、公开需求和运行参数。隐藏终审由评测器单独持有。"""
+    overrides = {}
+    if config.closeout.coverage and not config.closeout.requirements and task.requirements:
+        overrides["closeout"] = {**config.closeout.model_dump(), "requirements": task.requirements}
+    return RunSpec.create(
+        source="eval", config=config, repo=task.repo_path, task=task.prompt, repo_label=task.task_id,
+        run_id=run_id, use_mcp=use_mcp, auto_approve_pytest=True, overrides=overrides,
+    )
+
+
 async def run_single_trial(
     *,
     eval_id: str,
@@ -326,125 +329,46 @@ async def run_single_trial(
     started = time.perf_counter()
 
     try:
-        if config.closeout.coverage and not config.closeout.requirements and task.requirements:
-            config = config.model_copy(update={
-                "closeout": config.closeout.model_copy(update={"requirements": task.requirements})
-            })
-        with SandboxWorkspace(
-            task.repo_path,
-            mode=config.sandbox_mode.value,
-            docker_image=config.docker_image,
-        ) as sandbox:
-            verifier = PytestCompletionVerifier(sandbox, timeout_sec=config.tool_timeout_sec)
-            write_guard = make_no_test_edit_guard(sandbox)
-            policy = AutoApprovePolicy(write_guard=write_guard)
-            registry = create_builtin_registry(sandbox, default_timeout_sec=config.tool_timeout_sec,
-                                               edit_feedback=config.edit_feedback)
-            plan_state: PlanState | None = None
-            if config.enable_plan_tool:
-                plan_state = PlanState()
-                registry.register(create_plan_tool(plan_state))
+        spec = build_trial_spec(config=config, task=task, run_id=run_id, use_mcp=use_mcp)
+        config = spec.config
+        async with open_run(spec, llm_factory=llm_factory) as session:
+            outcome = await session.run()
+            summary = outcome.summary
+            if summary is None:
+                raise RuntimeError("运行结束后没有生成摘要")
+            state = summary.closeout
+            # 复用当前版本的独立公开终检；未做过时即使模型耗尽预算也要补验。
+            if state is not None and state.final_public is not None:
+                public_passed = state.final_public
+                ver_reason = state.final_reason or "pytest_error"
+                tampered = state.tampered_files
+            else:
+                before = time.perf_counter()
+                final_ver = await session.verifier.verify()
+                public_passed = final_ver.passed
+                ver_reason = final_ver.reason
+                tampered = final_ver.tampered_files
+                if state is not None:
+                    state.verifier_ms += (time.perf_counter() - before) * 1000
+                    state.public_runs += 1
+                    state.final_public, state.final_reason = public_passed, ver_reason
+                    state.tampered_files = tampered
 
-            memory_bundle: MemoryBundle | None = None
-            if config.enable_memory:
-                mem_mgr = LightweightMemoryManager(
-                    memory_file=config.memory_file,
-                    max_rules_chars=config.max_project_rules_chars,
-                    top_k=config.max_memory_lessons,
-                    tag_pairs=config.memory_tag_pairs,
-                    max_lessons_chars=config.max_memory_lessons_chars,
-                    conflict_policy=ConflictPolicy(config.memory_conflict_policy),
+            # 模型和 MCP 已随 run() 结束关闭，先导出补丁，再由评测器注入隐藏测试。
+            await session.export(outcome)
+            hidden_passed: bool | None = None
+            hidden_ms = 0.0
+            if public_passed:
+                before = time.perf_counter()
+                hidden_passed, hidden_reason = await run_hidden_tests_holdout(
+                    task.repo_path, session.sandbox.root, timeout_sec=config.tool_timeout_sec,
+                    sandbox=session.sandbox,
                 )
-                memory_bundle = mem_mgr.load_for_task(
-                    repo_root=sandbox.root,
-                    task=task.prompt,
-                    repo_label=task.task_id,
-                )
-
-            llm = llm_factory(config) if llm_factory is not None else OpenAICompatibleLLMClient(config)
-            try:
-                if use_mcp:
-                    async with StdioMCPClient.for_readonly_sandbox(
-                        sandbox.root, call_timeout_sec=config.tool_timeout_sec
-                    ) as mcp_client:
-                        await mcp_client.register_into(registry, replace=True)
-                        loop = AgentLoop(
-                            config=config,
-                            llm=llm,
-                            registry=registry,
-                            permission_policy=policy,
-                            verifier=verifier,
-                            plan_state=plan_state,
-                            memory_bundle=memory_bundle,
-                        )
-                        summary = await loop.run(task.prompt, run_id=run_id)
-                else:
-                    loop = AgentLoop(
-                        config=config,
-                        llm=llm,
-                        registry=registry,
-                        permission_policy=policy,
-                        verifier=verifier,
-                        plan_state=plan_state,
-                        memory_bundle=memory_bundle,
-                    )
-                    summary = await loop.run(task.prompt, run_id=run_id)
-
-                # 阶段 1：独立客观公开终检（测试零篡改且公开 pytest 全绿）
-                state = summary.closeout
-                if state is not None and state.final_public is not None:
-                    public_passed = state.final_public
-                    ver_reason = state.final_reason or "pytest_error"
-                    tampered = state.tampered_files
-                else:
-                    before = time.perf_counter()
-                    final_ver = await verifier.verify()
-                    public_passed = final_ver.passed
-                    ver_reason = final_ver.reason
-                    tampered = final_ver.tampered_files
-                    if state is not None:
-                        state.verifier_ms += (time.perf_counter() - before) * 1000
-                        state.public_runs += 1
-                        state.final_public, state.final_reason = public_passed, ver_reason
-                        state.tampered_files = tampered
-
-                patch = None
-                patch_error = None
-                if sandbox.changes:
-                    try:
-                        patch = await asyncio.to_thread(
-                            export_patch, sandbox.changes, config.trace_dir / "patches" / f"{run_id}.patch"
-                        )
-                    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
-                        # 保留测试判定，同时独立报告补丁交付失败。
-                        patch_error = str(exc)
-                # 阶段 2：SWE-bench 风格隐藏终审（仅当公开通过且仓库配有 hidden_tests/ 时注入执行）
-                hidden_passed: bool | None = None
-                hidden_ms = 0.0
-                if public_passed:
-                    before = time.perf_counter()
-                    hidden_passed, hidden_reason = await run_hidden_tests_holdout(
-                        task.repo_path,
-                        sandbox.root,
-                        timeout_sec=config.tool_timeout_sec,
-                        sandbox=sandbox,
-                    )
-                    if hidden_passed is not None:
-                        hidden_ms = round((time.perf_counter() - before) * 1000, 3)
-                    if hidden_passed is False:
-                        passed = False
-                        ver_reason = hidden_reason
-                    elif hidden_passed is True:
-                        passed = True
-                        ver_reason = hidden_reason
-                    else:
-                        passed = True
-                else:
-                    passed = False
-            finally:
-                aclose = getattr(llm, "aclose", None)
-                if callable(aclose):
-                    await aclose()
+                if hidden_passed is not None:
+                    hidden_ms = round((time.perf_counter() - before) * 1000, 3)
+                    ver_reason = hidden_reason
+            passed = public_passed and hidden_passed is not False
+            outcome.record_verification(public=public_passed, hidden=hidden_passed, reason=ver_reason)
 
         latency = round(time.perf_counter() - started, 3)
         return TrialResult(
@@ -470,8 +394,8 @@ async def run_single_trial(
             cost_usd=summary.budget.total_cost_usd,
             latency_sec=latency,
             trace_path=summary.trace_path,
-            patch_path=str(patch) if patch else None,
-            patch_error=patch_error,
+            patch_path=str(outcome.patch) if outcome.patch else None,
+            patch_error=outcome.patch_error,
             error=summary.final_answer if summary.stop_reason == StopReason.ERROR else None,
         )
     except Exception as exc:  # noqa: BLE001 - 单试次故障隔离，不中断整批评测
@@ -705,8 +629,8 @@ async def run_eval_suite(
     for variant_name, enable_masking in variant_specs:
         if abort_event.is_set():
             break
-        variant_cfg = config.model_copy(
-            update={
+        variant_cfg = validated_config(
+            config, {
                 "enable_observation_masking": enable_masking,
                 "trace_dir": traces_subdir,
             }
