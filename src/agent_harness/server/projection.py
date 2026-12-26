@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from hashlib import sha256
 from math import isfinite
 import os
 from pathlib import Path
@@ -10,7 +11,9 @@ import re
 import sqlite3
 from typing import Any
 
-from agent_harness.schemas import BudgetState, TokenUsage, TraceEvent
+from agent_harness.loop.explorer import READ_ONLY
+from agent_harness.sandbox.patch import private_component
+from agent_harness.schemas import BudgetState, StopReason, TokenUsage, TraceEvent
 from agent_harness.server.managed_store import ManagedStoreMixin, attempt, encode, now
 from agent_harness.tools.permissions import PYTEST_SCOPES
 
@@ -24,7 +27,8 @@ _EFFECTIVE = {
     "max_steps", "max_requests", "max_output_tokens", "max_cost_usd", "effective_input_bound",
     "assistant_max_output_tokens", "main_cost_reserve_usd", "approval_timeout_sec", "tool_timeout_sec",
     "use_mcp", "auto_approve_pytest", "allow_commands", "enable_plan_tool", "enable_memory",
-    "enable_observation_masking", "explore", "requirements_count", "request_limit",
+    "enable_observation_masking", "explore", "explore_evidence", "explore_team", "review_diff",
+    "requirements_count", "request_limit",
 }
 _DIGESTS = {
     "candidate_digest", "baseline_digest", "changes_digest", "tests_digest", "environment_digest",
@@ -44,6 +48,20 @@ _CODES = {
     "error_type", "tool_call_id",
 }
 _REQUEST_PHASES = {"reserved": 0, "sent": 1, "unknown": 2, "released": 2, "settled": 2}
+_CHILDREN = ("explorer", "explore_a", "explore_b", "review")
+_NODES = {"main", "join", *_CHILDREN}
+_LIFECYCLE = {"node_started", "node_finished", "node_skipped", "node_degraded", "team_joined", "review_finished"}
+_STATUS = {"running", "completed", "skipped", "degraded", "cancelled", "failed", "needs_reconciliation"}
+_REASONS = {
+    "start", "resume", "branches_ready", "check_eligibility", "no_eligible_round",
+    "step_limit", "node_step_limit", "request_limit", "unknown_price", "unknown_input_bound",
+    "input_too_large", "main_reserve", "cost_limit", "no_workspace", "no_readonly_tools",
+    "transient_error", "request_unknown", "cancelled", "invalid_brief", "no_valid_citation",
+    "no_visible_evidence", "tool_timeout", "tool_batch_limit", "duplicate_call", "no_tool_call",
+    "unexpected_tool_call", "no_edit", "no_net_changes", "no_successful_test", "missing_verifier",
+    "permission_denied", "public_failed", "requirement_failed", "incomplete_diff", "no_review_material",
+    "stale_evidence", "no_findings", "partial", *(reason.value for reason in StopReason),
+}
 _KNOWN = {
     "run_started", "run_resumed", "run_cancelled", "run_finished", "needs_reconciliation",
     "checkpoint_saved", "llm_request", "llm_response", "llm_error", "response_recovered",
@@ -84,6 +102,10 @@ def _model(value: Any) -> str | None:
 
 def safe_effective(config: dict) -> dict:
     public = _numbers(config, _EFFECTIVE)
+    if "explore" in public:
+        # 公告明确表达关闭状态。缺省键只为旧任务摘要兼容而保留。
+        public.setdefault("explore_team", False)
+        public.setdefault("review_diff", False)
     for key in ("mode", "provider", "sandbox_mode", "pricing_mode"):
         if code(config.get(key)):
             public[key] = config[key]
@@ -131,6 +153,63 @@ def safe_fields(data: dict) -> dict:
         result["verification"] = safe_fields(data["verification"])
     if "retry_request" in data:
         result["retry_request"] = _ids(data["retry_request"])
+    return result
+
+
+def _reference(item: Any, node: str, revision: int) -> dict | None:
+    if not isinstance(item, dict):
+        return None
+    origin = item.get("node")
+    if origin not in (("explore_a", "explore_b") if node == "join" else (node,)):
+        return None
+    path = item.get("path")
+    if (not isinstance(path, str) or not path.isprintable() or len(path) > 220 or ":" in path or "\\" in path
+            or any(not part or part in {".", ".."} or part.rstrip(" .") != part or private_component(part, root=i == 0)
+                   for i, part in enumerate(path.split("/")))):
+        return None
+    start, end = item.get("first"), item.get("last")
+    uid, digest, call = item.get("id"), item.get("file_digest"), item.get("call_id")
+    tools = ("diff", "public_check") if origin == "review" else ("grep", "read_file")
+    if (type(start) is not int or type(end) is not int or not 1 <= start <= end <= 1_000_000
+            or type(item.get("revision")) is not int or item["revision"] != revision
+            or not isinstance(uid, str) or not re.fullmatch("E[1-9][0-9]?", uid)
+            or not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest)
+            or item.get("tool") not in tools or not isinstance(call, str) or not call):
+        return None
+    return dict(node=origin, id=uid, revision=revision, path=path, first=start, last=end,
+                file_digest=digest, conflict=item.get("conflict") is True, tool=item["tool"],
+                call_digest=sha256(call.encode()).hexdigest())
+
+
+def _node_fields(data: dict) -> dict:
+    node, revision = code(data.get("node")), data.get("revision")
+    if node not in _NODES or type(revision) is not int or not 0 <= revision < 2**63:
+        return {}
+    result = _numbers(data, {"steps", "physical_requests", "unknown_requests", "total_tokens",
+                             "total_cost_usd", "accepted", "rejected", "conflicts", "summary_chars"})
+    dependencies = [dep for dep in _ids(data.get("depends_on")) if dep in _NODES and dep != node]
+    result.update(node=node, revision=revision, depends_on=list(dict.fromkeys(dependencies)))
+    if code(data.get("status")) in _STATUS:
+        result["status"] = data["status"]
+    if data.get("reason"):
+        result["reason"] = data["reason"] if code(data["reason"]) in _REASONS else "other"
+    digest = data.get("candidate_digest")
+    if isinstance(digest, str) and re.fullmatch("[0-9a-f]{64}", digest):
+        result["candidate_digest"] = digest
+    if isinstance(data.get("evidence"), list):
+        result["evidence"] = [ref for item in data["evidence"][:36] if (ref := _reference(item, node, revision))]
+    return result
+
+
+def _child_fields(data: dict) -> dict:
+    result = _numbers(data, {"ok", "success", "duration_ms", "is_error"})
+    if code(data.get("name")) in READ_ONLY:
+        result["name"] = data["name"]
+    identifier = data.get("tool_call_id") or data.get("id")
+    if isinstance(identifier, str):
+        result["call_digest"] = sha256(identifier.encode()).hexdigest()
+    if isinstance(data.get("usage"), dict):
+        result["usage"] = _usage(data["usage"])
     return result
 
 
@@ -190,13 +269,17 @@ def record_usage(db: sqlite3.Connection, row: dict, info: dict, *, checkpoint: b
     if prior:
         if not checkpoint and _REQUEST_PHASES[phase] <= _REQUEST_PHASES[prior["phase"]]:
             return
+        # 已出站但获供应方确认未计费的请求仍占一次物理尝试。
+        if not checkpoint:
+            sent = sent or prior["sent"]
         db.execute("UPDATE run_usage SET phase=?,sent=?,usage_json=? WHERE root_run_id=? AND request_id=?",
                    (phase, int(sent), usage_json, root, uid))
     elif checkpoint or phase == "reserved" and isinstance(info.get("attempt"), int):
         db.execute(
-            "INSERT INTO run_usage VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO run_usage VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (root, uid, row["run_id"], info["node"], info["step"], info["attempt"], phase, int(sent),
-             info.get("reserve_usd", 0), info.get("input_digest"), info.get("pricing_digest"), usage_json),
+             info.get("reserve_usd", 0), info.get("input_digest"), info.get("pricing_digest"), usage_json,
+             code(info.get("retry_of"))),
         )
 
 
@@ -209,7 +292,7 @@ class _Line:
     payload: dict
 
 
-def _read(path: Path, identity: str, run_id: str, offset: int, limit: int) -> tuple[list[_Line], int, bool]:
+def _read(path: Path, identity: str, run_id: str, offset: int, limit: int, source: str) -> tuple[list[_Line], int, bool]:
     lines = []
     with path.open("rb") as stream:
         stat = os.fstat(stream.fileno())
@@ -233,8 +316,21 @@ def _read(path: Path, identity: str, run_id: str, offset: int, limit: int) -> tu
                 if event.run_id != run_id or event.step >= 2**63:
                     raise ValueError
                 name = event.event_type if _EVENT.fullmatch(event.event_type) else "trace_event"
-                data = safe_fields(event.payload) if name in _KNOWN else {}
-                if name == "coverage_check" and isinstance(event.payload.get("evidence"), dict):
+                if source == "main" and name in _LIFECYCLE:
+                    data = _node_fields(event.payload)
+                elif name == "explorer_finished":
+                    data = _numbers(event.payload, {"steps", "total_tokens", "summary_chars"})
+                    evidence = event.payload.get("evidence")
+                    if isinstance(evidence, dict):
+                        data.update(_numbers(evidence, {"verified_count", "observed", "rejected"}))
+                elif source in {"explore_a", "explore_b", "review"}:
+                    if name == "evidence_observed" and event.payload.get("node") == source:
+                        data = _node_fields(event.payload)
+                    else:
+                        data = _child_fields(event.payload) if name in _KNOWN else {}
+                else:
+                    data = safe_fields(event.payload) if name in _KNOWN else {}
+                if source == "main" and name == "coverage_check" and isinstance(event.payload.get("evidence"), dict):
                     data["requirements"] = safe_requirements(event.payload["evidence"])
                 lines.append(_Line(offset, event.timestamp.isoformat(), name, event.step, data))
             except (ValueError, RecursionError):
@@ -292,7 +388,7 @@ class TraceProjector:
         async with self._lock:
             for source, folder, uid in (
                 ("main", self.trace_dir, self.run_id),
-                ("explorer", self.trace_dir / "exploration", self.run_id + "-explorer"),
+                *((node, self.trace_dir / "exploration", f"{self.run_id}-{node}") for node in _CHILDREN),
             ):
                 path = folder / f"{uid}.jsonl"
                 if path.is_file():
@@ -306,7 +402,7 @@ class TraceProjector:
         while True:
             position = await self.store.read(lambda db: _position(db, key))
             offset, incomplete = position
-            lines, end, partial = await asyncio.to_thread(_read, path, identity, uid, offset, self.batch_size)
+            lines, end, partial = await asyncio.to_thread(_read, path, identity, uid, offset, self.batch_size, source)
             marker = partial and final and not incomplete
             if not lines and not marker:
                 return
@@ -321,7 +417,22 @@ class TraceProjector:
                     seq += 1
                     entries.append((self.run_id, seq, item.timestamp, item.event_type, item.step,
                                     encode(item.payload), source, identity, item.offset))
-                    if item.event_type.startswith("request_"):
+                    if source != "main":
+                        continue
+                    if item.event_type == "explorer_finished" or (
+                        item.event_type in _LIFECYCLE and "status" in item.payload
+                    ):
+                        # 主轨迹里的显式状态优先于子轨迹的最后一个工具事件，跨批、重读仍保持一致。
+                        data = dict(item.payload)
+                        if item.event_type == "explorer_finished":
+                            node, status = "explorer", item.event_type
+                            data.update(depends_on=[], revision=0)
+                        else:
+                            node, status = data.pop("node"), data.pop("status")
+                        db.execute("INSERT INTO run_nodes VALUES(?,?,?,?,?) ON CONFLICT(run_id,node_id) DO UPDATE "
+                                   "SET status=excluded.status,step=MAX(step,excluded.step),detail_json=excluded.detail_json",
+                                   (self.run_id, node, status, item.step, encode(data)))
+                    elif item.event_type.startswith("request_"):
                         record_usage(db, row, {**item.payload, "step": item.step, "phase": item.event_type[8:]})
                     elif item.event_type in {"revision_changed", "coverage_check", "public_check"}:
                         report = item.payload
@@ -332,8 +443,9 @@ class TraceProjector:
                 if lines:
                     db.executemany("INSERT INTO run_events(run_id,seq,timestamp,event_type,step,payload_json,"
                                    "source,file_id,line_offset) VALUES(?,?,?,?,?,?,?,?,?)", entries)
-                    db.execute("INSERT INTO run_nodes VALUES(?,?,?,?) ON CONFLICT(run_id,node_id) DO UPDATE "
-                               "SET status=excluded.status,step=MAX(step,excluded.step)",
+                    db.execute("INSERT INTO run_nodes(run_id,node_id,status,step) VALUES(?,?,?,?) "
+                               "ON CONFLICT(run_id,node_id) DO UPDATE SET status=excluded.status,step=MAX(step,excluded.step) "
+                               "WHERE run_nodes.detail_json IS NULL",
                                (self.run_id, source, lines[-1].event_type, max(item.step for item in lines)))
                 if marker:
                     seq += 1

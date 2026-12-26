@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +16,7 @@ from agent_harness.evals import (
     run_eval_suite,
 )
 from agent_harness.loop import LLMResponse
-from agent_harness.sandbox import SandboxWorkspace, check_docker_available, run_subprocess_in_sandbox
+from agent_harness.sandbox import SandboxWorkspace, check_docker_available
 from agent_harness.schemas import TokenUsage, ToolCall
 
 
@@ -47,11 +46,7 @@ def test_all_five_benchmarks_load_and_fail_pytest_cleanly_before_fix() -> None:
             with SandboxWorkspace(task.repo_path) as sb:
                 # 验证运行期物理隔离：沙盒中绝不能出现 hidden_tests/
                 assert not (sb.root / "hidden_tests").exists()
-                res = await run_subprocess_in_sandbox(
-                    [sys.executable, "-m", "pytest", "-q"],
-                    cwd=sb.root,
-                    timeout_sec=15.0,
-                )
+                res = await sb.run_pytest(["-q"], timeout_sec=15.0)
                 assert res.timed_out is False, f"{task.task_id} timed out!"
                 assert res.exit_code == 1, (
                     f"{task.task_id} expected pytest assertion failure (exit_code=1), "

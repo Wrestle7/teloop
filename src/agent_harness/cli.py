@@ -24,6 +24,7 @@ from agent_harness.evals import TrialResult, load_benchmark_tasks, render_markdo
 from agent_harness.loop.checkpoint import load_snapshot
 from agent_harness.runtime import RunSpec, open_run, validated_config
 from agent_harness.runtime.delivery import check_output_paths, recover_delivery, recover_legacy_delivery
+from agent_harness.runtime.spec import COLLABORATION_FIELDS
 from agent_harness.sandbox import SandboxInitError, check_docker_available
 from agent_harness.sandbox.patch import reconcile_patch
 from agent_harness.schemas import BudgetState, RunSummary, StopReason, TraceEvent
@@ -307,6 +308,8 @@ def build_parser() -> argparse.ArgumentParser:
         entry.add_argument("--no-progress-reminder", action="store_true")
         entry.add_argument("--explore", action="store_true", help="从总预算分配最多 4 步给隔离的只读探索助手")
         entry.add_argument("--explore-evidence", action="store_true", help="启用只读探索，交接时只接受工具核实的行号")
+        entry.add_argument("--explore-team", action="store_true", help="双路只读探索，各至多 2 步，总预算不足 10 步时跳过")
+        entry.add_argument("--review-diff", action="store_true", help="自测和独立公开检查通过后，最多复核一次当前净差异")
         entry.add_argument("--retrieval-packages-only", action="store_true", help="将仓库检索限定到实现包与根构建配置")
         entry.add_argument("--skills", action="store_true", help="发现仓库内的项目技能，按需只读加载正文")
         entry.add_argument("--match-skills", action="store_true", help="仅展示名称或标签命中任务的最多三项项目技能")
@@ -554,6 +557,17 @@ def _export_finished(args: argparse.Namespace, path: Path, config: AgentConfig |
         return 1
 
 
+def _collaboration_options(args: argparse.Namespace, parser: argparse.ArgumentParser) -> dict[str, bool]:
+    options = {flag: True for flag in COLLABORATION_FIELDS if getattr(args, flag)}
+    if args.explore_evidence:
+        options["explore"] = True
+    if options.get("explore") and args.explore_team:
+        parser.error("--explore-team 与 --explore、--explore-evidence 互斥")
+    if options.get("explore") and args.max_steps is not None and args.max_steps < 3:
+        parser.error("--explore 至少需要 3 步总预算")
+    return options
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -635,8 +649,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--read-window-chars 需要 0 到 200000 的整数")
         if args.retain_observation_chars is not None and not 0 <= args.retain_observation_chars <= 500000:
             parser.error("--retain-observation-chars 需要 0 到 500000 的整数")
-        if (args.explore or args.explore_evidence) and args.max_steps is not None and args.max_steps < 3:
-            parser.error("--explore 至少需要 3 步总预算")
+        features.update(_collaboration_options(args, parser))
         if args.max_output_tokens is not None and args.max_output_tokens < 1:
             parser.error("--max-output-tokens 需要正整数")
         for name in ("retrieval", "edit_feedback", "read_window_chars", "retain_observation_chars",
@@ -645,10 +658,6 @@ def main(argv: list[str] | None = None) -> int:
                 features[name] = getattr(args, name)
         if args.no_progress_reminder:
             features["progress_reminder"] = False
-        if args.explore or args.explore_evidence:
-            features["explore"] = True
-        if args.explore_evidence:
-            features["explore_evidence"] = True
         if args.retrieval_packages_only:
             features["retrieval_packages_only"] = True
         if args.skills or args.match_skills:

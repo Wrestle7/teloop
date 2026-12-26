@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict
 
 
 WriteGuardFn = Callable[[str, dict[str, Any]], str | None]
-PYTEST_SCOPES = frozenset({"self_test", "submission", "proactive", "limit", "requirement_coverage"})
+PYTEST_SCOPES = frozenset({"self_test", "submission", "proactive", "limit", "requirement_coverage", "review"})
 
 
 def execution_purpose(name: str, args: dict[str, Any]) -> str:

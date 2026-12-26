@@ -145,12 +145,13 @@ async def run_subprocess_in_sandbox(
     cwd: Path,
     timeout_sec: float,
     env: dict[str, str] | None = None,
+    inherit_env: bool = True,
     max_stream_bytes: int = DEFAULT_MAX_STREAM_BYTES,
 ) -> CommandResult:
     """在沙盒目录内异步执行命令，支持超时后整棵进程树强杀并保留已输出内容。"""
     started = time.perf_counter()
 
-    merged_env = os.environ.copy()
+    merged_env = os.environ.copy() if inherit_env else {}
     # 强制子进程使用 UTF-8，避免 Windows 控制台默认 GBK 产生乱码
     merged_env["PYTHONUTF8"] = "1"
     merged_env["PYTHONIOENCODING"] = "utf-8"

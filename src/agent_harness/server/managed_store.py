@@ -18,7 +18,7 @@ from uuid import uuid4
 from filelock import FileLock
 
 
-VERSION = 2
+VERSION = 3
 ACTIVE = ("running", "waiting_approval", "cancelling", "finalizing")
 TERMINAL = ("finished", "error", "cancelled")
 _PHASES = {
@@ -123,9 +123,13 @@ def _upgrade(path: Path, legacy_sql: str) -> None:
                             if target.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                                 raise RuntimeError("数据库升级前备份验证失败")
                     # executescript 会隐式提交外层事务。迁移语句不含触发器，逐条执行。
-                    for sql in (legacy_sql + _SCHEMA).split(";"):
+                    for sql in ((legacy_sql + _SCHEMA) if version < 2 else "").split(";"):
                         if sql.strip():
                             db.execute(sql)
+                    if version < 3:
+                        # V2 的执行记录和原始事件不改写。缺失的早期节点信息不反推。
+                        db.execute("ALTER TABLE run_nodes ADD COLUMN detail_json TEXT")
+                        db.execute("ALTER TABLE run_usage ADD COLUMN retry_of TEXT")
                     db.execute(f"PRAGMA user_version={VERSION}")
                     db.commit()
                 except BaseException:
@@ -473,9 +477,20 @@ class ManagedStoreMixin:
                 "SELECT artifact_id,kind,sha256,candidate_digest,size FROM run_artifacts WHERE run_id=? ORDER BY kind",
                 (run_id,),
             )]
-            result["nodes"] = [dict(item) for item in db.execute(
-                "SELECT node_id,status,step FROM run_nodes WHERE run_id=? ORDER BY rowid", (run_id,),
-            )]
+            # 续跑可以直接复用前一代已完成的节点。只展示当前代及以前的最近一次实际状态。
+            nodes = {}
+            for item in db.execute(
+                "SELECT n.*,c.generation FROM run_nodes n JOIN run_control c USING(run_id) "
+                "WHERE c.root_run_id=? AND c.generation<=? ORDER BY c.generation,n.rowid",
+                (root, row["generation"]),
+            ):
+                node = dict(item)
+                extra = node.pop("detail_json")
+                nodes[node["node_id"]] = {**(json.loads(extra) if extra else {}), **node}
+            if "main" in nodes:
+                finished = nodes.get("explorer", {}).get("status") == "explorer_finished"
+                nodes["main"].setdefault("depends_on", ["explorer"] if finished else [])
+            result["nodes"] = list(nodes.values())
             result["usage"] = []
             for item in db.execute("SELECT u.* FROM run_usage u JOIN run_control c USING(run_id) "
                                    "WHERE u.root_run_id=? AND c.generation<=? ORDER BY u.rowid",

@@ -12,12 +12,35 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool, StrictInt
 
 from agent_harness.closeout import CloseoutConfig
-from agent_harness.config import LLMProvider, SandboxMode
+from agent_harness.config import AgentConfig, LLMProvider, SandboxMode
+from agent_harness.runtime.budget import BudgetExceeded, BudgetLedger
+from agent_harness.schemas import BudgetState
 from agent_harness.server.access import COOKIE, LocalAccess
 from agent_harness.server.artifacts import Artifacts
 from agent_harness.server.managed_store import ACTIVE, StoreError
 from agent_harness.server.service import ManagedRunService
 from agent_harness.tools.permissions import PYTEST_SCOPES
+
+
+def _collaboration(config: AgentConfig, *, configured: bool, sandbox_ready: bool) -> dict:
+    """预算是派发前的必要条件。真实的工具、差异、自测、授权仍由运行中的节点判定。"""
+    ledger = BudgetLedger(config, BudgetState())
+    modes = {}
+    for flag, node in (("explore", "explorer"), ("explore_team", "explore_a"), ("review_diff", "review")):
+        reason = None
+        if not configured:
+            reason = "model_unavailable"
+        elif not sandbox_ready:
+            reason = "sandbox_unavailable"
+        else:
+            try:
+                ledger.assistant_admission(node)
+            except BudgetExceeded as exc:
+                reason = exc.reason
+        modes[flag] = {"enabled": getattr(config, flag), "available": reason is None, "reason": reason}
+    modes["explore_evidence"] = {**modes["explore"], "enabled": config.explore_evidence}
+    available = any(mode["available"] for mode in modes.values())
+    return {"available": available, "reason": None if available else modes["review_diff"]["reason"], **modes}
 
 
 class Input(BaseModel):
@@ -41,6 +64,10 @@ class Create(Input):
     enable_masking: StrictBool | None = None
     enable_plan: StrictBool | None = None
     enable_memory: StrictBool | None = None
+    explore: StrictBool | None = None
+    explore_evidence: StrictBool | None = None
+    explore_team: StrictBool | None = None
+    review_diff: StrictBool | None = None
     use_mcp: StrictBool = False
     auto_approve_pytest: StrictBool = False
     allow_commands: StrictBool = False
@@ -123,9 +150,13 @@ def build_router(service: ManagedRunService, access: LocalAccess, artifacts: Art
     async def capabilities():
         cfg = service.base_config
         docker = await docker_status(cfg.docker_image)
-        providers = [{"provider": name.value, "model": profile.model,
-                      "available": profile.has_api_key or service.llm_factory is not None}
-                     for name, profile in cfg.profiles.items()]
+        providers = []
+        sandbox_ready = cfg.sandbox_mode != SandboxMode.DOCKER or docker.ready
+        for name, profile in cfg.profiles.items():
+            available = profile.has_api_key or service.llm_factory is not None
+            providers.append({"provider": name.value, "model": profile.model, "available": available,
+                              "collaboration": _collaboration(cfg.with_provider(name), configured=available,
+                                                              sandbox_ready=sandbox_ready)})
         return {
             "repositories": [{"repo_alias": name, "available": path.is_dir() and path.resolve() == path}
                              for name, path in service.repos.items()],
@@ -138,7 +169,7 @@ def build_router(service: ManagedRunService, access: LocalAccess, artifacts: Art
             "docker": {"available": docker.ready, "reason": None if docker.ready else "容器引擎或指定镜像不可用"},
             "mcp": {"available": True, "read_only": True},
             "memory": {"available": True, "enabled": cfg.enable_memory},
-            "collaboration": {"available": False, "reason": "当前未启用协作节点"},
+            "collaboration": next(p["collaboration"] for p in providers if p["provider"] == cfg.provider.value),
             "pytest_scopes": sorted(PYTEST_SCOPES),
         }
 

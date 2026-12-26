@@ -82,6 +82,8 @@ class _Snapshot(BaseModel):
     steps_used: int | None = Field(default=None, ge=0)
     records: list[RequestRecord]
     exploration: dict[str, Any] | None = None
+    explorer_advice: dict[str, Any] | None = None
+    coordination: dict[str, Any] | None = None
 
 
 Persist = Callable[[str, int, str, LLMResponse | None], None]
@@ -111,6 +113,8 @@ class BudgetLedger:
         self._approved = frozenset([retry_request] if isinstance(retry_request, str) else retry_request or ())
         self._records: dict[str, RequestRecord] = {}
         self.exploration: dict[str, Any] | None = None
+        self.explorer_advice: dict[str, Any] | None = None
+        self.coordination: dict[str, Any] | None = None
         if legacy:
             budget.physical_requests_complete = False
         self._origin = budget.model_copy(deep=True)
@@ -120,6 +124,8 @@ class BudgetLedger:
                 raise ValueError("计价配置与已保存的请求账本不一致")
             self._origin = saved.origin
             self.exploration = saved.exploration
+            self.explorer_advice = saved.explorer_advice
+            self.coordination = saved.coordination
             for entry in saved.records:
                 if (entry.request_id in self._records or entry.pricing_digest != saved.pricing_digest
                         or (entry.phase == "settled") != (entry.response is not None)
@@ -160,6 +166,8 @@ class BudgetLedger:
         return self.exploration is not None
 
     def finish_exploration(self) -> None:
+        if self.exploration and self.exploration.get("advice"):
+            self.explorer_advice = self.exploration["advice"]
         self.exploration = None
 
     def snapshot(self) -> dict:
@@ -167,7 +175,56 @@ class BudgetLedger:
         return _Snapshot(
             pricing_digest=self.config.pricing_digest, origin=self._origin,
             records=list(self._records.values()), exploration=self.exploration, steps_used=self.budget.steps_used,
-        ).model_dump(mode="json")
+            coordination=self.coordination, explorer_advice=self.explorer_advice,
+        ).model_dump(mode="json", exclude={
+            name for name in ("coordination", "explorer_advice") if getattr(self, name) is None
+        })
+
+    def node_usage(self, node: str) -> dict:
+        """同一逻辑步的重试只加物理次数。已会计的历史记录不会因重启被累加。"""
+        records = [item for item in self._records.values() if item.node == node]
+        usage = [item.response.usage for item in records if item.response is not None]
+        return {
+            "steps": len({item.step for item in records}),
+            "physical_requests": sum(item.sent for item in records),
+            "unknown_requests": sum(item.phase == "unknown" for item in records),
+            "total_tokens": sum(t.total_tokens for t in usage),
+            "total_cost_usd": round(sum(t.cost_usd for t in usage), 8),
+        }
+
+    def _protected_steps(self, node: str) -> int:
+        if node in {"explore_a", "explore_b"}:
+            return 6
+        if node == "review":
+            return 2
+        return int(node != "main")
+
+    def team_admission(self) -> None:
+        """在启动前核对两路各两步与主循环的最小空间。真正发送仍须锁内逐笔预占。"""
+        self._check()
+        if self.config.max_steps - self.budget.steps_used < 10:
+            raise BudgetExceeded("step_limit")
+        if self.config.request_limit - self.budget.physical_requests < 10:
+            raise BudgetExceeded("request_limit")
+        cost, _ = self._quote(True, 0)
+        cfg = self.config
+        reserve = cfg.main_cost_reserve_usd or cfg.max_cost_usd * 0.2
+        if round(self.budget.total_cost_usd + self.budget.reserved_cost_usd + cost * 2 + reserve, 8) > cfg.max_cost_usd:
+            raise BudgetExceeded("main_reserve")
+
+    def assistant_admission(self, node: str) -> None:
+        """入口预检与实际调度共用规则，预检本身不消耗预算。"""
+        if node in {"explore_a", "explore_b"}:
+            self.team_admission()
+            return
+        if node not in {"review", "explorer"}:
+            raise ValueError("未登记的助手")
+        self._check()
+        if self.config.max_steps - self.budget.steps_used < 3:
+            raise BudgetExceeded("step_limit")
+        if self.config.request_limit - self.budget.physical_requests < 3:
+            raise BudgetExceeded("request_limit")
+        self._quote(True, 0)
 
     def _check(self) -> None:
         if self._failed:
@@ -286,11 +343,15 @@ class BudgetLedger:
                     blocked = next((key for key in risk if key not in self._approved), risk[0])
                     raise RequestUncertain(blocked, self.budget)
             assistant = node != "main"
+            keep = self._protected_steps(node)
+            if ((node in {"explore_a", "explore_b"} and step not in {1, 2})
+                    or (node == "review" and step != 1)):
+                raise BudgetExceeded("node_step_limit")
             pending = sum(r.phase == "reserved" for r in self._records.values())
-            if self.budget.physical_requests + pending >= self.config.request_limit - int(assistant):
+            if self.budget.physical_requests + pending >= self.config.request_limit - keep:
                 raise BudgetExceeded("request_limit")
             if (step > self.config.max_steps or
-                    self.budget.steps_used + int(assistant and not same) > self.config.max_steps - int(assistant)):
+                    self.budget.steps_used + int(assistant and not same) > self.config.max_steps - keep):
                 raise BudgetExceeded("step_limit")
             cost, output = self._quote(assistant, size)
             entry = RequestRecord(
@@ -298,11 +359,16 @@ class BudgetLedger:
                 pricing_digest=self.config.pricing_digest, input_bound=self.config.input_bound,
                 output_limit=output, reserve_usd=cost, retry_of=retry_of,
             )
+            previous_steps = self.budget.steps_used
             if assistant and not same:
                 self.budget.steps_used += 1
             elif not assistant:
                 self.budget.steps_used = max(self.budget.steps_used, step)
-            self._write(entry)
+            try:
+                self._write(entry)
+            except LedgerPersistenceError:
+                self.budget.steps_used = previous_steps
+                raise
             return entry
 
     async def mark_sent(self, request_id: str) -> None:
@@ -344,10 +410,24 @@ class BudgetLedger:
                    node: str, step: int) -> LLMResponse:
         from agent_harness.loop.errors import confirmed_unbilled
 
+        # 缓存命中不等待模型槽位。摘要匹配和深拷贝仍走同一套校验。
+        if any(r.node == node and r.step == step and r.phase == "settled" for r in self._records.values()):
+            cached = await self.reserve(node, step, messages, tools)
+            if cached.response is None:
+                raise ValueError("已结算的请求缺少响应")
+            return cached.response
         async with self.slot():
             entry = await self.reserve(node, step, messages, tools)
             if entry.response is not None:
                 return entry.response
+            # 等到槽位和预算均通过才初始化传输。配置错误不写 sent，不占用物理请求。
+            prepare = getattr(llm, "prepare_request", None)
+            if prepare is not None:
+                try:
+                    prepare()
+                except BaseException:
+                    await self.abandon(entry.request_id)
+                    raise
             try:
                 await self.mark_sent(entry.request_id)
                 with request_output_limit(entry.output_limit):

@@ -15,7 +15,6 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
-import sys
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -31,7 +30,7 @@ from agent_harness.config import AgentConfig
 from agent_harness.loop import LLMClient
 from agent_harness.runtime import RunSpec, open_run, validated_config
 from agent_harness.runtime.budget import LedgerPersistenceError, ModelRequestPool, RequestUncertain
-from agent_harness.sandbox import CommandResult, SandboxWorkspace, run_subprocess_in_sandbox
+from agent_harness.sandbox import CommandResult, SandboxWorkspace
 from agent_harness.sandbox.candidate import Candidate, CandidateDrift, freeze_candidate, tree_hashes
 from agent_harness.sandbox.patch import manifest_digest
 from agent_harness.schemas import BudgetState, StopReason
@@ -311,14 +310,8 @@ async def run_hidden_tests_holdout(
         shutil.rmtree(hidden_dst, ignore_errors=True)
     shutil.copytree(hidden_src, hidden_dst)
 
-    if sandbox is not None:
-        res = await sandbox.run_pytest(["-q", "hidden_tests"], timeout_sec=timeout_sec)
-    else:
-        res = await run_subprocess_in_sandbox(
-            [sys.executable, "-m", "pytest", "-q", "hidden_tests"],
-            cwd=sandbox_root,
-            timeout_sec=timeout_sec,
-        )
+    target = sandbox or SandboxWorkspace.from_existing_dir(sandbox_root)
+    res = await target.run_pytest(["-q", "hidden_tests"], timeout_sec=timeout_sec)
     return _hidden_result(res)
 
 

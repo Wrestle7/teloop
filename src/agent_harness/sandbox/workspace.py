@@ -8,12 +8,15 @@
 
 from __future__ import annotations
 
+import configparser
+from importlib.metadata import distributions
 import os
 import shutil
 import stat
 import sys
 import tempfile
 import time
+import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -40,6 +43,56 @@ DEFAULT_IGNORE_NAMES: frozenset[str] = PRIVATE_NAMES | frozenset(
         "venv",
     }
 )
+
+
+_PYTEST_ENV = frozenset({
+    "PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "COMSPEC", "WINDIR", "USERPROFILE",
+    "APPDATA", "LOCALAPPDATA", "HOMEDRIVE", "HOMEPATH", "HOME", "USER", "USERNAME", "SHELL",
+    "LANG", "LC_ALL", "LC_CTYPE", "TZ", "VIRTUAL_ENV", "CONDA_PREFIX", "LD_LIBRARY_PATH",
+    "DYLD_LIBRARY_PATH", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE",
+})
+
+
+def _pytest_config(root: Path, scratch: Path) -> Path:
+    """只在项目根选择配置。--rootdir 本身不会阻止 pytest 继续向父目录查找配置。"""
+    names = ["pytest.ini", ".pytest.ini", "pyproject.toml", "tox.ini", "setup.cfg"]
+    fallback = None
+    toml = ["pytest.toml", ".pytest.toml"]
+    native_toml = False
+    if any((root / p).is_file() for p in (*toml, "pyproject.toml")):
+        installed = next(distributions(name="pytest"), None)
+        native_toml = installed is not None and int(installed.version.split(".")[0]) >= 9
+        if native_toml:
+            names[:0] = toml
+    for name in names:
+        path = root / name
+        if not path.is_file():
+            continue
+        if path.is_symlink() or path.resolve().parent != root:
+            raise PathViolationError("pytest 配置必须来自当前工作副本")
+        try:
+            if name == "pyproject.toml":
+                with path.open("rb") as stream:
+                    tool = tomllib.load(stream).get("tool", {})
+                options = tool.get("pytest") if isinstance(tool, dict) else None
+                if options is None or (not native_toml and isinstance(options, dict) and "ini_options" not in options):
+                    fallback = path
+                    continue
+            if name in {"setup.cfg", "tox.ini"}:
+                cfg = configparser.ConfigParser(interpolation=None, strict=False)
+                with path.open(encoding="utf8") as stream:
+                    cfg.read_file(stream)
+                if not cfg.has_section("pytest") and not (name == "setup.cfg" and cfg.has_section("tool:pytest")):
+                    continue
+        except (configparser.Error, tomllib.TOMLDecodeError, UnicodeError):
+            # 无法解码的配置仍明确交给 pytest 报错，避免跳过仓库自己的设置。
+            return path
+        return path
+    if fallback is not None:
+        return fallback
+    empty = scratch / "pytest.ini"
+    empty.write_text("[pytest]\n", encoding="utf8")
+    return empty
 
 
 class SandboxInitError(RuntimeError):
@@ -238,13 +291,17 @@ class SandboxWorkspace:
                 max_stream_bytes=max_stream_bytes,
             )
         with tempfile.TemporaryDirectory(prefix=".teloop-pytest-", dir=self.work_parent) as path:
-            env = {"TMP": path, "TEMP": path, "TMPDIR": path}
-            options = ["-m", "pytest", "-o", f"cache_dir={path}/pytest_cache", *pytest_args]
+            env = {key: value for key, value in os.environ.items() if key.upper() in _PYTEST_ENV}
+            env.update(TMP=path, TEMP=path, TMPDIR=path)
+            config = _pytest_config(self.root, Path(path))
+            options = ["-m", "pytest", "-c", str(config), "--rootdir=.", "--confcutdir=.",
+                       "-o", f"cache_dir={path}/pytest_cache", *pytest_args]
             return await run_subprocess_in_sandbox(
                 [sys.executable, *options],
                 cwd=self.root,
                 timeout_sec=timeout_sec,
                 env=env,
+                inherit_env=False,
                 max_stream_bytes=max_stream_bytes,
             )
 

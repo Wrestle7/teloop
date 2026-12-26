@@ -22,6 +22,7 @@ from agent_harness.runtime import RunOutcome, RunSpec, open_run, validated_confi
 from agent_harness.runtime.budget import ModelRequestPool
 from agent_harness.runtime.delivery import publish_delivery
 from agent_harness.runtime.executor import LLMFactory, Verification
+from agent_harness.runtime.spec import COLLABORATION_FIELDS
 from agent_harness.sandbox import check_docker_available
 from agent_harness.sandbox.candidate import tree_hashes
 from agent_harness.sandbox.patch import manifest_digest, private_storage_path
@@ -187,6 +188,9 @@ class ManagedRunService:
                   "max_output_tokens": "max_output_tokens", "enable_masking": "enable_observation_masking",
                   "enable_plan": "enable_plan_tool", "enable_memory": "enable_memory", "closeout": "closeout"}
         overrides = {name: request[key] for key, name in fields.items() if request.get(key) is not None}
+        overrides.update({name: request[name] for name in COLLABORATION_FIELDS if request.get(name) is not None})
+        if overrides.get("explore_evidence"):
+            overrides["explore"] = True
         overrides["trace_dir"] = self.trace_dir(root_id)
         try:
             config = validated_config(base, overrides)
@@ -221,7 +225,10 @@ class ManagedRunService:
         return await self._accept(self._create(owner_id, dict(request), key))
 
     async def _create(self, owner_id: str, request: dict, key: str) -> dict:
-        fingerprint = manifest_digest({"action": "create", "request": request})
+        # 老客户端省略关闭项，新客户端可能逐项传 false。显式覆盖已开启的服务默认值仍须绑定。
+        canonical = {k: v for k, v in request.items()
+                     if k not in COLLABORATION_FIELDS or v is not False or getattr(self.base_config, k)}
+        fingerprint = manifest_digest({"action": "create", "request": canonical})
         previous = await self.store.lookup(owner_id, key, fingerprint)
         if previous:
             return previous

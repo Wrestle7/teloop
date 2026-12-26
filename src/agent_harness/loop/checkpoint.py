@@ -66,6 +66,7 @@ class Cursor(BaseModel):
     guard_stop: str | None = None
     guard_answer: str = ""
     confirmed_public: dict[str, VerificationResult] = Field(default_factory=dict)
+    reminder_sent: bool = False
 
 
 class Snapshot(BaseModel):
@@ -222,6 +223,8 @@ def _save(path: Path, state: Snapshot) -> str:
 
 def _legacy_binding(config: AgentConfig, inputs: dict[str, Any]) -> str:
     """严格复用 V1 的配置投影和 JSON 编码。不能用新增字段推断旧运行的授权。"""
+    if config.explore_team or config.review_diff:
+        raise ValueError("V1 检查点没有双路调查或复核授权，不能在续跑时启用")
     settings = config.model_dump(mode="json", exclude={
         "profiles", "trace_dir", "max_requests", "assistant_max_output_tokens",
         "input_token_upper_bound", "main_cost_reserve_usd",

@@ -10,6 +10,8 @@ import tempfile
 
 from agent_harness.evals.runner import TrialResult, _classify_bad_case
 from agent_harness.loop.explorer import READ_ONLY
+from agent_harness.runtime.budget import RequestRecord
+from agent_harness.schemas import TokenUsage
 from agent_harness.trace import read_trace
 
 
@@ -47,12 +49,146 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def trace_events(directory: Path, run_id: str, *, child: str | None = None):
+    """按父身份寻找子轨迹。跳过的节点可以没有文件，已产生的事件必须归属同一尝试。"""
+    folder = directory.resolve()
+    if child:
+        require(child in {"explorer", "explore_a", "explore_b", "review"}, "未登记的子任务")
+        folder /= "exploration"
+        run_id += "-" + child
+    require(run_id and not set("/\\:\0").intersection(run_id), "非法轨迹编号")
+    path = folder / (run_id + ".jsonl")
+    require(path.resolve() == path, "轨迹路径越界")
+    if child and not path.exists():
+        return []
+    events = read_trace(path)
+    require(all(e.run_id == run_id for e in events), "轨迹试次混杂")
+    if child:
+        for event in events:
+            if event.event_type in {"tool_call", "tool_result"}:
+                require(child != "review" and event.payload.get("name") in READ_ONLY, "子任务使用了未授权工具")
+    return events
+
+
+def _checked_records(ledger, traced):
+    """用已绑定的快照补足强退窗口内未落 Trace 的记录，已留下的字段必须一致。"""
+    confirmed, attempts = {}, {}
+    for item in ledger["records"]:
+        entry = RequestRecord.model_validate(item)
+        uid, key = entry.request_id, (entry.node, entry.step)
+        require(uid not in confirmed and entry.pricing_digest == ledger["pricing_digest"]
+                and entry.node in {"main", "explorer", "explore_a", "explore_b", "review"}
+                and (entry.phase == "settled") == bool(entry.response)
+                and (entry.sent or entry.phase in {"reserved", "released"}), "检查点请求身份或计量状态不一致")
+        siblings = attempts.setdefault(key, [])
+        require(entry.attempt == len(siblings) + 1 and (not siblings or
+                siblings[-1].input_digest == entry.input_digest and siblings[-1].phase != "settled"),
+                "检查点尝试序号或载荷不一致")
+        siblings.append(entry)
+        if entry.retry_of:
+            original = confirmed.get(entry.retry_of)
+            require(original and original["key"] == key and original["phase"] == "unknown"
+                    and not original.get("retried"), "检查点重试关系不一致")
+            original["retried"] = entry.sent
+        actual = dict(key=key, phase=entry.phase, sent=entry.sent, attempt=entry.attempt,
+                      usage=entry.response.usage if entry.response else None, input_digest=entry.input_digest,
+                      pricing_digest=entry.pricing_digest, retry_of=entry.retry_of, reserve=entry.reserve_usd)
+        if observed := traced.get(uid):
+            require(all(actual[k] == observed[k] for k in (
+                "key", "attempt", "input_digest", "pricing_digest", "retry_of", "reserve"))
+                and (not observed["sent"] or actual["sent"])
+                and (observed["phase"] in {"reserved", "sent"}
+                     or observed["phase"] == actual["phase"] and observed["usage"] == actual["usage"]),
+                "物理请求与检查点矛盾")
+        confirmed[uid] = actual
+    require(traced.keys() <= confirmed.keys(), "检查点遗漏已观测的请求")
+    return confirmed
+
+
+def request_metrics(events, budget=None, *, ledger=None):
+    """只认父轨迹的物理请求生命周期。旧报告没有逐笔记录时不猜测重试次数。"""
+    records, seen, by_step = {}, {}, {}
+    unpriced = False
+    for e in events:
+        p = e.payload
+        if e.event_type == "run_started":
+            unpriced = p.get("runtime", {}).get("pricing_mode") == "unknown"
+        if not e.event_type.startswith("request_"):
+            continue
+        phase = e.event_type[8:]
+        uid, node = p.get("request_id"), p.get("node")
+        require(node in {"main", "explorer", "explore_a", "explore_b", "review"}
+                and isinstance(uid, str) and uid and e.step >= 1, "请求身份缺失")
+        identity = (uid, phase)
+        if identity in seen:
+            require(seen[identity] == (e.step, p), "同一物理请求的记录冲突")
+            continue
+        seen[identity] = (e.step, p)
+        key = (node, e.step)
+        if phase == "reserved":
+            attempts = by_step.setdefault(key, [])
+            require(uid not in records and p.get("attempt") == len(attempts) + 1, "请求尝试序号不连续")
+            require(not attempts or (attempts[-1]["input_digest"] == p["input_digest"]
+                                     and attempts[-1]["phase"] != "settled"), "逻辑步重复结算或输入漂移")
+            if p.get("retry_of"):
+                original = records.get(p["retry_of"])
+                require(original and original["key"] == key and original["phase"] in {"unknown", "sent"}
+                        and not original.get("retried"), "重试未绑定同一步的未决请求")
+            record = dict(key=key, phase=phase, sent=False, attempt=p["attempt"], usage=None,
+                          input_digest=p["input_digest"], pricing_digest=p["pricing_digest"],
+                          retry_of=p.get("retry_of"), reserve=p["reserve_usd"])
+            attempts.append(record)
+            records[uid] = record
+            continue
+        record = records.get(uid)
+        require(record and record["key"] == key, "未找到此节点、步骤和请求的预留")
+        transitions = {"reserved": ("sent", "released"), "sent": ("unknown", "released", "settled")}
+        require(phase in transitions.get(record["phase"], ()), "请求状态转换错误")
+        record["phase"] = phase
+        if phase == "sent":
+            record["sent"] = True
+            if record["retry_of"]:
+                records[record["retry_of"]]["retried"] = True
+        elif phase == "settled":
+            record["usage"] = TokenUsage.model_validate(p["usage"])
+    traced = len(records)
+    if ledger is not None:
+        records = _checked_records(ledger, records)
+    if not records and (not budget or "physical_requests" not in budget):
+        return None
+    require(records or not budget or not budget["physical_requests"], "缺少逐笔请求，需指定同一根任务的 V2 检查点")
+
+    def summarize_records(items):
+        sent = [r for r in items if r["sent"]]
+        usage = [r["usage"] for r in items if r["usage"] is not None]
+        held = [r for r in items if r["phase"] in {"sent", "unknown"}
+                or r["usage"] and (unpriced or not r["usage"].reported)]
+        return dict(steps=len({r["key"] for r in items}), physical_requests=len(sent),
+                    retries=len(sent) - len({r["key"] for r in sent}),
+                    unknown_requests=sum(r["phase"] in {"sent", "unknown"} for r in items),
+                    missing_usage_requests=sum(not u.reported for u in usage),
+                    total_tokens=sum(u.total_tokens for u in usage),
+                    prompt_tokens=sum(u.prompt_tokens for u in usage),
+                    completion_tokens=sum(u.completion_tokens for u in usage),
+                    cached_prompt_tokens=sum(u.cached_prompt_tokens for u in usage),
+                    total_cost_usd=round(sum(u.cost_usd for u in usage), 8),
+                    reserved_cost_usd=round(sum(r["reserve"] for r in held), 8))
+
+    totals = summarize_records(records.values())
+    if budget is not None and budget.get("physical_requests_complete", True):
+        for key, value in totals.items():
+            if key != "retries":
+                require(budget["steps_used" if key == "steps" else key] == value, f"根任务请求与预算不一致 {key}")
+    nodes = sorted({r["key"][0] for r in records.values()})
+    return {**totals, "checkpoint_only": len(records) - traced,
+            "complete": bool(budget and budget.get("physical_requests_complete", True)), "by_node": {
+        node: summarize_records([r for r in records.values() if r["key"][0] == node]) for node in nodes
+    }}
+
+
 def detail(run, trial, meta):
     trace_root = (run / "traces").resolve()
-    trace = (trace_root / (trial.run_id + ".jsonl")).resolve(strict=True)
-    require(trace.parent == trace_root, "轨迹路径越界")
-    events = read_trace(trace)
-    require(events and all(e.run_id == trial.run_id for e in events), "轨迹试次混杂")
+    events = trace_events(trace_root, trial.run_id)
     start = [e.payload for e in events if e.event_type == "run_started"]
     end = [e.payload for e in events if e.event_type == "run_finished"]
     require(len(start) == len(end) == 1, f"{trial.run_id} 缺少唯一的开始和结束事件")
@@ -102,8 +238,7 @@ def detail(run, trial, meta):
             ranked += len(p["paths"])
         elif e.event_type == "explorer_finished":
             require(p["child_run_id"] == trial.run_id + "-explorer", "子任务身份不一致")
-            sub = read_trace(trace_root / "exploration" / (trial.run_id + "-explorer.jsonl"))
-            require(all(s.run_id == p["child_run_id"] for s in sub), "混入其他探索任务")
+            sub = trace_events(trace_root, trial.run_id, child="explorer")
             usage = [s.payload["usage"] for s in sub if s.event_type == "llm_response"]
             child_steps = len(usage)
             child_tokens = sum(u["total_tokens"] for u in usage)
@@ -112,6 +247,14 @@ def detail(run, trial, meta):
                     child_calls == sum(p["calls"].values()) and all(
                         s.payload["name"] in READ_ONLY for s in sub if s.event_type == "tool_result" and s.payload["ok"]
                     ), "探索子任务工具或预算与主轨迹不一致")
+    requests = request_metrics(events, end[0]["budget"])
+    if requests is not None:
+        for node in ("explore_a", "explore_b", "review"):
+            sub = trace_events(trace_root, trial.run_id, child=node)
+            child = requests["by_node"].get(node, {})
+            child_steps += child.get("steps", 0)
+            child_tokens += child.get("total_tokens", 0)
+            child_calls += sum(s.event_type == "tool_call" for s in sub)
     require(sum(u["total_tokens"] for u in costs.values()) + child_tokens == trial.total_tokens,
             f"{trial.run_id} 父子 token 统计不一致")
     require(len(costs) + child_steps == trial.steps_used, f"{trial.run_id} 步数统计不一致")
@@ -125,7 +268,8 @@ def detail(run, trial, meta):
                 failures=failures, child_tokens=child_tokens, child_calls=child_calls, child_steps=child_steps,
                 edit_tokens=sum(costs[k]["completion_tokens"] for k in edit_steps),
                 repeat_edit_tokens=sum(costs[k]["completion_tokens"] for k in repeated),
-                reminders=reminders, memory=lessons, loaded=skill_loads, ranked=ranked, patch=bool(trial.patch_path))
+                reminders=reminders, memory=lessons, loaded=skill_loads, ranked=ranked, patch=bool(trial.patch_path),
+                **({"requests": requests} if requests is not None else {}))
 
 
 def summarize(rows):

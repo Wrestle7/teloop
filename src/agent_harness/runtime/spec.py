@@ -17,6 +17,7 @@ _REQUEST_FIELDS = frozenset({
     "provider", "sandbox_mode", "max_steps", "enable_observation_masking",
     "enable_plan_tool", "enable_memory",
 })
+COLLABORATION_FIELDS = ("explore", "explore_evidence", "explore_team", "review_diff")
 
 
 def _digest(value: Any) -> str:
@@ -79,7 +80,8 @@ class RunSpec:
     ) -> RunSpec:
         base = validated_config(config)
         remote = source in {"web", "managed"}
-        if remote and set(overrides or {}) - _REQUEST_FIELDS:
+        allowed = _REQUEST_FIELDS.union(COLLABORATION_FIELDS) if source == "managed" else _REQUEST_FIELDS
+        if remote and set(overrides or {}) - allowed:
             raise ValueError("请求包含服务不允许覆盖的配置")
         cfg = validated_config(base, overrides)
         if remote:

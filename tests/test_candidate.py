@@ -1,12 +1,12 @@
 """真实限流器题、pytest、Git 与可选 Docker 上的候选版本对照。"""
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
 from time import perf_counter
 
 import pytest
+from defusedxml import ElementTree
 
 from agent_harness.cli import build_cli_spec
 from agent_harness.config import AgentConfig
@@ -84,20 +84,32 @@ async def test_writable_pytest_and_rebuilt_candidate_detect_real_junit_write(mod
 
 
 async def test_verifier_rejects_side_effect_with_passing_tests():
+    # 故障配置属于本次独立测试仓库，宿主进程的 pytest 环境选项不会传入沙盒。
+    with SandboxWorkspace(TASK.repo_path) as source:
+        before = (source.root / SOURCE).read_bytes()
+        (source.root / "pytest.ini").write_text(f"[pytest]\naddopts = --junitxml={SOURCE}\n", encoding="utf8")
+        async with open_run(spec(source.root)) as session:
+            await fix_quota(session)
+            await fix_window(session)
+            candidate = freeze_candidate(session.sandbox)
+            with pytest.raises(CandidateDrift) as drift:
+                with candidate.workspace() as copy:
+                    written = await copy.run_pytest(["-q"], timeout_sec=30)
+                    assert written.exit_code == 0
+                    report = ElementTree.parse(copy.root / SOURCE)
+                    assert len(report.findall(".//testcase")) == 4
+            assert drift.value.files == [SOURCE]
+            result = await session.verifier.verify()
+            assert result.attempts == 1 and not result.passed
+            assert result.reason == "candidate_drift" and result.tampered_files == [SOURCE]
+            assert freeze_candidate(session.sandbox).digest == candidate.digest
+            assert (source.root / SOURCE).read_bytes() == before
+
+    # 使用没有故障配置的原题重新冻结基线，验证完全相同的修复字节可以正常通过。
     async with open_run(spec()) as session:
         await fix_quota(session)
         await fix_window(session)
-        original = os.environ.get("PYTEST_ADDOPTS")
-        try:
-            os.environ["PYTEST_ADDOPTS"] = f"--junitxml={SOURCE}"
-            result = await session.verifier.verify()
-        finally:
-            if original is None:
-                del os.environ["PYTEST_ADDOPTS"]
-            else:
-                os.environ["PYTEST_ADDOPTS"] = original
-        assert result.attempts == 1 and not result.passed
-        assert result.reason == "candidate_drift" and result.tampered_files == [SOURCE]
+        assert freeze_candidate(session.sandbox).changes == candidate.changes
         assert (await session.verifier.verify()).passed
 
 

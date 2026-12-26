@@ -114,13 +114,31 @@ class OpenAICompatibleLLMClient:
                 raise ValueError("单次模型输出上限必须为正整数")
             if config.max_output_tokens is not None and self.max_output_tokens > config.max_output_tokens:
                 raise ValueError("客户端输出上限超过运行配置")
-        self._client = AsyncOpenAI(
-            api_key=config.api_key.get_secret_value(),
-            base_url=config.base_url,
-            timeout=request_timeout_sec,
-            # 关闭 SDK 隐藏重试，避免与外层 call_llm_with_retry 叠加产生 (1+2)*(1+3)=12 次重试风暴
-            max_retries=0,
-        )
+        self._request_timeout_sec = request_timeout_sec
+        self._sdk: AsyncOpenAI | None = None
+        self._closed = False
+
+    @property
+    def _client(self) -> AsyncOpenAI:
+        """首次需要 HTTP 客户端时才创建。构造和发布之间无 await，同一事件循环共享实例。"""
+        if self._closed:
+            raise RuntimeError("模型客户端已关闭")
+        if self._sdk is None:
+            if not self.config.has_api_key:
+                raise ValueError("缺少有效的模型 API Key，未发送请求")
+            self._sdk = AsyncOpenAI(
+                api_key=self.config.api_key.get_secret_value(),
+                base_url=self.config.base_url,
+                timeout=self._request_timeout_sec,
+                # 重试由公共账本逐笔控制。
+                max_retries=0,
+            )
+        return self._sdk
+
+    def prepare_request(self) -> None:
+        """出站前先完成本地校验。只重放旧响应且重写了 chat 的客户端自行决定是否需要网络。"""
+        if type(self).chat is OpenAICompatibleLLMClient.chat:
+            _ = self._client
 
     async def chat(
         self,
@@ -166,7 +184,11 @@ class OpenAICompatibleLLMClient:
 
     async def aclose(self) -> None:
         """关闭底层异步 HTTP 连接池。"""
-        await self._client.close()
+        if self._closed:
+            return
+        self._closed = True
+        if self._sdk is not None:
+            await self._sdk.close()
 
     async def __aenter__(self) -> OpenAICompatibleLLMClient:
         return self

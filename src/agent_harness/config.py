@@ -17,7 +17,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from agent_harness.closeout import CloseoutConfig
 
@@ -157,6 +157,8 @@ class AgentConfig(BaseModel):
     retrieval: Literal["off", "map", "references", "hybrid", "graph"] = "off"
     explore: bool = False
     explore_evidence: bool = False
+    explore_team: bool = False
+    review_diff: bool = False
     retrieval_packages_only: bool = False
     skills: bool = False
     match_skills: bool = False
@@ -167,6 +169,21 @@ class AgentConfig(BaseModel):
 
     # Trace 日志目录
     trace_dir: Path = Field(default=Path("traces"))
+
+    @model_validator(mode="after")
+    def _check_exploration(self) -> AgentConfig:
+        if self.explore_team and (self.explore or self.explore_evidence):
+            raise ValueError("双路探索与原单助手探索互斥")
+        return self
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: SerializerFunctionWrapHandler) -> dict:
+        # 旧检查点、托管恢复和试次清单共用这份表示。关闭时保留已发行版本的指纹。
+        data = handler(self)
+        if self.explore_team is False and self.review_diff is False:
+            data.pop("explore_team", None)
+            data.pop("review_diff", None)
+        return data
 
     @property
     def active_profile(self) -> LLMProfile:

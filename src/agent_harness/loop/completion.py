@@ -32,6 +32,7 @@ class CompletionController:
         self.before_action: Callable[[str], None] | None = None
         self.after_action: Callable[[], None] | None = None
         self.confirmed_public: dict[str, VerificationResult] = {}
+        self._review_public: tuple[int, VerificationResult] | None = None
         self.items = self.options.checklist(task)
         if self.options.enabled and verifier is None:
             raise ValueError("启用交付策略需要独立验收器")
@@ -120,9 +121,46 @@ class CompletionController:
         return ver
 
     def _confirm_public(self, purpose: str, ver: VerificationResult) -> None:
+        if purpose in {"review", "proactive"}:
+            self._review_public = (self.state.revision, ver)
         if self.after_action is not None:
             self.confirmed_public[purpose] = ver
             self.after_action()
+
+    async def prepare_review(self, step: int, candidate_digest: str) -> tuple[str, str]:
+        """完整工具轮后的复核门槛。自测仅触发核验，只有同版本的独立公开结果可以复用。"""
+        from agent_harness.sandbox.candidate import CandidateDrift
+
+        s = self.state
+        if self.verifier is None:
+            return "missing_verifier", ""
+        if s.public_denied:
+            return "permission_denied", ""
+        verdict = self.confirmed_public.get("review") or self.confirmed_public.get("proactive")
+        if verdict is None and self._review_public and self._review_public[0] == s.revision:
+            verdict = self._review_public[1]
+        if verdict is None:
+            verdict = await self.verify_public(step, "review")
+        if verdict.reason in {"test_tampered", "candidate_drift"}:
+            raise CandidateDrift(verdict.tampered_files, verdict.reason)
+        if verdict.reason == "permission_denied":
+            return "permission_denied", ""
+        if not verdict.passed:
+            message = "独立公开验收未通过，请针对当前版本核对失败项。\n" + verdict.output[-650:]
+            return "public_failed", message
+        if verdict.candidate_digest != candidate_digest:
+            return "stale_evidence", ""
+        if self.options.coverage and any(item.tests and item.status == "pending" for item in s.evidence.values()):
+            await self.cover(step)
+        if s.gaps:
+            gaps = [s.evidence[key] for key in s.gaps]
+            reasons = {item.reason for item in gaps} | {check.reason for item in gaps for check in item.checks}
+            if reasons & {"test_tampered", "candidate_drift"}:
+                raise CandidateDrift([], "test_tampered" if "test_tampered" in reasons else "candidate_drift")
+            if "permission_denied" in reasons:
+                return "permission_denied", ""
+            return "requirement_failed", "仍缺少同版证据的公开检查 " + "、".join(s.gaps)
+        return "", ""
 
     async def cover(self, step: int) -> None:
         s = self.state
