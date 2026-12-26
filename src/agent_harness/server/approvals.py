@@ -28,7 +28,7 @@ class ManagedPermissionPolicy(AutoApprovePolicy):
         self.commands = commands
         self.check_cancel = check_cancel
         self.checkpoint: Checkpoint | None = None
-        self._authorized: tuple[str | None, dict, int] | None = None
+        self._authorized: tuple[str | None, dict, int, int | None] | None = None
 
     def attach(self, checkpoint: Checkpoint) -> None:
         self.checkpoint = checkpoint
@@ -88,7 +88,7 @@ class ManagedPermissionPolicy(AutoApprovePolicy):
         state = self._snapshot()
         action = self._action(tool_name, purpose, args, state)
         if purpose in self.scopes or (purpose == "command" and self.commands):
-            self._authorized = None, action, state.sequence
+            self._authorized = None, action, state.sequence, None
             return PermissionDecision(allowed=True, reason="已明确授权本次执行目的")
 
         approval_id = uuid4().hex
@@ -113,20 +113,21 @@ class ManagedPermissionPolicy(AutoApprovePolicy):
         self.check_cancel()
         if status not in {"approved", "denied", "expired"}:
             raise StoreError(409, "审批已失效")
+        if status == "approved" and time() < expiry:
+            # 批准和领取之间可能另存快照。此时尚无执行结果可确认，序号只随单次凭据保留。
+            self._authorized = approval_id, action, state.sequence, record["seq"]
+            return PermissionDecision(allowed=True, requires_confirmation=True, reason="本次动作已获批准")
         if not self.checkpoint.stage_control(record["seq"]):
             raise StoreError(409, "这条操作指令已经消费")
-        if status == "approved" and time() < expiry:
-            self._authorized = approval_id, action, state.sequence
-            return PermissionDecision(allowed=True, requires_confirmation=True, reason="本次动作已获批准")
         reason = "本次操作被拒绝" if status == "denied" else "审批已过期"
         return PermissionDecision(allowed=False, requires_confirmation=True, reason=reason)
 
     def claim(self, in_flight: str) -> None:
         """与数据库的取消意图、代次和最新决定串行化。检查点发布失败时不会进入处理函数。"""
         self.check_cancel()
-        approval_id, digest = None, ""
+        approval_id, digest, command_seq = None, "", None
         if self._authorized is not None:
-            approval_id, action, sequence = self._authorized
+            approval_id, action, sequence, command_seq = self._authorized
             self._authorized = None
             if (self.checkpoint.sequence != sequence
                     or freeze_candidate(self.checkpoint.box).digest != action["candidate_digest"]):
@@ -143,3 +144,6 @@ class ManagedPermissionPolicy(AutoApprovePolicy):
             raise StoreError(409, "没有本次操作的授权凭据")
         self.store.claim_action(self.row["run_id"], self.row["generation"],
                                 approval_id=approval_id, digest=digest)
+        # 领取成功后才等待结果落盘。执行中快照仍保留上一次已确认的序号。
+        if command_seq is not None and not self.checkpoint.stage_control(command_seq):
+            raise StoreError(409, "这条操作指令已经消费")
