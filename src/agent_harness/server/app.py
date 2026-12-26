@@ -29,6 +29,7 @@ from agent_harness.config import AgentConfig, LLMProvider, SandboxMode
 from agent_harness.evals import load_benchmark_tasks
 from agent_harness.loop import LLMClient
 from agent_harness.runtime import RunSpec, open_run
+from agent_harness.runtime.budget import ModelRequestPool, RequestUncertain
 from agent_harness.sandbox import DockerAvailability, check_docker_available
 from agent_harness.schemas import StopReason, TraceEvent
 from agent_harness.server.storage import RunRecord, SQLiteRunStore, utc_now_iso
@@ -110,6 +111,7 @@ def create_app(
     allowed_repo_roots: Sequence[str | Path] = (Path("benchmarks"),),
     db_path: str | Path = Path("runs/server_runs.db"),
     max_concurrent_runs: int = 4,
+    request_pool: ModelRequestPool | None = None,
     poll_interval_sec: float = 0.2,
     heartbeat_interval_sec: float = 15.0,
     llm_factory: LLMFactory | None = None,
@@ -120,6 +122,7 @@ def create_app(
     resolved_roots = tuple(Path(r).resolve() for r in allowed_repo_roots)
     store = SQLiteRunStore(db_path)
     max_slots = max(1, max_concurrent_runs)
+    requests = request_pool or ModelRequestPool()
     active_tasks: dict[str, asyncio.Task[Any]] = {}
     slot_lock = asyncio.Lock()
     effective_docker_checker: DockerChecker = docker_checker or (
@@ -288,7 +291,7 @@ def create_app(
             try:
                 async with open_run(
                     spec, llm_factory=llm_factory, on_event=_on_trace_event,
-                    on_sandbox_created=on_sandbox_created,
+                    on_sandbox_created=on_sandbox_created, request_pool=requests,
                 ) as session:
                     outcome = await session.run()
                     summary = outcome.summary
@@ -296,10 +299,11 @@ def create_app(
                         raise RuntimeError("运行结束后没有生成摘要")
 
                 final_status = "completed" if summary.stop_reason == StopReason.COMPLETED else "failed"
+                unknown = summary.stop_reason == StopReason.ERROR and summary.budget.unknown_requests
                 await store.finish_run(
                     run_id,
                     status=final_status,
-                    stop_reason=summary.stop_reason.value,
+                    stop_reason="request_unknown" if unknown else summary.stop_reason.value,
                     steps_used=summary.budget.steps_used,
                     total_tokens=summary.budget.total_tokens,
                     cost_usd=summary.budget.total_cost_usd,
@@ -322,6 +326,18 @@ def create_app(
                 )
                 raise
             except Exception as exc:  # noqa: BLE001
+                failure = exc if isinstance(exc, RequestUncertain) else exc.__cause__
+                if isinstance(failure, RequestUncertain):
+                    budget = failure.budget
+                    await store.finish_run(
+                        run_id, status="failed", stop_reason="request_unknown", error=str(failure),
+                        steps_used=budget.steps_used, total_tokens=budget.total_tokens, cost_usd=budget.total_cost_usd,
+                    )
+                    _enqueue("error", "error", {
+                        "run_id": run_id, "error_type": "request_unknown", "message": str(failure),
+                        "request_id": failure.request_id, "budget": budget.model_dump(mode="json"),
+                    })
+                    return
                 err_msg = f"{type(exc).__name__}: {exc}"
                 await store.finish_run(
                     run_id,

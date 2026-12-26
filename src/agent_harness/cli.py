@@ -23,9 +23,10 @@ from agent_harness.config import AgentConfig, LLMProvider, SandboxMode
 from agent_harness.evals import TrialResult, load_benchmark_tasks, render_markdown_report, run_eval_suite
 from agent_harness.loop.checkpoint import load_snapshot
 from agent_harness.runtime import RunSpec, open_run, validated_config
+from agent_harness.runtime.delivery import recover_delivery, recover_legacy_delivery
 from agent_harness.sandbox import SandboxInitError, check_docker_available
-from agent_harness.sandbox.patch import inspect_patch
-from agent_harness.schemas import RunSummary, StopReason, TraceEvent
+from agent_harness.sandbox.patch import reconcile_patch
+from agent_harness.schemas import BudgetState, RunSummary, StopReason, TraceEvent
 from agent_harness.trace import TraceEventCallback
 
 
@@ -141,14 +142,24 @@ def build_parser() -> argparse.ArgumentParser:
     apply_parser = subparsers.add_parser("apply-patch", help="验证交付补丁和文件基线，显式 --write 才应用")
     apply_parser.add_argument("--repo", type=Path, required=True)
     apply_parser.add_argument("--patch", type=Path, required=True)
-    apply_parser.add_argument("--write", action="store_true")
+    apply_mode = apply_parser.add_mutually_exclusive_group()
+    apply_mode.add_argument("--write", action="store_true")
+    apply_mode.add_argument("--status", action="store_true", help="只核对写前、写后、混合或漂移状态")
+    export = subparsers.add_parser("export-patch", help="从已结束的本地检查点补交付，不发模型请求")
+    export.add_argument("--checkpoint", required=True, type=Path)
+    export.add_argument("--out-patch", type=Path, help="可选的兼容输出路径，已有不同文件不会被覆盖")
+    export.add_argument("--show-diff", action="store_true")
+    export.add_argument("--repo", type=Path, help="仅 V1 需要提供仍完全匹配的原仓库")
+    export.add_argument("--mode", choices=["dev", "eval"], default="eval", help="V1 原始任务模式")
 
     run_parser = subparsers.add_parser("run", help="Run Coding Agent on a target repository")
-    run_parser.add_argument("--repo", required=True, help="Path to target repository")
+    run_parser.add_argument("--repo", help="目标仓库。仅从已结束 V2 补交付时可省略")
     run_parser.add_argument("--task", help="任务描述。续跑时可省略")
     checkpoint_group = run_parser.add_mutually_exclusive_group()
     checkpoint_group.add_argument("--checkpoint", type=Path, help="保存新的可恢复检查点")
     checkpoint_group.add_argument("--resume", type=Path, help="从上次中断的检查点继续，沿用已花费预算")
+    run_parser.add_argument("--retry-request", metavar="REQUEST_ID", action="append",
+                            help="续跑时明确批准重试结果未知的指定请求，多条需逐个指定")
     run_parser.add_argument("--max-steps", type=int, choices=range(1, 201), metavar="N")
     run_parser.add_argument("--out-patch", type=Path, help="导出本次编辑和新建文件的净修改，不覆盖已有文件")
     run_parser.add_argument("--mode", choices=["dev", "eval"], default="eval",
@@ -280,6 +291,8 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--requirements", type=Path, help="读取公开需求 JSON 数组并开启覆盖检查")
     for entry in (run_parser, eval_parser):
         entry.add_argument("--max-output-tokens", type=int, metavar="N", help="单次模型响应的 Token 上限")
+        entry.add_argument("--max-requests", type=int, choices=range(1, 10001), metavar="N",
+                           help="根任务物理请求总上限，含重试和助手")
         entry.add_argument("--completion-hint", action="store_true", help="编辑后自测通过时核验并提示收尾")
         entry.add_argument("--coverage", action="store_true", help="核对需求，评测时优先使用 task.json 的 requirements")
         entry.add_argument("--early-coverage", action="store_true", help="开启需求覆盖，并在首次编辑轮后先检查一次")
@@ -476,6 +489,7 @@ async def _execute_agent_run(
     show_diff: bool = False,
     checkpoint_path: Path | None = None,
     resume: bool = False,
+    retry_request: str | tuple[str, ...] | list[str] | None = None,
 ) -> RunSummary:
     """保持单机调用约定，运行资源由共享会话管理。"""
     spec = build_cli_spec(
@@ -483,7 +497,7 @@ async def _execute_agent_run(
         out_patch=out_patch, development=development, allow_commands=allow_commands,
         show_diff=show_diff, checkpoint_path=checkpoint_path, resume=resume,
     )
-    async with open_run(spec, on_event=on_event) as session:
+    async with open_run(spec, on_event=on_event, retry_request=retry_request) as session:
         outcome = await session.run()
     if outcome.patch_error is not None:
         raise RuntimeError(outcome.patch_error)
@@ -496,6 +510,50 @@ async def _execute_agent_run(
     return outcome.summary
 
 
+def _print_budget(budget: BudgetState) -> None:
+    print(f"累计步数 {budget.steps_used}，Token {budget.total_tokens}，估算费用 USD {budget.total_cost_usd:.8f}，"
+          f"已知物理请求 {budget.physical_requests}，在途预留 USD {budget.reserved_cost_usd:.8f}")
+    print(f"本次请求 {budget.delta_requests}，新增 Token {budget.delta_tokens}，"
+          f"新增估算费用 USD {budget.delta_cost_usd:.8f}，缺失用量 {budget.missing_usage_requests} 次")
+    if not budget.physical_requests_complete:
+        print("早期检查点未记录全部物理请求")
+    if budget.unknown_request_ids:
+        print("待核对请求", *budget.unknown_request_ids)
+
+
+def _export_finished(args: argparse.Namespace, path: Path, config: AgentConfig | None = None) -> int:
+    try:
+        saved = load_snapshot(path)
+        expected_task = getattr(args, "task", None)
+        if saved.version == 1:
+            if not args.repo:
+                raise ValueError("V1 必须提供 --repo 以核对原始基线和配置")
+            if config is None:
+                config = AgentConfig.from_env(env_file=args.env_file)
+                if args.provider:
+                    config = config.with_provider(args.provider)
+            state, receipt = asyncio.run(recover_legacy_delivery(
+                path, repo=Path(args.repo), config=config, development=args.mode == "dev",
+                out_patch=args.out_patch, expected_task=expected_task,
+            ))
+            print("V1 已复核原始指纹，仅重建候选，验收状态未绑定")
+        else:
+            state, receipt = recover_delivery(path, out_patch=args.out_patch, expected_task=expected_task)
+            print("原公开验收", state.delivery.verification_reason or "未执行")
+        print(f"原停止原因 {state.stop}，本次离线补交付未发起模型请求")
+        if receipt is None:
+            print("本次没有可导出的净修改")
+        else:
+            print("交付 ID", receipt.delivery_id)
+            print("补丁已保存到", args.out_patch or receipt.patch)
+            if args.show_diff:
+                print(receipt.patch.read_text(encoding="utf8", errors="replace"))
+        return 0
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f"补交付失败 {exc}")
+        return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -503,14 +561,48 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "doctor":
         return cmd_doctor(env_file=args.env_file, provider=args.provider)
 
+    if args.command == "export-patch":
+        return _export_finished(args, args.checkpoint)
+
     if args.command == "apply-patch":
         try:
-            changed = inspect_patch(args.repo, args.patch, write=args.write)
+            review = reconcile_patch(args.repo, args.patch, write=args.write)
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
             print(f"补丁校验或应用失败 {exc}")
             return 1
-        print("已应用" if args.write else "预检通过，未写入", *changed)
+        if review.status in {"mixed", "drift"}:
+            print("目标为混合状态" if review.status == "mixed" else "目标基线漂移", "已停止写回")
+            print("写前", *review.before, "写后", *review.after, "未知内容", *review.conflicts)
+            return 1
+        if review.status == "after":
+            print("目标已一致，未重复写入", *review.paths)
+        else:
+            print("已应用" if review.written else "写前状态，预检通过，未写入", *review.paths)
         return 0
+
+    legacy_finished = False
+    if args.command == "run":
+        if args.retry_request is not None and (
+            not args.resume or any(not value.strip() for value in args.retry_request)
+            or len(set(args.retry_request)) != len(args.retry_request)
+        ):
+            parser.error("--retry-request 必须与 --resume 及明确、不重复的请求 ID 一起使用")
+        if args.resume:
+            try:
+                saved = load_snapshot(args.resume)
+            except (OSError, ValueError) as exc:
+                parser.error(f"无法读取检查点 {exc}")
+            if saved.state == "finished":
+                if args.retry_request or (args.out_patch is None and not args.show_diff):
+                    print("任务已经结束，补交付请使用 export-patch 或指定 --out-patch")
+                    return 1
+                if saved.version == 2:
+                    return _export_finished(args, args.resume)
+                legacy_finished = True
+            if not args.task:
+                args.task = saved.task
+        if not args.repo:
+            parser.error("请指定 --repo")
 
     features = {}
     if args.command in ("run", "eval"):
@@ -538,7 +630,8 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--explore 至少需要 3 步总预算")
         if args.max_output_tokens is not None and args.max_output_tokens < 1:
             parser.error("--max-output-tokens 需要正整数")
-        for name in ("retrieval", "edit_feedback", "read_window_chars", "retain_observation_chars", "max_output_tokens"):
+        for name in ("retrieval", "edit_feedback", "read_window_chars", "retain_observation_chars",
+                     "max_output_tokens", "max_requests"):
             if getattr(args, name) is not None:
                 features[name] = getattr(args, name)
         if args.no_progress_reminder:
@@ -557,27 +650,25 @@ def main(argv: list[str] | None = None) -> int:
             features["memory_tag_pairs"] = True
 
     if args.command == "run":
-        if args.resume and not args.task:
-            try:
-                args.task = load_snapshot(args.resume).task
-            except (OSError, ValueError) as exc:
-                parser.error(f"无法读取检查点 {exc}")
         if not args.task:
             parser.error("请指定 --task 或 --resume")
-        if args.out_patch is not None and (args.out_patch.exists() or Path(str(args.out_patch)+".json").exists()):
+        if not legacy_finished and args.out_patch is not None and (
+            args.out_patch.exists() or Path(str(args.out_patch) + ".json").exists()
+        ):
             print(f"补丁已存在，请换一个输出路径 {args.out_patch}")
             return 1
         config = AgentConfig.from_env(env_file=args.env_file)
-        confirmed = select_and_confirm_provider(
-            config=config,
-            requested_provider=args.provider,
-            auto_confirm=args.yes,
-        )
-        if confirmed is None:
-            return 130
-        if not confirmed.has_api_key:
-            print(f"错误：所选 provider={confirmed.provider.value} 尚未配置有效 API Key，请先在 .env 中填写。")
-            return 1
+        if legacy_finished:
+            confirmed = config.with_provider(args.provider) if args.provider else config
+        else:
+            confirmed = select_and_confirm_provider(
+                config=config, requested_provider=args.provider, auto_confirm=args.yes,
+            )
+            if confirmed is None:
+                return 130
+            if not confirmed.has_api_key:
+                print(f"错误：所选 provider={confirmed.provider.value} 尚未配置有效 API Key，请先在 .env 中填写。")
+                return 1
 
         overrides: dict[str, object] = dict(features)
         if args.max_steps is not None:
@@ -599,6 +690,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.allow_commands and not (args.mode == "dev" and args.auto_approve_pytest
                                         and confirmed.sandbox_mode == SandboxMode.DOCKER):
             parser.error("--allow-commands 需同时指定 --mode dev --sandbox docker --auto-approve-pytest")
+        if legacy_finished:
+            return _export_finished(args, args.resume, config=confirmed)
 
         if confirmed.sandbox_mode == SandboxMode.DOCKER:
             docker_status = check_docker_available(confirmed.docker_image)
@@ -621,6 +714,7 @@ def main(argv: list[str] | None = None) -> int:
                     show_diff=args.show_diff,
                     checkpoint_path=args.resume or args.checkpoint,
                     resume=args.resume is not None,
+                    retry_request=tuple(args.retry_request) if args.retry_request else None,
                 )
             )
         except SandboxInitError as exc:
@@ -632,11 +726,7 @@ def main(argv: list[str] | None = None) -> int:
 
         print(f"\n=== Agent Run Summary ({summary.run_id}) ===")
         print(f"Stop Reason: {summary.stop_reason.value}")
-        print(
-            f"Budget:      steps={summary.budget.steps_used}, "
-            f"tokens={summary.budget.total_tokens}, "
-            f"cost=${summary.budget.total_cost_usd:.6f}"
-        )
+        _print_budget(summary.budget)
         print(f"Trace File:  {summary.trace_path}")
         if summary.closeout and confirmed.closeout.enabled:
             state = summary.closeout

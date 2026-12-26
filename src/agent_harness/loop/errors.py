@@ -12,7 +12,9 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 from enum import StrEnum
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+import httpx
 
 from openai import (
     APIConnectionError,
@@ -25,6 +27,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent_harness.loop.llm import LLMClient, LLMResponse
 from agent_harness.trace import JsonlTraceWriter
+
+if TYPE_CHECKING:
+    from agent_harness.runtime.budget import BudgetLedger
 
 
 class ErrorCategory(StrEnum):
@@ -96,6 +101,14 @@ def classify_tool_error(error_type: str | None) -> ErrorCategory:
     return ErrorCategory.NON_RECOVERABLE
 
 
+def confirmed_unbilled(exc: Exception) -> bool:
+    """明确的拒绝或建立连接失败才可释放。读超时、连接重置和 5xx 保留风险。"""
+    if isinstance(exc, APIStatusError):
+        return exc.status_code in {400, 401, 403, 404, 422, 429}
+    cause = exc.__cause__ if isinstance(exc, APIConnectionError) else exc
+    return isinstance(cause, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout))
+
+
 async def call_llm_with_retry(
     llm: LLMClient,
     messages: list[dict[str, Any]],
@@ -105,15 +118,19 @@ async def call_llm_with_retry(
     trace: JsonlTraceWriter | None = None,
     step: int = 0,
     sleep_fn: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ledger: BudgetLedger | None = None,
+    node: str = "main",
 ) -> LLMResponse:
     """带报错分类与指数退避的 LLM 调用封装。
 
     - 400 / 401 等 NON_RECOVERABLE 错误：立即抛出，零重试；
-    - 超时 / 连接断开 / 429 / 5xx：按指数退避重试，每次均写入 llm_retry Trace。
+    - 绑定账本时，只有确认未发送或未计费的瞬时错误允许退避重试。
     """
     attempt = 0
     while True:
         try:
+            if ledger is not None:
+                return await ledger.call(llm, messages, tools, node=node, step=step)
             return await llm.chat(messages, tools)
         except Exception as exc:
             category = classify_llm_exception(exc)

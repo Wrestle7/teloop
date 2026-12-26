@@ -3,16 +3,22 @@ from __future__ import annotations
 import asyncio
 from collections import Counter
 from collections.abc import Callable
+from copy import deepcopy
+from dataclasses import asdict
 import json
+from typing import TYPE_CHECKING
 
 from agent_harness.config import AgentConfig
 from agent_harness.loop.errors import ErrorCategory, RetryPolicy, call_llm_with_retry, classify_llm_exception
-from agent_harness.loop.evidence import EvidenceBook
+from agent_harness.loop.evidence import Evidence, EvidenceBook
 from agent_harness.loop.llm import LLMClient
 from agent_harness.schemas import BudgetState
 from agent_harness.tools.permissions import DenyHighRiskPolicy, PermissionLevel
 from agent_harness.tools.registry import ToolRegistry
 from agent_harness.trace import JsonlTraceWriter
+
+if TYPE_CHECKING:
+    from agent_harness.runtime.budget import BudgetLedger
 
 READ_ONLY = frozenset({"read_file", "list_files", "grep", "repo_map", "find_references"})
 
@@ -28,11 +34,20 @@ def exploration_tools(parent: ToolRegistry) -> ToolRegistry:
 
 async def explore(task: str, registry: ToolRegistry, llm: LLMClient, config: AgentConfig,
                   budget: BudgetState, trace: JsonlTraceWriter, retry: RetryPolicy,
-                  after_charge: Callable[[], None], *, hint: str = "") -> str:
+                  after_charge: Callable[[], None], *, hint: str = "", ledger: BudgetLedger | None = None) -> str:
     """单独的只读探索循环，只有最后的有界摘要进入主上下文。"""
+    from agent_harness.runtime.budget import BudgetExceeded, BudgetLedger, LedgerPersistenceError, RequestUncertain
+
+    if ledger is None:
+        ledger = BudgetLedger(config, budget, trace=trace, persist=lambda *_: after_charge())
+    restored = ledger.exploration or {}
+    if "summary" in restored:
+        return restored["summary"]
     child = exploration_tools(registry)
     tools = child.to_openai_tools()
-    maximum = min(4, config.max_steps - budget.steps_used - 1)
+    initial_tokens = restored.get("initial_tokens", budget.total_tokens)
+    initial_steps = restored.get("initial_steps", budget.steps_used)
+    maximum = min(4, config.max_steps - initial_steps - 1)
     if not tools or maximum < 2:
         raise ValueError("探索任务需要只读工具及至少三步总预算")
     probe = JsonlTraceWriter(trace.trace_dir / "exploration", trace.run_id + "-explorer")
@@ -47,8 +62,6 @@ async def explore(task: str, registry: ToolRegistry, llm: LLMClient, config: Age
         )},
         {"role": "user", "content": task},
     ]
-    initial_tokens = budget.total_tokens
-    initial_steps = budget.steps_used
     final_instruction = "请直接返回只读探索结论，不再请求工具。"
     if book is not None:
         messages[0]["content"] += (
@@ -62,29 +75,54 @@ async def explore(task: str, registry: ToolRegistry, llm: LLMClient, config: Age
         messages[0]["content"] += final_instruction.partition("。")[2]
         if hint:
             messages[1]["content"] += "\n\n索引候选位置，仅供导航，需通过工具核实。\n" + hint[:1000]
-    visited = Counter()
+    visited = Counter(restored.get("visited", {}))
+    if restored:
+        messages = deepcopy(restored["messages"])
+        if book is not None:
+            book.items = {key: Evidence(**item) for key, item in restored["evidence"].items()}
+            book.ids = {item.location: key for key, item in book.items.items()}
+
+    def save_progress() -> None:
+        state = ledger.exploration
+        state["visited"] = dict(visited)
+        state["evidence"] = {key: asdict(item) for key, item in book.items.items()} if book else {}
+        after_charge()
+
     summary = ""
     stop = "budget"
     probe.write_event(step=0, event_type="explorer_started",
                       payload={"parent": trace.run_id, "tools": sorted(t.name for t in child.list_specs())})
-    for i in range(1, maximum + 1):
-        if budget.total_cost_usd >= config.max_cost_usd:
+    for i in range(restored.get("step", 1), maximum + 1):
+        if not restored and budget.total_cost_usd >= config.max_cost_usd:
             break
-        finishing = i == maximum or (book is not None and visited.total() >= 12)
-        if finishing:
-            messages.append({"role": "user", "content": final_instruction})
+        if restored:
+            finishing = restored["finishing"]
+            restored = {}
+        else:
+            finishing = i == maximum or (book is not None and visited.total() >= 12)
+            if finishing:
+                messages.append({"role": "user", "content": final_instruction})
+            ledger.exploration = {
+                "initial_tokens": initial_tokens, "initial_steps": initial_steps, "messages": deepcopy(messages),
+                "step": i, "finishing": finishing, "completed": [],
+            }
+            save_progress()
+        completed = ledger.exploration["completed"]
         try:
             response = await call_llm_with_retry(llm, messages, [] if finishing else tools,
-                                                 retry_policy=retry, trace=probe, step=i)
+                                                 retry_policy=retry, trace=probe, step=i,
+                                                 ledger=ledger, node="explorer")
+        except BudgetExceeded as exc:
+            stop = exc.reason
+            break
+        except (LedgerPersistenceError, RequestUncertain):
+            raise
         except Exception as exc:
             if book is None or classify_llm_exception(exc) != ErrorCategory.TRANSIENT_RETRY:
                 raise
             stop = "transient_error"
             probe.write_event(step=i, event_type="explorer_error", payload={"type": type(exc).__name__})
             break
-        budget.steps_used += 1
-        budget.record_usage(response.usage)
-        after_charge()
         probe.write_event(step=i, event_type="llm_response",
                           payload={"usage": response.usage.model_dump(),
                                    "tool_names": [c.name for c in response.tool_calls]})
@@ -98,9 +136,16 @@ async def explore(task: str, registry: ToolRegistry, llm: LLMClient, config: Age
             {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments_raw}}
             for c in response.tool_calls
         ]})
-        for c in response.tool_calls:
+        for index, c in enumerate(response.tool_calls):
+            if index < len(completed):
+                if completed[index]["tool_call_id"] != c.id:
+                    raise ValueError("探索工具游标与保存的模型响应不一致")
+                messages.append(completed[index])
+                continue
             if book is not None and visited.total() >= 12:
                 messages.append({"role": "tool", "tool_call_id": c.id, "content": "探索调用预算已耗尽。"})
+                completed.append(messages[-1])
+                save_progress()
                 continue
             visited[c.name] += 1
             probe.write_event(step=i, event_type="tool_call", payload=c.model_dump())
@@ -117,6 +162,8 @@ async def explore(task: str, registry: ToolRegistry, llm: LLMClient, config: Age
                                       payload={"call_id": c.id, "locations": locations})
                     content += "\n可引用的证据编号 " + json.dumps(locations, ensure_ascii=False)
             messages.append({"role": "tool", "tool_call_id": c.id, "content": content})
+            completed.append(messages[-1])
+            save_progress()
     evidence = None
     if book is not None:
         summary, evidence = book.handoff(summary)
@@ -125,4 +172,6 @@ async def explore(task: str, registry: ToolRegistry, llm: LLMClient, config: Age
             "stop": stop, "evidence": evidence}
     probe.write_event(step=budget.steps_used, event_type="explorer_finished", payload=info)
     trace.write_event(step=budget.steps_used, event_type="explorer_finished", payload=info)
+    ledger.exploration = {"summary": summary, "info": info}
+    after_charge()
     return summary

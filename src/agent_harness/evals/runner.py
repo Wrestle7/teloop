@@ -30,10 +30,11 @@ from agent_harness.closeout import CloseoutConfig, CloseoutState, Requirement
 from agent_harness.config import AgentConfig
 from agent_harness.loop import LLMClient
 from agent_harness.runtime import RunSpec, open_run, validated_config
+from agent_harness.runtime.budget import LedgerPersistenceError, ModelRequestPool, RequestUncertain
 from agent_harness.sandbox import CommandResult, SandboxWorkspace, run_subprocess_in_sandbox
 from agent_harness.sandbox.candidate import Candidate, CandidateDrift, freeze_candidate, tree_hashes
 from agent_harness.sandbox.patch import manifest_digest
-from agent_harness.schemas import StopReason
+from agent_harness.schemas import BudgetState, StopReason
 from agent_harness.tools.permissions import PermissionLevel
 
 
@@ -83,6 +84,7 @@ class TrialResult(BaseModel):
     completion_tokens: int = Field(default=0, ge=0)
     total_tokens: int = Field(default=0, ge=0)
     cost_usd: float = Field(default=0.0, ge=0.0)
+    budget: BudgetState | None = None
     latency_sec: float = Field(default=0.0, ge=0.0)
     trace_path: str | None = None
     patch_path: str | None = None
@@ -350,6 +352,7 @@ async def run_single_trial(
     trial_index: int,
     llm_factory: LLMFactory | None = None,
     use_mcp: bool = False,
+    request_pool: ModelRequestPool | None = None,
 ) -> TrialResult:
     """在独立隔离沙盒中执行单次评测试次，并捕获异常防止污染整批评测。"""
     run_id = f"{eval_id}-{variant}-{task.task_id}-t{trial_index}"
@@ -360,14 +363,16 @@ async def run_single_trial(
         config = spec.config
         hidden_root = task.repo_path / "hidden_tests"
         hidden_digest = manifest_digest(tree_hashes(hidden_root, source=True)) if hidden_root.is_dir() else None
-        async with open_run(spec, llm_factory=llm_factory) as session:
+        async with open_run(spec, llm_factory=llm_factory, request_pool=request_pool) as session:
             outcome = await session.run()
             summary = outcome.summary
             if summary is None:
                 raise RuntimeError("运行结束后没有生成摘要")
             state = summary.closeout
             # 复用当前版本的独立公开终检；未做过时即使模型耗尽预算也要补验。
-            if session.candidate is None:
+            if summary.stop_reason == StopReason.ERROR and summary.budget.unknown_requests:
+                public_passed, ver_reason, tampered = False, "request_unknown", []
+            elif session.candidate is None:
                 public_passed = False
                 ver_reason = outcome.verification.reason or "candidate_drift"
                 tampered = state.tampered_files if state else []
@@ -451,6 +456,7 @@ async def run_single_trial(
             completion_tokens=summary.budget.completion_tokens,
             total_tokens=summary.budget.total_tokens,
             cost_usd=summary.budget.total_cost_usd,
+            budget=summary.budget,
             latency_sec=latency,
             trace_path=summary.trace_path,
             patch_path=str(outcome.patch) if outcome.patch else None,
@@ -461,8 +467,12 @@ async def run_single_trial(
             hidden_digest=hidden_digest,
             error=summary.final_answer if summary.stop_reason == StopReason.ERROR else None,
         )
+    except LedgerPersistenceError:
+        raise
     except Exception as exc:  # noqa: BLE001 - 单试次故障隔离，不中断整批评测
         latency = round(time.perf_counter() - started, 3)
+        failure = exc if isinstance(exc, RequestUncertain) else exc.__cause__
+        budget = failure.budget if isinstance(failure, RequestUncertain) else None
         return TrialResult(
             eval_id=eval_id,
             variant=variant,
@@ -475,7 +485,13 @@ async def run_single_trial(
             public_passed=False,
             hidden_passed=None,
             stop_reason=StopReason.ERROR.value,
-            verifier_reason="trial_exception",
+            verifier_reason="request_unknown" if budget else "trial_exception",
+            budget=budget,
+            steps_used=budget.steps_used if budget else 0,
+            prompt_tokens=budget.prompt_tokens if budget else 0,
+            completion_tokens=budget.completion_tokens if budget else 0,
+            total_tokens=budget.total_tokens if budget else 0,
+            cost_usd=budget.total_cost_usd if budget else 0.0,
             latency_sec=latency,
             error=f"{type(exc).__name__}: {exc}",
         )
@@ -662,6 +678,7 @@ async def run_eval_suite(
     concurrency: int = 4,
     max_consecutive_infra_errors: int = 3,
     on_trial_complete: Callable[[TrialResult], None] | None = None,
+    request_pool: ModelRequestPool | None = None,
 ) -> EvalReport:
     """支持可控并发（asyncio.Semaphore）与公开/隐藏双层验收的基准评测引擎，实时原子落盘。"""
     effective_eval_id = eval_id or (
@@ -687,6 +704,7 @@ async def run_eval_suite(
     abort_event = asyncio.Event()
     write_lock = asyncio.Lock()
     sem = asyncio.Semaphore(effective_concurrency)
+    requests = request_pool or ModelRequestPool()
     task_order = {t.task_id: idx for idx, t in enumerate(tasks)}
 
     for variant_name, enable_masking in variant_specs:
@@ -696,6 +714,7 @@ async def run_eval_suite(
             config, {
                 "enable_observation_masking": enable_masking,
                 "trace_dir": traces_subdir,
+                "max_requests": min(25, config.request_limit) if ab_masking else config.max_requests,
             }
         )
         variant_trials: list[TrialResult] = []
@@ -715,6 +734,7 @@ async def run_eval_suite(
                     trial_index=t_idx,
                     llm_factory=llm_factory,
                     use_mcp=use_mcp,
+                    request_pool=requests,
                 )
             async with write_lock:
                 variant_trials.append(trial)
@@ -740,7 +760,14 @@ async def run_eval_suite(
             for task in tasks
             for trial_idx in range(1, repeats + 1)
         ]
-        await asyncio.gather(*coros)
+        running = [asyncio.create_task(coro) for coro in coros]
+        try:
+            await asyncio.gather(*running)
+        except BaseException:
+            for worker in running:
+                worker.cancel()
+            await asyncio.gather(*running, return_exceptions=True)
+            raise
 
         if variant_trials:
             variant_trials.sort(key=lambda tr: (task_order.get(tr.task_id, 0), tr.trial_index))

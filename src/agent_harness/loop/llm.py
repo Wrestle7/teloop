@@ -8,7 +8,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Protocol
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Iterator, Protocol
 from uuid import uuid4
 
 from openai import NOT_GIVEN, AsyncOpenAI
@@ -16,6 +18,19 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent_harness.config import AgentConfig, LLMProvider
 from agent_harness.schemas import TokenUsage, ToolCall
+
+
+_OUTPUT_CAP: ContextVar[int | None] = ContextVar("request_output_cap", default=None)
+
+
+@contextmanager
+def request_output_limit(limit: int | None) -> Iterator[None]:
+    """并行只读助手与主循环可以复用同一客户端，不改写共享实例的输出限制。"""
+    token = _OUTPUT_CAP.set(limit)
+    try:
+        yield
+    finally:
+        _OUTPUT_CAP.reset(token)
 
 
 class LLMResponse(BaseModel):
@@ -48,6 +63,9 @@ def completion_options(config: AgentConfig, output_limit: int | None) -> dict[st
         config.provider == LLMProvider.DEEPSEEK and config.model in {"deepseek-flash", "deepseek-v4-flash"}
     ):
         options["extra_body"] = {"thinking": {"type": "disabled"}}
+    cap = _OUTPUT_CAP.get()
+    if cap is not None:
+        output_limit = min(cap, output_limit) if output_limit is not None else cap
     if output_limit is not None:
         options["max_tokens"] = output_limit
     return options
@@ -57,6 +75,26 @@ def cached_input_tokens(prompt: int, native: int | None, standard: int | None) -
     """字段并存时按原生计数，缺失或超出输入上限按全部未命中估价。"""
     value = standard if native is None else native
     return value if type(value) is int and 0 <= value <= prompt else 0
+
+
+def read_usage(config: AgentConfig, raw: Any, served_model: str | None) -> TokenUsage:
+    """缺少提供方计量时保持未报告，不能按计费零元释放预留。"""
+    prompt = getattr(raw, "prompt_tokens", None)
+    output = getattr(raw, "completion_tokens", None)
+    total = getattr(raw, "total_tokens", None)
+    if (type(prompt) is not int or type(output) is not int or prompt < 0 or output < 0
+            or (total is not None and (type(total) is not int or total != prompt + output))):
+        return TokenUsage(reported=False, served_model=served_model)
+    details = getattr(raw, "prompt_tokens_details", None)
+    cached = cached_input_tokens(
+        prompt, getattr(raw, "prompt_cache_hit_tokens", None), getattr(details, "cached_tokens", None),
+    )
+    return TokenUsage(
+        prompt_tokens=prompt, completion_tokens=output, total_tokens=prompt + output,
+        cached_prompt_tokens=cached, served_model=served_model,
+        cost_usd=config.estimate_cost_usd(prompt, output, cached),
+        cost_cny=config.estimate_cost_cny(prompt, output, cached),
+    )
 
 
 class OpenAICompatibleLLMClient:
@@ -119,32 +157,10 @@ class OpenAICompatibleLLMClient:
                 )
             )
 
-        raw_usage = resp.usage
-        prompt_tokens = int(getattr(raw_usage, "prompt_tokens", 0) or 0)
-        completion_tokens = int(getattr(raw_usage, "completion_tokens", 0) or 0)
-        total_tokens = int(
-            getattr(raw_usage, "total_tokens", prompt_tokens + completion_tokens)
-            or (prompt_tokens + completion_tokens)
-        )
-        details = getattr(raw_usage, "prompt_tokens_details", None)
-        cached = cached_input_tokens(
-            prompt_tokens, getattr(raw_usage, "prompt_cache_hit_tokens", None),
-            getattr(details, "cached_tokens", None),
-        )
-        cost_usd = self.config.estimate_cost_usd(prompt_tokens, completion_tokens, cached)
-
         return LLMResponse(
             content=content,
             tool_calls=parsed_calls,
-            usage=TokenUsage(
-                prompt_tokens=prompt_tokens,
-                completion_tokens=completion_tokens,
-                total_tokens=total_tokens,
-                cost_usd=cost_usd,
-                cached_prompt_tokens=cached,
-                cost_cny=self.config.estimate_cost_cny(prompt_tokens, completion_tokens, cached),
-                served_model=resp.model,
-            ),
+            usage=read_usage(self.config, resp.usage, resp.model),
             finish_reason=choice.finish_reason,
         )
 

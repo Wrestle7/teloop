@@ -4,24 +4,25 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, nullcontext
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 import subprocess
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from agent_harness.config import AgentConfig
 from agent_harness.loop import (
     AgentLoop, LLMClient, OpenAICompatibleLLMClient, PytestCompletionVerifier, make_no_test_edit_guard,
 )
-from agent_harness.loop.checkpoint import Checkpoint
+from agent_harness.loop.checkpoint import Checkpoint, NeedsReconciliation, SnapshotV2, load_snapshot
 from agent_harness.memory import ConflictPolicy, LightweightMemoryManager, MemoryBundle
 from agent_harness.plan import PlanState, create_plan_tool
+from agent_harness.runtime.delivery import DeliveryConflict, PublishedDelivery, RegisterDelivery, publish_delivery
 from agent_harness.runtime.spec import RunSpec
 from agent_harness.sandbox import SandboxWorkspace
 from agent_harness.sandbox.candidate import Candidate, CandidateDrift, freeze_candidate
-from agent_harness.sandbox.patch import export_patch
+from agent_harness.sandbox.patch import FrozenDelivery, freeze_delivery
 from agent_harness.schemas import RunSummary, StopReason
 from agent_harness.tools import (
     AutoApprovePolicy, InteractivePermissionPolicy, PermissionPolicy,
@@ -29,6 +30,9 @@ from agent_harness.tools import (
 )
 from agent_harness.tools.development import register_development
 from agent_harness.trace import TraceEventCallback
+
+if TYPE_CHECKING:
+    from agent_harness.runtime.budget import ModelRequestPool
 
 LLMFactory = Callable[[AgentConfig], LLMClient]
 PolicyFactory = Callable[[WriteGuardFn | None], PermissionPolicy]
@@ -95,6 +99,7 @@ class RunOutcome:
     artifact: ArtifactState = ArtifactState.NO_CHANGES
     patch: Path | None = None
     patch_error: str | None = None
+    published: PublishedDelivery | None = None
     candidate_digest: str | None = None
     baseline_digest: str | None = None
     changes_digest: str | None = None
@@ -128,10 +133,16 @@ class RunSession:
     memory_bundle: MemoryBundle | None = field(repr=False)
     loop: AgentLoop | None = None
     candidate: Candidate | None = field(default=None, repr=False)
+    delivery: FrozenDelivery | None = field(default=None, repr=False)
     outcome: RunOutcome = field(default_factory=RunOutcome)
     _resources: AsyncExitStack = field(repr=False)
     _llm_factory: LLMFactory = field(repr=False)
     _on_event: TraceEventCallback | None = field(repr=False)
+    _request_pool: ModelRequestPool | None = field(default=None, repr=False)
+    _retry_request: str | tuple[str, ...] | list[str] | None = field(default=None, repr=False)
+    _on_control_persisted: Callable[[int], None] | None = field(default=None, repr=False)
+    _checkpoint_init: Callable[[Checkpoint], None] | None = field(default=None, repr=False)
+    _register_delivery: RegisterDelivery | None = field(default=None, repr=False)
     _closed: bool = False
 
     def effective_config(self) -> dict[str, Any]:
@@ -144,6 +155,18 @@ class RunSession:
     async def run(self) -> RunOutcome:
         if self._closed or self.loop is not None or self.outcome.control != ControlState.RUNNING:
             raise RuntimeError("运行会话已结束或已启动")
+        checkpoint = None
+        if self.spec.checkpoint_path is not None:
+            checkpoint = Checkpoint(
+                self.spec.checkpoint_path, self.sandbox, resume=self.spec.resume,
+                binding_context=self.effective_config(), on_control_persisted=self._on_control_persisted,
+            )
+        with checkpoint.lock if checkpoint else nullcontext():
+            if checkpoint and self._checkpoint_init:
+                self._checkpoint_init(checkpoint)
+            return await self._run_locked(checkpoint)
+
+    async def _run_locked(self, checkpoint: Checkpoint | None) -> RunOutcome:
         out = self.outcome
         try:
             try:
@@ -152,14 +175,12 @@ class RunSession:
                 close = getattr(llm, "aclose", None)
                 if callable(close):
                     self._resources.push_async_callback(close)
-                checkpoint = None
-                if self.spec.checkpoint_path is not None:
-                    checkpoint = Checkpoint(self.spec.checkpoint_path, self.sandbox, resume=self.spec.resume)
                 self.loop = AgentLoop(
                     config=self.spec.config, llm=llm, registry=self.registry, permission_policy=self.policy,
                     verifier=self.verifier, plan_state=self.plan_state, memory_bundle=self.memory_bundle,
                     on_event=self._on_event, checkpoint=checkpoint, runtime_config=self.effective_config,
                     verify_at_limit=self.spec.source == "managed",
+                    request_pool=self._request_pool, retry_request=self._retry_request,
                 )
                 out.summary = await self.loop.run(self.spec.task, run_id=self.spec.run_id)
             finally:
@@ -182,20 +203,35 @@ class RunSession:
                 out.candidate_digest = candidate.digest
                 out.baseline_digest = candidate.baseline_digest
                 out.changes_digest = candidate.changes_digest
+                if out.stop_reason != StopReason.ERROR:
+                    delivery = freeze_delivery(
+                        candidate, run_id=out.summary.run_id, stop_reason=out.summary.stop_reason.value,
+                        closeout=state,
+                    )
+                    if checkpoint:
+                        saved = load_snapshot(checkpoint.path)
+                        if not isinstance(saved, SnapshotV2) or saved.delivery != delivery:
+                            raise ValueError("终态检查点与当前交付不一致")
+                    self.delivery = delivery
                 if candidate.changes:
-                    out.artifact = ArtifactState.PENDING
+                    out.artifact = ArtifactState.PENDING if self.delivery else ArtifactState.FAILED
+                    if not self.delivery:
+                        out.patch_error = "异常停止，没有可发布的终态"
             if state is not None:
                 out.record_verification(public=state.final_public, hidden=None, reason=state.final_reason or "")
             if self.spec.source == "eval":
                 out.verification.hidden = CheckState.NOT_RUN
-            if self.spec.source == "cli" and (
+            if self.spec.source == "managed" or (self.spec.source == "cli" and (
                 self.spec.out_patch is not None or self.spec.show_diff or self.spec.development
-            ):
+            )):
                 await self.export(out)
             out.control = ControlState.ERROR if out.stop_reason == StopReason.ERROR else ControlState.FINISHED
             return out
         except asyncio.CancelledError:
             out.control = ControlState.CANCELLED
+            raise
+        except NeedsReconciliation:
+            out.control = ControlState.NEEDS_RECONCILIATION
             raise
         except Exception:
             out.control = ControlState.ERROR
@@ -207,16 +243,33 @@ class RunSession:
             raise RuntimeError("只能导出本次运行产生的候选版本")
         if outcome.artifact in {ArtifactState.READY, ArtifactState.NO_CHANGES, ArtifactState.CONFLICT}:
             return
+        if outcome.stop_reason == StopReason.ERROR:
+            return
         candidate = self.candidate
-        if candidate is None or candidate.digest != outcome.candidate_digest:
+        delivery = self.delivery
+        if (candidate is None or candidate.digest != outcome.candidate_digest or delivery is None
+                or delivery.candidate_digest != candidate.digest):
             raise RuntimeError("当前交付对象与运行结束时的候选版本不一致")
-        destination = self.spec.out_patch or (
-            self.spec.config.trace_dir / "patches" / f"{outcome.summary.run_id}.patch"
-        )
+        trace = self.spec.config.trace_dir
+        store = (self.spec.checkpoint_path.parent if self.spec.checkpoint_path else trace) / "deliveries"
+        destination = self.spec.out_patch
+        if self.spec.source != "managed" and destination is None:
+            destination = trace / "patches" / f"{outcome.summary.run_id}.patch"
         try:
-            outcome.patch = await asyncio.to_thread(
-                export_patch, dict(candidate.changes), destination, baseline_digest=candidate.baseline_digest,
-            )
+            work = asyncio.create_task(asyncio.to_thread(
+                publish_delivery, delivery, store, out_patch=destination, register=self._register_delivery,
+            ))
+            try:
+                outcome.published = await asyncio.shield(work)
+            except asyncio.CancelledError:
+                # 同步文件操作无法强行取消，保持根锁直到发布线程退出。
+                await asyncio.gather(work, return_exceptions=True)
+                raise
+            if outcome.published is not None:
+                outcome.patch = destination or outcome.published.patch
+        except DeliveryConflict as exc:
+            outcome.artifact = ArtifactState.CONFLICT
+            outcome.patch_error = str(exc)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
             outcome.artifact = ArtifactState.FAILED
             outcome.patch_error = str(exc)
@@ -245,8 +298,15 @@ async def open_run(
     on_event: TraceEventCallback | None = None,
     on_sandbox_created: Callable[[Path], None] | None = None,
     policy_factory: PolicyFactory | None = None,
+    request_pool: ModelRequestPool | None = None,
+    retry_request: str | tuple[str, ...] | list[str] | None = None,
+    on_control_persisted: Callable[[int], None] | None = None,
+    checkpoint_init: Callable[[Checkpoint], None] | None = None,
+    register_delivery: RegisterDelivery | None = None,
 ) -> AsyncIterator[RunSession]:
     """共享沙盒和验收器，按打开的逆序释放部分初始化或中途取消的资源。"""
+    if retry_request is not None and not spec.resume:
+        raise ValueError("仅续跑时可显式核对未知请求")
     cfg = spec.config
     with SandboxWorkspace(spec.repo, mode=cfg.sandbox_mode.value, docker_image=cfg.docker_image) as box:
         box.freeze_baseline(development=spec.development)
@@ -279,11 +339,17 @@ async def open_run(
                 spec=spec, sandbox=box, verifier=verifier, registry=registry, policy=policy,
                 plan_state=plan, memory_bundle=memory, _resources=resources,
                 _llm_factory=llm_factory or OpenAICompatibleLLMClient, _on_event=on_event,
+                _request_pool=request_pool, _retry_request=retry_request,
+                _on_control_persisted=on_control_persisted, _checkpoint_init=checkpoint_init,
+                _register_delivery=register_delivery,
             )
             try:
                 yield session
             except asyncio.CancelledError:
                 session.outcome.control = ControlState.CANCELLED
+                raise
+            except NeedsReconciliation:
+                session.outcome.control = ControlState.NEEDS_RECONCILIATION
                 raise
             except Exception:
                 session.outcome.control = ControlState.ERROR

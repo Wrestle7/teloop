@@ -10,8 +10,11 @@ from __future__ import annotations
 
 import os
 from enum import StrEnum
+from hashlib import sha256
+import json
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
@@ -26,6 +29,8 @@ _PLACEHOLDER_KEYS = {
     "your_ark_api_key_here",
     "your_siliconflow_api_key_here",
 }
+_DEEPSEEK_ENDPOINTS = {"https://api.deepseek.com", "https://api.deepseek.com/v1"}
+_DEEPSEEK_MODELS = {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro", "deepseek-chat"}
 
 
 class LLMProvider(StrEnum):
@@ -98,8 +103,6 @@ def _default_profiles() -> dict[LLMProvider, LLMProfile]:
             api_key=SecretStr(""),
             base_url="http://localhost:8000/v1",
             model="Qwen3.5-122B-A10B",
-            input_price_per_1m_usd=0.0,
-            output_price_per_1m_usd=0.0,
         ),
     }
 
@@ -115,7 +118,11 @@ class AgentConfig(BaseModel):
 
     # 熔断与自愈阈值
     max_steps: int = Field(default=20, ge=1, le=200)
+    max_requests: int | None = Field(default=None, ge=1, le=10_000)
     max_output_tokens: int | None = Field(default=None, ge=1)
+    assistant_max_output_tokens: int = Field(default=1024, ge=1)
+    input_token_upper_bound: int | None = Field(default=None, ge=1)
+    main_cost_reserve_usd: float | None = Field(default=None, gt=0.0, allow_inf_nan=False)
     max_cost_usd: float = Field(default=0.50, gt=0.0, allow_inf_nan=False)
     # 仅将人民币估算值折算到原有的美元预算，非实时汇率。对照报告直接用人民币。
     budget_cny_per_usd: float = Field(default=7.0, gt=0, allow_inf_nan=False)
@@ -187,6 +194,46 @@ class AgentConfig(BaseModel):
         target = LLMProvider(provider)
         return self.model_copy(update={"provider": target})
 
+    @property
+    def request_limit(self) -> int:
+        return self.max_requests if self.max_requests is not None else max(25, self.max_steps)
+
+    @property
+    def pricing_mode(self) -> Literal["priced", "local_zero", "unknown"]:
+        if self.provider in {LLMProvider.ARK, LLMProvider.SILICONFLOW}:
+            known = _paid_profiles()[self.provider]
+            return "priced" if (self.model, self.base_url) == (known.model, known.base_url) else "unknown"
+        profile = self.active_profile
+        if not {"input_price_per_1m_usd", "output_price_per_1m_usd"} <= profile.model_fields_set:
+            return "unknown"
+        if profile.input_price_per_1m_usd and profile.output_price_per_1m_usd:
+            return "priced"
+        endpoint = urlsplit(profile.base_url)
+        if (endpoint.scheme in {"http", "https"} and endpoint.hostname in {"localhost", "127.0.0.1", "::1"}
+                and not any((profile.input_price_per_1m_usd, profile.output_price_per_1m_usd,
+                             profile.cached_input_price_per_1m_usd))):
+            return "local_zero"
+        return "unknown"
+
+    @property
+    def pricing_digest(self) -> str:
+        # 计价公式或分档有变化时递增版本。凭据、服务地址不写入账本。
+        info = {
+            "version": 1, "mode": self.pricing_mode, "cny_per_usd": self.budget_cny_per_usd,
+            "profile": self.active_profile.model_dump(mode="json", exclude={"api_key", "base_url"}),
+        }
+        return sha256(json.dumps(info, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+    @property
+    def input_bound(self) -> int | None:
+        """部署方提供的是含工具及模板的完整输入上界。未知端点不继承同名模型的上下文。"""
+        if self.input_token_upper_bound is not None:
+            return self.input_token_upper_bound
+        if (self.provider == LLMProvider.DEEPSEEK
+                and self.base_url.rstrip("/") in _DEEPSEEK_ENDPOINTS and self.model in _DEEPSEEK_MODELS):
+            return 1_048_576
+        return None
+
     def estimate_cost_cny(self, prompt_tokens: int, completion_tokens: int, cached: int = 0) -> float | None:
         """指定版本常规在线文本单价，分档依据为本次请求全部输入。"""
         if not 0 <= cached <= prompt_tokens or completion_tokens < 0:
@@ -234,24 +281,37 @@ class AgentConfig(BaseModel):
 
         cached_price = os.getenv("DEEPSEEK_CACHED_INPUT_PRICE_PER_1M", "").strip()
         max_output = os.getenv("AGENT_MAX_OUTPUT_TOKENS", "").strip()
+        input_bound = os.getenv("AGENT_INPUT_TOKEN_UPPER_BOUND", "").strip()
+        main_reserve = os.getenv("AGENT_MAIN_COST_RESERVE_USD", "").strip()
+        endpoint = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
+        model = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
+        default_prices = endpoint.rstrip("/") in _DEEPSEEK_ENDPOINTS and model in _DEEPSEEK_MODELS
+
+        def configured_prices(prefix: str, *, defaults: bool = False) -> dict[str, float]:
+            result = {}
+            for direction, price in (("input", "0.27"), ("output", "1.10")):
+                field = f"{prefix}_{direction.upper()}_PRICE_PER_1M"
+                value = os.getenv(field, price if defaults else "").strip()
+                if value:
+                    result[f"{direction}_price_per_1m_usd"] = float(value)
+            return result
+
         profiles = {
             **_paid_profiles(load_keys=True),
             LLMProvider.DEEPSEEK: LLMProfile(
                 provider=LLMProvider.DEEPSEEK,
                 api_key=SecretStr(os.getenv("DEEPSEEK_API_KEY", "")),
-                base_url=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
-                model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
-                input_price_per_1m_usd=float(os.getenv("DEEPSEEK_INPUT_PRICE_PER_1M", "0.27")),
+                base_url=endpoint,
+                model=model,
                 cached_input_price_per_1m_usd=float(cached_price) if cached_price else None,
-                output_price_per_1m_usd=float(os.getenv("DEEPSEEK_OUTPUT_PRICE_PER_1M", "1.10")),
+                **configured_prices("DEEPSEEK", defaults=default_prices),
             ),
             LLMProvider.QWEN: LLMProfile(
                 provider=LLMProvider.QWEN,
                 api_key=SecretStr(os.getenv("QWEN_API_KEY", "")),
                 base_url=os.getenv("GROUP_MODEL_BASE_URL", "http://localhost:8000/v1"),
                 model=os.getenv("GROUP_MODEL_ID", "Qwen3.5-122B-A10B"),
-                input_price_per_1m_usd=float(os.getenv("QWEN_INPUT_PRICE_PER_1M", "0.0")),
-                output_price_per_1m_usd=float(os.getenv("QWEN_OUTPUT_PRICE_PER_1M", "0.0")),
+                **configured_prices("QWEN"),
             ),
         }
 
@@ -269,7 +329,11 @@ class AgentConfig(BaseModel):
             profiles=profiles,
             temperature=float(os.getenv("AGENT_TEMPERATURE", "0.0")),
             max_steps=int(os.getenv("AGENT_MAX_STEPS", "20")),
+            max_requests=int(os.environ["AGENT_MAX_REQUESTS"]) if os.getenv("AGENT_MAX_REQUESTS") else None,
             max_output_tokens=int(max_output) if max_output else None,
+            assistant_max_output_tokens=int(os.getenv("AGENT_ASSISTANT_MAX_OUTPUT_TOKENS", "1024")),
+            input_token_upper_bound=int(input_bound) if input_bound else None,
+            main_cost_reserve_usd=float(main_reserve) if main_reserve else None,
             max_cost_usd=float(os.getenv("AGENT_MAX_COST_USD", "0.50")),
             budget_cny_per_usd=float(os.getenv("AGENT_BUDGET_CNY_PER_USD", "7")),
             tool_timeout_sec=float(os.getenv("AGENT_TOOL_TIMEOUT_SEC", "30")),

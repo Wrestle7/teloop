@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -185,7 +185,8 @@ async def _verify_file(candidate: Candidate, name: str, expected: dict[str, tupl
 async def verify_requirements(box: SandboxWorkspace, items: tuple[Requirement, ...],
                               revision: int, step: int, policy: PermissionPolicy, timeout: float, *,
                               previous: Mapping[str, Evidence] | None = None,
-                              expected_digest: str | None = None) -> tuple[dict[str, Evidence], bool]:
+                              expected_digest: str | None = None,
+                              before_execute: Callable[[str], None] | None = None) -> tuple[dict[str, Evidence], bool]:
     """保留同一版本、同一映射的逐项记录。返回是否确实启动过本次检查。"""
     CloseoutConfig(coverage=True, requirements=items)
     provenance: dict[str, str] = {}
@@ -229,6 +230,8 @@ async def verify_requirements(box: SandboxWorkspace, items: tuple[Requirement, .
             "revision": revision, "candidate_digest": candidate.digest, "timeout_sec": timeout,
             "timeout_retries": 1, "dependency_baseline": True,
         })
+        if decision.allowed and before_execute is not None:
+            before_execute("coverage")
         deadline = monotonic() + timeout
         for index, (name, group) in enumerate(sorted(groups.items())):
             if not decision.allowed:

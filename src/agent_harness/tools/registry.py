@@ -205,6 +205,7 @@ class ToolRegistry:
         step: int = 0,
         timeout_sec: float | None = None,
         max_trace_content_chars: int = 4_000,
+        before_execute: Callable[[], None] | None = None,
     ) -> ToolResult:
         """执行一次模型发起的工具调用；任何业务/校验/权限/超时错误均返回结构化 ToolResult。"""
         started = time.perf_counter()
@@ -307,6 +308,9 @@ class ToolRegistry:
                 content=f"权限门控拦截（{spec.permission_level.value}）：{decision.reason}",
             )
 
+        # 审批中断可重新申请。已许可的动作在真正派发前持久化，写入失败直接终止。
+        if before_execute is not None:
+            before_execute()
         # 5. 执行具体工具（带可选统一超时兜底）并捕获沙盒越界与其他运行时异常
         try:
             if timeout_sec is not None:

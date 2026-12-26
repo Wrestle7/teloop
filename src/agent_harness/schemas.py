@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
 from agent_harness.closeout import CloseoutState
 
@@ -72,10 +72,19 @@ class TokenUsage(BaseModel):
     prompt_tokens: int = Field(default=0, ge=0)
     completion_tokens: int = Field(default=0, ge=0)
     total_tokens: int = Field(default=0, ge=0)
-    cost_usd: float = Field(default=0.0, ge=0.0)
+    cost_usd: float = Field(default=0.0, ge=0.0, allow_inf_nan=False)
     cached_prompt_tokens: int = Field(default=0, ge=0)
-    cost_cny: float | None = Field(default=None, ge=0.0)
+    cost_cny: float | None = Field(default=None, ge=0.0, allow_inf_nan=False)
     served_model: str | None = None
+    reported: bool = True
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler: SerializerFunctionWrapHandler) -> dict:
+        result = handler(self)
+        if self.reported:
+            # 兼容已有响应档案的逐字段校验和指纹。
+            result.pop("reported", None)
+        return result
 
 
 class BudgetState(BaseModel):
@@ -87,7 +96,19 @@ class BudgetState(BaseModel):
     prompt_tokens: int = Field(default=0, ge=0)
     completion_tokens: int = Field(default=0, ge=0)
     total_tokens: int = Field(default=0, ge=0)
-    total_cost_usd: float = Field(default=0.0, ge=0.0)
+    total_cost_usd: float = Field(default=0.0, ge=0.0, allow_inf_nan=False)
+    total_cost_cny: float | None = Field(default=None, ge=0.0, allow_inf_nan=False)
+    cached_prompt_tokens: int = Field(default=0, ge=0)
+    physical_requests: int = Field(default=0, ge=0)
+    physical_requests_complete: bool = True
+    reserved_cost_usd: float = Field(default=0.0, ge=0.0, allow_inf_nan=False)
+    unknown_requests: int = Field(default=0, ge=0)
+    unknown_request_ids: tuple[str, ...] = ()
+    missing_usage_requests: int = Field(default=0, ge=0)
+    unpriced_requests: int = Field(default=0, ge=0)
+    delta_requests: int = Field(default=0, ge=0)
+    delta_tokens: int = Field(default=0, ge=0)
+    delta_cost_usd: float = Field(default=0.0, ge=0.0, allow_inf_nan=False)
     consecutive_validation_errors: int = Field(default=0, ge=0)
 
     def record_usage(self, usage: TokenUsage) -> None:
@@ -95,7 +116,13 @@ class BudgetState(BaseModel):
         self.prompt_tokens += usage.prompt_tokens
         self.completion_tokens += usage.completion_tokens
         self.total_tokens += usage.total_tokens
+        self.cached_prompt_tokens += usage.cached_prompt_tokens
         self.total_cost_usd = round(self.total_cost_usd + usage.cost_usd, 8)
+        if usage.cost_cny is not None:
+            self.total_cost_cny = round((self.total_cost_cny or 0.0) + usage.cost_cny, 8)
+        self.missing_usage_requests += int(not usage.reported)
+        self.delta_tokens += usage.total_tokens
+        self.delta_cost_usd = round(self.delta_cost_usd + usage.cost_usd, 8)
 
 
 class TraceEvent(BaseModel):

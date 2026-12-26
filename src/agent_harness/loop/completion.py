@@ -1,6 +1,7 @@
 """工具结果、需求证据、交付提示与预算。只读取在线可见状态，交卷仍经独立验收。"""
 from __future__ import annotations
 
+from collections.abc import Callable
 import json
 from time import perf_counter
 
@@ -28,6 +29,9 @@ class CompletionController:
                  trace: JsonlTraceWriter):
         self.config, self.options = config, config.closeout
         self.box, self.verifier, self.policy, self.trace = workspace, verifier, policy, trace
+        self.before_action: Callable[[str], None] | None = None
+        self.after_action: Callable[[], None] | None = None
+        self.confirmed_public: dict[str, VerificationResult] = {}
         self.items = self.options.checklist(task)
         if self.options.enabled and verifier is None:
             raise ValueError("启用交付策略需要独立验收器")
@@ -80,6 +84,8 @@ class CompletionController:
     async def verify_public(self, step: int, purpose: str) -> VerificationResult:
         if self.verifier is None:
             raise ValueError("未绑定验收器")
+        if purpose in self.confirmed_public:
+            return self.confirmed_public[purpose]
         s = self.state
         if not s.public_denied:
             permission = await self.policy.authorize(
@@ -90,9 +96,13 @@ class CompletionController:
             s.public_denied = not permission.allowed
         if s.public_denied:
             self._event(step, "review_skipped", purpose=purpose, reason="permission_denied")
-            return VerificationResult(
+            denied = VerificationResult(
                 passed=False, reason="permission_denied", output="未获授权执行独立公开验收，当前版本尚未验证。",
             )
+            self._confirm_public(purpose, denied)
+            return denied
+        if self.before_action is not None:
+            self.before_action(purpose)
         started = perf_counter()
         ver = await self.verifier.verify()
         elapsed = round((perf_counter() - started) * 1000, 3)
@@ -104,9 +114,15 @@ class CompletionController:
         if ver.reason in {"candidate_drift", "test_tampered"}:
             s.revoke_evidence(ver.reason, ver.tampered_files)
         s.observe_public(ver.passed, step)
+        self._confirm_public(purpose, ver)
         self._event(step, "public_check", purpose=purpose, ran=ran, duration_ms=elapsed,
                     **ver.model_dump(mode="json", exclude={"output"}))
         return ver
+
+    def _confirm_public(self, purpose: str, ver: VerificationResult) -> None:
+        if self.after_action is not None:
+            self.confirmed_public[purpose] = ver
+            self.after_action()
 
     async def cover(self, step: int) -> None:
         s = self.state
@@ -117,7 +133,7 @@ class CompletionController:
             started = perf_counter()
             evidence, ran = await verify_requirements(
                 self.box, self.items, s.revision, step, self.policy, self.config.tool_timeout_sec,
-                previous=s.evidence, expected_digest=s.candidate_digest,
+                previous=s.evidence, expected_digest=s.candidate_digest, before_execute=self.before_action,
             )
             elapsed = round((perf_counter() - started) * 1000, 3)
             s.coverage_runs += int(ran)
@@ -130,6 +146,8 @@ class CompletionController:
                 return
             ran, elapsed = False, 0.0
         s.checked = all(e.status != "pending" and e.revision == s.revision for e in s.evidence.values())
+        if self.after_action is not None:
+            self.after_action()
         self._event(step, "coverage_check", ran=ran, duration_ms=elapsed,
                     evidence={k: e.model_dump(mode="json") for k, e in s.evidence.items()})
 
@@ -162,7 +180,7 @@ class CompletionController:
             return "本轮结束后与任务开始时的文件内容相同。请确认原问题是否仍可复现。"
         if not (s.last_edit and s.targeted_ok):
             return ""
-        if s.review_done:
+        if s.review_done and "proactive" not in self.confirmed_public:
             if self.options.coverage and s.public is True and any(e.status == "pending" for e in s.evidence.values()):
                 await self.cover(step)
             return ""
@@ -262,7 +280,8 @@ class CompletionController:
 
     async def submit(self, step: int) -> VerificationResult:
         s = self.state
-        s.submissions += 1
+        if "submission" not in self.confirmed_public:
+            s.submissions += 1
         ver = await self._verify_final(step, "submission")
         if not ver.passed:
             s.rejected += 1

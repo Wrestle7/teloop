@@ -26,12 +26,22 @@ def _digest(value: Any) -> str:
 
 def validated_config(config: AgentConfig, overrides: Mapping[str, Any] | None = None) -> AgentConfig:
     """重新校验 model_copy(update=...) 未校验的字段和嵌套模型。"""
-    values = config.model_dump(mode="python", warnings=False)
+    def dump(source: AgentConfig) -> dict:
+        values = source.model_dump(mode="python", warnings=False)
+        # 缺失费率不能在嵌套重校验后变成“用户明确配置为零”。
+        if isinstance(source.profiles, Mapping):
+            values["profiles"] = {
+                provider: p.model_dump(mode="python", exclude_unset=True, warnings=False)
+                if isinstance(p, LLMProfile) else p for provider, p in source.profiles.items()
+            }
+        return values
+
+    values = dump(config)
     values.update(overrides or {})
     merged = AgentConfig.model_validate(values)
     if overrides:
         # 覆盖值自身也可能是通过 model_copy 得到的嵌套模型。
-        merged = AgentConfig.model_validate(merged.model_dump(mode="python", warnings=False))
+        merged = AgentConfig.model_validate(dump(merged))
     if merged.provider not in merged.profiles or any(k != v.provider for k, v in merged.profiles.items()):
         raise ValueError("模型提供方和配置不匹配")
     return merged
@@ -86,8 +96,10 @@ class RunSpec:
             raise ValueError("运行 ID 不能包含路径")
         if source in {"eval", "web"} and development:
             raise ValueError("评测与 v1 服务只允许保护测试的运行模式")
-        if source != "cli" and (out_patch is not None or show_diff or checkpoint_path is not None or resume):
-            raise ValueError("只有本地单机 CLI 接受检查点和输出路径")
+        if source != "cli" and (out_patch is not None or show_diff):
+            raise ValueError("只有本地单机 CLI 接受输出路径")
+        if source not in {"cli", "managed"} and (checkpoint_path is not None or resume):
+            raise ValueError("此运行入口不能使用检查点")
         if resume and checkpoint_path is None:
             raise ValueError("续跑需要检查点路径")
         if allow_commands and not (development and auto_approve_pytest and cfg.sandbox_mode == SandboxMode.DOCKER):
@@ -126,6 +138,8 @@ class RunSpec:
             closeout=cfg.closeout.model_dump(mode="json", exclude={"requirements"}),
             requirements_count=len(checks),
             requirements_digest=_digest([item.model_dump(mode="json") for item in checks]),
+            pricing_digest=cfg.pricing_digest, pricing_mode=cfg.pricing_mode,
+            request_limit=cfg.request_limit, effective_input_bound=cfg.input_bound,
         )
         return public
 
