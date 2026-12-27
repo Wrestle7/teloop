@@ -1,0 +1,14 @@
+{
+  "task_id": "task_c05",
+  "domain": "测试基础设施与日志审计",
+  "capabilities": ["日志处理器", "引用一致性", "异步上下文", "不可变快照"],
+  "challenge": "清空某阶段后，旧引用、新日志与全局历史要保持同步。交错的异步任务和嵌套作用域还要各自恢复阈值，摘要需按保留事件的顺序重建。",
+  "sources": [
+    {
+      "title": "pytest 清空日志后阶段视图不一致",
+      "url": "https://github.com/pytest-dev/pytest/pull/10051",
+      "version": "pytest-dev__pytest-10051 @ aa55975c7d3f6c9f6d7f68accc41bb7cadf0eb9a"
+    }
+  ],
+  "deliverables": ["phase_log.py", "digest.py"]
+}

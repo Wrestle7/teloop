@@ -1,0 +1,14 @@
+{
+  "excluded": {
+    "outside": ["us70004b08"],
+    "time": [],
+    "low": ["ci37222204", "ci37219492", "ci38457591", "ci38457615"]
+  },
+  "counts": {"unique": 18, "overlap": 11, "raw_qualified": 24},
+  "shifts": {
+    "A": {"count": 5, "peak": "ci38457511", "types": {"mw": 2, "mlr": 3}},
+    "B": {"count": 8, "peak": "ci37219164", "types": {"mlr": 8}}
+  },
+  "rounding_only": ["ci37219492", "ci38457591"],
+  "coverage": {"whole45": "covered", "whole43": "gap", "late43": "covered", "late40": "gap"}
+}

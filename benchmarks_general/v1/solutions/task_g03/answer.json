@@ -1,0 +1,23 @@
+{
+  "mapping": {
+    "PA": {"edition": "RI", "history": "H1"},
+    "PB": {"edition": null, "history": "H3"},
+    "PC": {"edition": "RA", "history": "H1"},
+    "PD": {"edition": "RJ", "history": "H1"},
+    "PE": {"edition": "RK", "history": "H1"},
+    "PF": {"edition": "RM", "history": "H1"},
+    "PG": {"edition": "RC", "history": "H2"},
+    "PH": {"edition": "RG", "history": "H1"},
+    "PI": {"edition": "RF", "history": "H1"},
+    "PJ": {"edition": "RB", "history": "H1"},
+    "PK": {"edition": "RD", "history": "H1"},
+    "PL": {"edition": "RL", "history": "H1"}
+  },
+  "orders": {
+    "A": {"pull": [], "later": ["PA", "PG", "PC"], "absent": ["PB"]},
+    "B": {"pull": ["RD", "RI", "RJ"], "later": ["PG", "RE", "RH"], "absent": ["PB"]},
+    "C": {"pull": ["RK", "RL", "RA", "RE"], "later": ["PG", "RH"], "absent": ["PB"]},
+    "D": {"pull": ["RB", "RM", "RD", "RJ", "RH"], "later": ["PG"], "absent": ["PB"]},
+    "E": {"pull": ["RB", "RM", "RD", "RJ", "RH", "RC"], "later": [], "absent": ["PB"]}
+  }
+}

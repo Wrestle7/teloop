@@ -1,0 +1,19 @@
+{
+  "task_id": "task_c04",
+  "title": "让被引用的文档片段正确展开变量并保留原文行号",
+  "bug_type": "recursive_document_expansion",
+  "difficulty": "hard",
+  "prompt": "文档构建时首页变量能展开，嵌入的片段却留下原占位符，重复引用后定位也不准确。按 acceptance/text.md 与 acceptance/build.md 的本题自拟规则，修复 source_text.py 的 decode、expand 以及 book.py 的 render。处理字节序、递归相对引用、局部变量、循环诊断和来源行。只使用传入的内存材料，禁止实际文件读写和网络访问。仅改上述两个实现文件，用 Python 3.11 标准库，在题目根目录可运行 python -m pytest -q acceptance。",
+  "requirements": [
+    {
+      "id": "fragment",
+      "text": "对每次引用的文档执行相同的文本处理，按本次上下文展开变量。",
+      "tests": ["acceptance/test_public.py::test_included_text"]
+    },
+    {
+      "id": "origins",
+      "text": "按引用顺序输出正文和来源，保留原始行号并隔离各层变量。",
+      "tests": ["acceptance/test_public.py::test_source_map"]
+    }
+  ]
+}

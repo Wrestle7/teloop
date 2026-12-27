@@ -1,0 +1,10 @@
+{
+  "task_id": "task_g17",
+  "domain": "零售退货核销",
+  "capabilities": ["跨表对账", "批次分摊", "时点约束", "余额复核", "证据边界"],
+  "challenge": "同一货号有多位客户、多种成交价和多批未耗尽的库存。总额相符时也需要逐行证明今后的销售没有抵销早到退货，并标出同单内各自独立的明细。",
+  "sources": [
+    {"title": "Chen, D. (2015). Online Retail. UCI Machine Learning Repository", "url": "https://archive.ics.uci.edu/dataset/352/online+retail", "version": "10.24432/C5BW33，Online Retail.xlsx，2026-12-27 下载，6 个客户与货号组合"}
+  ],
+  "deliverables": ["answer.json", "allocations.csv"]
+}

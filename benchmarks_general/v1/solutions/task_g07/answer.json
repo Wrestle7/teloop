@@ -1,0 +1,30 @@
+{
+  "table": {
+    "B": [
+      {"team": "ESP", "pts": 5, "gf": 6, "ga": 5, "gd": 1},
+      {"team": "POR", "pts": 5, "gf": 5, "ga": 4, "gd": 1},
+      {"team": "IRN", "pts": 4, "gf": 2, "ga": 2, "gd": 0},
+      {"team": "MAR", "pts": 1, "gf": 2, "ga": 4, "gd": -2}
+    ],
+    "H": [
+      {"team": "COL", "pts": 6, "gf": 5, "ga": 2, "gd": 3},
+      {"team": "JPN", "pts": 4, "gf": 4, "ga": 4, "gd": 0},
+      {"team": "SEN", "pts": 4, "gf": 4, "ga": 4, "gd": 0},
+      {"team": "POL", "pts": 3, "gf": 2, "ga": 5, "gd": -3}
+    ]
+  },
+  "traces": {
+    "B": {
+      "pair": ["ESP", "POR"],
+      "steps": [["A", 5, 5], ["B", 1, 1], ["C", 6, 5]],
+      "meeting": "M03",
+      "evidence": ["M03", "M19", "M20", "M35", "M36"]
+    },
+    "H": {
+      "pair": ["JPN", "SEN"],
+      "steps": [["A", 4, 4], ["B", 0, 0], ["C", 4, 4], ["D", 1, 1], ["E", 0, 0], ["F", 2, 2], ["G", -4, -6]],
+      "meeting": "M32",
+      "evidence": ["M15", "M16", "M32", "M47", "M48", "P"]
+    }
+  }
+}

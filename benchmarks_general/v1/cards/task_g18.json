@@ -1,0 +1,10 @@
+{
+  "task_id": "task_g18",
+  "domain": "商品目录治理",
+  "capabilities": ["版本重建", "实体消歧", "订单举证", "风险量化"],
+  "challenge": "同一个品名既可能已被改名，也可能在同一张单上同时指向多个货号。要在两个截点分别建立可回溯的别名表，不能用新目录替旧目录排除歧义。",
+  "sources": [
+    {"title": "Chen, D. (2015). Online Retail. UCI Machine Learning Repository", "url": "https://doi.org/10.24432/C5BW33", "version": "Online Retail.xlsx，2026-12-27 下载，6 个货号的名称变体节选"}
+  ],
+  "deliverables": ["answer.json"]
+}

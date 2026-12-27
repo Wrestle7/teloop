@@ -1,5 +1,7 @@
 # 脚本与评测入口
 
+新增[通用任务评测](../benchmarks_general/v1/README.md)。在项目根目录用 `python -m scripts.general_bench check` 检查开发集，用 `python -m scripts.general_bench export --general-only business.jsonl` 导出 24 道纯业务题。默认不读[独立留出题](../benchmarks_general/README.md)。
+
 **只想核对已发布结果时，先跑下方九条离线命令。** 它们不需要模型密钥、Docker 或上游仓库。准备上游文件、执行检查、运行模型是三件独立的事。本文末尾保留旧实验入口，带 `frozen` 的新命令单独管理批次。
 
 ## 从源码开始

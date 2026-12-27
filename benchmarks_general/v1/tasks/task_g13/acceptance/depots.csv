@@ -1,0 +1,7 @@
+state,limit,allowed_runs
+CT,18,A D
+ME,11,B D
+MA,25,A B C
+NH,13,B C D
+RI,11,A D
+VT,10,C D

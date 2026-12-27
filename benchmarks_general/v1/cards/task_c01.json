@@ -1,0 +1,14 @@
+{
+  "task_id": "task_c01",
+  "domain": "科学测量与坐标变换",
+  "capabilities": ["复合模型分析", "依赖路径计数", "连通分组", "接口回归"],
+  "challenge": "嵌套并联改变了依赖关系。串联中的重复路径、常量输出和传递性耦合又会分别影响计数、独立标记及分组。",
+  "sources": [
+    {
+      "title": "Astropy 嵌套复合模型的可分性",
+      "url": "https://github.com/astropy/astropy/pull/12907",
+      "version": "astropy__astropy-12907 @ d16bfe05a744909de4b27f5875fe0d4ed41ce607"
+    }
+  ],
+  "deliverables": ["wiring.py", "scope.py"]
+}

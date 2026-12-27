@@ -1,0 +1,19 @@
+{
+  "task_id":"task_g11",
+  "domain":"艺术展陈",
+  "capabilities":["单位换算","多维装箱","陈列次序","目标切换","用料核算"],
+  "challenge":"统一间距由最拥挤的展墙决定，而改造总量必须逐墙计算缺口，分墙方案不同也可能同为最优。",
+  "sources":[
+    {"title":"大都会艺术博物馆公开数据许可","url":"https://www.metmuseum.org/hubs/open-access","version":"2017 起 CC0，2026-12-27 查阅"},
+    {"title":"大都会艺术博物馆梵高藏品","url":"https://www.metmuseum.org/art/collection/search/436529","version":"436529，51.112.3"},
+    {"title":"大都会艺术博物馆梵高藏品","url":"https://www.metmuseum.org/art/collection/search/436530","version":"436530，62.24"},
+    {"title":"大都会艺术博物馆梵高藏品","url":"https://www.metmuseum.org/art/collection/search/436531","version":"436531，1984.393"},
+    {"title":"大都会艺术博物馆梵高藏品","url":"https://www.metmuseum.org/art/collection/search/436532","version":"436532，67.187.70a"},
+    {"title":"大都会艺术博物馆梵高藏品","url":"https://www.metmuseum.org/art/collection/search/436533","version":"436533，1992.374"},
+    {"title":"大都会艺术博物馆梵高藏品","url":"https://www.metmuseum.org/art/collection/search/436534","version":"436534，1993.400.5"},
+    {"title":"大都会艺术博物馆梵高藏品","url":"https://www.metmuseum.org/art/collection/search/436535","version":"436535，1993.132"},
+    {"title":"大都会艺术博物馆梵高藏品","url":"https://www.metmuseum.org/art/collection/search/436536","version":"436536，1995.535"},
+    {"title":"大都会艺术博物馆梵高藏品","url":"https://www.metmuseum.org/art/collection/search/437984","version":"437984，1996.435"}
+  ],
+  "deliverables":["answer.json"]
+}

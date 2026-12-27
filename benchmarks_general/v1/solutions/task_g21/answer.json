@@ -1,0 +1,15 @@
+{
+  "states": {
+    "no_departure": ["95953", "95964", "95969", "95973", "95975", "95976", "95981", "96054"],
+    "no_arrival": ["95882"],
+    "no_delay": ["95944"],
+    "reported": ["95416", "95437", "95490", "95545", "95599", "95614", "95666", "95673", "95681", "95702", "95710", "95742", "95747", "95767", "95914", "95933", "95946"]
+  },
+  "airports": {
+    "EWR": {"planned": 8, "measured": 5, "on_time": 2, "reported_bp": 4000, "lower_bp": 2500, "upper_bp": 6250, "to_beat_lga": 1},
+    "JFK": {"planned": 16, "measured": 9, "on_time": 2, "reported_bp": 2222, "lower_bp": 1250, "upper_bp": 5625, "to_beat_lga": 4},
+    "LGA": {"planned": 3, "measured": 3, "on_time": 1, "reported_bp": 3333, "lower_bp": 3333, "upper_bp": 3333, "to_beat_lga": null}
+  },
+  "ranks": {"reported": ["EWR", "LGA", "JFK"], "scheduled": ["LGA", "EWR", "JFK"]},
+  "cancellation_proof": "unknown"
+}

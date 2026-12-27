@@ -1,0 +1,11 @@
+{
+  "task_id":"task_g14",
+  "title":"核对两版日食表并排出科普频道首发时段",
+  "bug_type":"release_calendar",
+  "difficulty":"hard",
+  "prompt":"请为科普频道复排 2023 至 2028 年日食播单。两表源自 Fred Espenak 在 NASA GSFC 发布的日食预测。acceptance/century.csv 有五位目录 id、食甚地球动力学时 TD 和以秒为单位的 ΔT。acceptance/decade.csv 有另版 TD、食类及中心持续时间分:秒。用日期与沙罗周期 saros 同时匹配，不要求两版时刻一致。以下为本题编排规则。先登记全部场次的异同，再取世纪表时刻减该行 ΔT 得 UT，频道钟固定为 UT 加 8 小时。H 混合食和 T 全食全选，A 环食只选持续至少五分钟的，P 偏食不选。入选者从频道食甚起预留 15 分钟加该次中心持续时长的编辑时间，然后取不早于完工的首个频道档。按频道当地日期，周一至周五 06:30 至 22:00、周六日 09:00 至 12:00 每刻钟一档，含端点，不计节假日。自食甚至开播严格超过 6 小时的节目归入回顾。只提交 answer.json。drift 是两表 TD 不同的所有目录 id 到有符号整数秒差的映射，世纪表减十年表，相同不记。excluded 是未入选 id 到 PARTIAL 或 SHORT 的映射。program 是入选 id 到对象的映射，含频道食甚 peak、频道首发 slot 和从食甚到首发的整数秒数 delay_s。所有时间均用 YYYY-MM-DD HH:MM:SS。recap 为按首发顺序排列的回顾节目 id 数组，所有 id 保留前导零。",
+  "requirements":[
+    {"id":"reconciliation","text":"逐项登记预测版本差异与筛选去留，保留可核查的目录编号。","tests":["acceptance/test_public.py::test_references"]},
+    {"id":"clock","text":"交付可排播的频道时刻、间隔和回顾节目清单。","tests":["acceptance/test_public.py::test_airtime_arithmetic"]}
+  ]
+}

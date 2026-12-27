@@ -1,0 +1,10 @@
+{
+  "departments": {"A": [], "B": [], "C": [], "D": [], "E": [], "F": []},
+  "raw": [],
+  "standard": [],
+  "equal": [],
+  "omit": {"A": null, "B": null, "C": null, "D": null, "E": null, "F": null},
+  "changed": [],
+  "largest": null,
+  "claims": {"opposite": null, "all_depts": null, "all_campus": null, "caused": null}
+}

@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g08",
+  "domain": "电影展映策划",
+  "capabilities": ["跨届档案整合", "获奖与提名区分", "全局配对优化", "观众导读"],
+  "challenge": "两片共同获奖才可组场，但提名而未获奖仍贡献讨论价值。要在十片不重复约束下比较完整排片方案，还要把选片依据转成现场话题。",
+  "sources": [
+    {"title": "Academy of Motion Picture Arts and Sciences, 89th Academy Awards", "url": "https://www.oscars.org/oscars/ceremonies/2017", "version": "2017-02-26"},
+    {"title": "Academy of Motion Picture Arts and Sciences, 92nd Academy Awards", "url": "https://www.oscars.org/oscars/ceremonies/2020", "version": "2020-02-09"}
+  ],
+  "deliverables": ["answer.json", "brief.md"]
+}

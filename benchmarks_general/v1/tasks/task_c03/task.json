@@ -1,0 +1,19 @@
+{
+  "task_id": "task_c03",
+  "title": "修复分层交叉验证中的固定样本配对与时间隔离",
+  "bug_type": "stratified_cross_validation",
+  "difficulty": "hard",
+  "prompt": "更换随机种子后，验证折的顺序变了，同组样本却始终配在一起。请阅读 acceptance/strata.md 和 acceptance/isolation.md，按本题自拟的确定性配额、随机协议与时间隔离要求修复 fold_plan.py 中的 partition 和 crossfit.py 中的 splits。两个入口都要支持一次性迭代器，稳定复现结果，避免训练集相邻观测泄漏。只允许编辑这两个文件，使用 Python 3.11 标准库，可运行 python -m pytest -q acceptance。",
+  "requirements": [
+    {
+      "id": "membership",
+      "text": "按类别首次出现顺序分配均衡配额，使用一个独立随机流打乱各类样本。",
+      "tests": ["acceptance/test_public.py::test_membership_changes"]
+    },
+    {
+      "id": "isolation",
+      "text": "返回稳定排序的训练及验证下标，精确排除每个验证位置的指定邻域。",
+      "tests": ["acceptance/test_public.py::test_one_window"]
+    }
+  ]
+}

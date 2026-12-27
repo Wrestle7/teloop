@@ -1,0 +1,12 @@
+{
+  "task_id": "task_g21",
+  "domain": "航线运营日报",
+  "capabilities": ["缺失状态辨析", "分母敏感性", "不确定性界限", "核查工单"],
+  "challenge": "按报告完整度分层，同一组准点记录换用两种分母后重排。还要处理只有钟面或跨午夜的记录，并给出改变相对排名所需的最少补证数。",
+  "sources": [
+    {"title": "BTS and Hadley Wickham, nycflights13", "url": "https://nycflights13.tidyverse.org/reference/flights.html", "version": "2013 年航班字段"},
+    {"title": "Rdatasets, nycflights13 flights", "url": "https://raw.githubusercontent.com/vincentarelbundock/Rdatasets/master/csv/nycflights13/flights.csv", "version": "2026-12-27 UTC 快照，2013-12-14 目的地 BOS"},
+    {"title": "CRAN, nycflights13", "url": "https://cran.r-project.org/package=nycflights13", "version": "CC0，2026-12-27 UTC 核对"}
+  ],
+  "deliverables": ["answer.json", "review.csv"]
+}

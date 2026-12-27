@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g21",
+  "title": "重算纽约三座机场飞波士顿的准点率并开列核查工单",
+  "bug_type": "denominator_sensitivity",
+  "difficulty": "hard",
+  "prompt": "航线日报要比较 2013 年 12 月 14 日从纽约三座机场飞往 BOS 的记录。请读取 acceptance/flights-0.csv 与 acceptance/desk.md，区分记录缺失的原因能否确定，复算两种准点口径、上下界和逆转门槛。交付 answer.json 及可交给值班人员的 review.csv。只对给定样本负责，不联网查航班，不补造到达日期或取消原因。",
+  "requirements": [
+    {"id": "metrics", "text": "归类全部记录，按始发机场给出两种口径的排序、精确计数、不确定性边界和超过基准所需的最少补证条数。", "tests": ["acceptance/test_public.py::test_summary", "acceptance/test_public.py::test_partition"]},
+    {"id": "queue", "text": "复核工单须覆盖信息不足及钟面倒挂记录，能按原行号追踪，分别给出处理动作。", "tests": ["acceptance/test_public.py::test_queue"]}
+  ]
+}

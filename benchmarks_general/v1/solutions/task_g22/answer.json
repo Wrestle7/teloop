@@ -1,0 +1,20 @@
+{
+  "requests": {
+    "Q01": {"candidates": ["260051", "267643", "286644", "286677", "437137", "438008", "899646"], "action": "clarify"},
+    "Q02": {"candidates": ["437137", "438008"], "action": "clarify"},
+    "Q03": {"candidates": ["438008"], "action": "refresh"},
+    "Q04": {"candidates": ["437137"], "action": "verify"},
+    "Q05": {"candidates": ["8654", "8656"], "action": "clarify"},
+    "Q06": {"candidates": ["8654"], "action": "ready"},
+    "Q07": {"candidates": ["286677"], "action": "ready"},
+    "Q08": {"candidates": ["287906"], "action": "supplement"},
+    "Q09": {"candidates": ["899646"], "action": "complete"},
+    "Q10": {"candidates": [], "action": "none"},
+    "Q11": {"candidates": ["73146"], "action": "complete"},
+    "Q12": {"candidates": ["13662"], "action": "verify"},
+    "Q13": {"candidates": ["17455"], "action": "ready"},
+    "Q14": {"candidates": ["544047"], "action": "refresh"}
+  },
+  "audit": {"title": 14, "with_artist": 18, "with_years": 19, "objects": 20},
+  "rights": "unresolved"
+}

@@ -1,0 +1,15 @@
+request,title,artist,year_inside,year_from,accessionNumber,objectName,need_other
+Q01,Water Lilies,,,,,,0
+Q02,Water Lilies,Claude Monet,1919,,,,0
+Q03,Water Lilies,Claude Monet,,1919,,,0
+Q04,Water Lilies,Claude Monet,1917,,,,0
+Q05,Tile,Grueby Faience Company,1900,,,,1
+Q06,,,,,1982.242.1,,1
+Q07,Water Lilies,Peter Henry Emerson,1886,,,,0
+Q08,,,,,"2005.100.382 (16a, b)",,1
+Q09,Water Lilies,Helena de Kay,1872,,,,0
+Q10,Water Lilies,Adolf de Meyer,1912,,,,0
+Q11,,,1880,,,Kimono,1
+Q12,,Associated Artists,1886,,,Curtain,0
+Q13,,,,,2002.355.2,,0
+Q14,,,-1400,,,,1

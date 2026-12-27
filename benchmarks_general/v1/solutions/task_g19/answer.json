@@ -1,0 +1,11 @@
+{
+  "reconciled": [654, 655, 656, 661, 662, 663, 668, 669, 670],
+  "complete": [654, 655, 656, 661, 662, 663, 670],
+  "panels": {
+    "668": {"controls": [654, 661], "span": [0, 0], "observed": [2, 20, 22], "reference_pair": [20, 59, 79], "change_bp": [-8000, -3220, -4430], "rush_bp": null},
+    "669": {"controls": [655, 662], "span": [13, 23], "observed": [87, 1009, 1096], "reference_pair": [1202, 8256, 9458], "change_bp": [-8552, -7556, -7682], "rush_bp": null},
+    "670": {"controls": [656, 663], "span": [0, 23], "observed": [419, 5147, 5566], "reference_pair": [1774, 13380, 15154], "change_bp": [-5276, -2306, -2654], "rush_bp": [-5623, -2209, -2492]}
+  },
+  "pooled_bp": [-6609, -4307, -4586],
+  "interpretation": "observed_only"
+}

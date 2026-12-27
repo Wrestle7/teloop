@@ -1,0 +1,11 @@
+{
+  "task_id":"task_g13",
+  "title":"把六州巡展教具配额落实到四份车次装车单",
+  "bug_type":"capped_dispatch",
+  "difficulty":"hard",
+  "prompt":"请给新英格兰六州巡展分配 80 箱相同的教具，并交付可装车的 dispatch.csv。acceptance/population.csv 来自美国人口普查，采用 2020 年常住人口。站点接收上限 limit、准入车次 allowed_runs 见 acceptance/depots.csv，均属本题规则。每轮先从 80 箱中扣掉此前冻结的箱数，给每个未冻结站保底 2 箱，剩余按未冻结站人口比例分配。先取整数部分，再按精确小数余数从大到小给剩余名额，每站至多补 1 箱，余数相同按州代码升序。将本轮含保底总数严格超过上限的站同时冻结为上限，未超站丢弃本轮试分并参加下一轮。未出现新超限站时确定最终配额。answer.json 里 first 和 final 是首轮冻结前、全部完成后的州代码到整数箱数的映射。freeze 是各轮新冻结州的数组序列，轮内代码升序，不记最后的空轮。stops 为装车单总行数，不含表头。四辆车 A、B、C、D 各载 20 箱，每车停靠 1 至 3 个准入站，每站最多由 2 辆车送达，每车每站如送货则至少 2 整箱。必须满足最终配额，合计停靠次数最少，并列均可。保留 dispatch.csv 表头 run,state,boxes，每个实际车站组合一行，写车次、州代码和十进制正整数，无空行或小计，不限行序。只编辑这两个文件。",
+  "requirements":[
+    {"id":"audit","text":"提交首轮与最终分配、各轮冻结清单，全部站点的箱数守恒。","tests":["acceptance/test_public.py::test_quota_ledger"]},
+    {"id":"shipment","text":"交付有确切车次、站点、箱数的装车单，按州汇总与最终分配相符。","tests":["acceptance/test_public.py::test_dispatch_ledger"]}
+  ]
+}

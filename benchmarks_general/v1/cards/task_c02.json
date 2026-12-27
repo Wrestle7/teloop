@@ -1,0 +1,14 @@
+{
+  "task_id": "task_c02",
+  "domain": "事件时间与数据迁移",
+  "capabilities": ["格式解析", "有符号时长", "精确累加", "时区转换"],
+  "challenge": "两类输入把负号分别作用于单个字段或整个时长，负零小数、微秒截断、跨日归一化与 UTC 时间线必须互相兼容。",
+  "sources": [
+    {
+      "title": "Django 负时长解析修复",
+      "url": "https://github.com/django/django/pull/10999",
+      "version": "django__django-10999 @ 36300ef336e3f130a0dadc1143163ff3d23dc843"
+    }
+  ],
+  "deliverables": ["clock_parse.py", "ticklog.py"]
+}

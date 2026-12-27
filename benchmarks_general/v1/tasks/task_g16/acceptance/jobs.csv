@@ -1,0 +1,12 @@
+id,job_zh,regions,after,days,save,credits
+A,项目启动,EW SC NI,,2,0,0
+B,图文授权,NI,A,4,2,3
+C,藏品清点,SC,A,5,2,2
+D,版式样张,EW,A,6,1,1
+E,联合编目,NI SC,B C,5,2,3
+F,图版制作,EW SC,C D,5,2,4
+G,授权标记,EW,B D,4,1,1
+H,注释复核,EW NI,E G,4,1,2
+I,样刊校对,SC,E F,5,2,5
+J,联合签样,NI SC,H I,2,0,0
+K,刊印交付,EW,J,3,1,4

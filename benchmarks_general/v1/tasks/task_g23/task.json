@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g23",
+  "title": "合并两份历史地震目录并核查夜班索引的覆盖范围",
+  "bug_type": "overlapping_event_windows",
+  "difficulty": "hard",
+  "prompt": "资料中心收到两份时间相交的历史目录摘录。请读 acceptance/sources.md 与 acceptance/shift.md，合并 acceptance/event-global.csv 和 acceptance/event-region.csv。交付去重后的 events.csv，以及含班次统计、排除清单、简化算法偏差和覆盖核查的 answer.json。只整理历史资料，结论限于所给快照，不涉及预测。",
+  "requirements": [
+    {"id": "ledger", "text": "按事件 ID 合并两档，使用原始发生时间和未舍入震级，给出本地毫秒时间、班次与完整来源。", "tests": ["acceptance/test_public.py::test_events"]},
+    {"id": "coverage", "text": "逐项复核被排除事件、重叠计数、两班峰值及覆盖盲区，给出先舍入会改变结果的具体事件。", "tests": ["acceptance/test_public.py::test_accounting", "acceptance/test_public.py::test_shifts"]}
+  ]
+}

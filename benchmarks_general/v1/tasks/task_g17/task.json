@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g17",
+  "title": "重建六组退货的逐批核销单与待核余额",
+  "bug_type": "credit_reconciliation",
+  "difficulty": "hard",
+  "prompt": "请为复核员整理一套可逐行追查的退货核销单。使用 acceptance/sales.csv 和 acceptance/returns.csv 中的原始交易键，按 acceptance/ledger.md 的本题核销规则处理先销后退、异价、数量不足和多批分摊。只填写 allocations.csv 与 answer.json，核对总额及每个销售批次的余额，并说明本次分摊的证据性质。不联网，无需交付代码。",
+  "requirements": [
+    {"id": "flows", "text": "逐条处理退货，分摊到同客同货同价的更早销售，剩余量单列。核对明细顺序、件数与金额。", "tests": ["acceptance/test_public.py::test_flow_conservation"]},
+    {"id": "closing", "text": "分类小计和全部未耗尽批次与逐批明细相符，指出映射能支持的结论。", "tests": ["acceptance/test_public.py::test_balances"]}
+  ]
+}

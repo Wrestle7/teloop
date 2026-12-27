@@ -1,0 +1,13 @@
+{
+  "task_id": "task_g05",
+  "domain": "国际新闻档案",
+  "capabilities": ["版本追溯", "边界核算", "证据辨析", "读者简报"],
+  "challenge": "厘清三次发布、两套拨钟规则与现场多种钟面的关系。复原当时可用的时间，区分需更正的记录和按版本比较的完整差异区间。",
+  "sources": [
+    {"title": "IANA Time Zone Database, NEWS", "url": "https://data.iana.org/time-zones/tzdb-2023c/NEWS", "version": "2023c，前三次发布"},
+    {"title": "IANA, Asia/Beirut", "url": "https://data.iana.org/time-zones/tzdb-2023a/asia", "version": "2023a"},
+    {"title": "IANA, Asia/Beirut", "url": "https://data.iana.org/time-zones/tzdb-2023b/asia", "version": "2023b"},
+    {"title": "IANA, Asia/Beirut", "url": "https://data.iana.org/time-zones/tzdb-2023c/asia", "version": "2023c"}
+  ],
+  "deliverables": ["answer.json", "brief.md"]
+}

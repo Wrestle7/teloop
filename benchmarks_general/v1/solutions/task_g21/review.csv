@@ -1,0 +1,12 @@
+row,origin,carrier,flight,action
+95981,EWR,EV,4118,check_departure
+95882,JFK,9E,2903,check_arrival
+95953,JFK,9E,2904,check_departure
+95975,JFK,B6,918,check_departure
+95964,JFK,AA,256,check_departure
+95976,EWR,B6,2580,check_departure
+96054,EWR,UA,214,check_departure
+95969,JFK,AA,2314,check_departure
+95973,JFK,B6,418,check_departure
+95944,JFK,DL,2599,check_delay
+95946,JFK,B6,718,keep_reported

@@ -1,0 +1,4 @@
+{
+  "existing":{"walls":{"A":[],"B":[],"C":[]},"gap_mm":null},
+  "upgrade":{"walls":{"A":[],"B":[],"C":[]},"add_mm":{"A":null,"B":null,"C":null},"total_mm":null}
+}

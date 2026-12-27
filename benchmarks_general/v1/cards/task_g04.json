@@ -1,0 +1,13 @@
+{
+  "task_id": "task_g04",
+  "domain": "天文馆策展",
+  "capabilities": ["实体消歧", "展签去重", "主从关系", "历史名录还原"],
+  "challenge": "辨认同一天体的旧称、临时编号、昵称和多种拼写，兼顾主从关系、展柜距离顺序和每期公告当时的分类。",
+  "sources": [
+    {"title": "IAU, Plutoid chosen as name for Solar System objects like Pluto", "url": "https://www.iau.org/IAU/News/PR2008/plutoid-solar-system-objects.aspx", "version": "2008-06-11"},
+    {"title": "IAU, Fourth dwarf planet named Makemake", "url": "https://www.iau.org/static/archives/releases/pdf/iau0806.pdf", "version": "IAU 0806，2008-07-17"},
+    {"title": "IAU, IAU names fifth dwarf planet Haumea", "url": "https://www.iau.org/IAU/News/PR2008/iau-names-fifth-dwarf-planet-haumea.aspx", "version": "2008-09-17 网页公告"},
+    {"title": "NASA, Moons Facts", "url": "https://science.nasa.gov/solar-system/moons/facts/", "version": "2026 年 10 月卫星名录节选"}
+  ],
+  "deliverables": ["answer.json"]
+}

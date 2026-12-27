@@ -1,0 +1,16 @@
+{
+  "regular":{"routes":[
+    {"stations":["HY","TS","BR","HS","F23","W14","US","E3"],"changes":["BR","W14"],"minutes":26},
+    {"stations":["HY","TS","HS","R28","R23","US","E3"],"changes":["TS","US"],"minutes":28}
+  ],"mandatory":[]},
+  "bypass":{"routes":[
+    {"stations":["HY","TS","BR","GC","E33","E28","E23","US","E3"],"changes":["GC","US"],"minutes":28},
+    {"stations":["HY","TS","HS","F23","W14","US","E3"],"changes":["TS","HS","W14"],"minutes":28}
+  ],"mandatory":[]},
+  "stairs":{"routes":[
+    {"stations":["HY","TS","BR","GC","E33","E28","E23","US","E3"],"changes":["GC","US"],"minutes":28}
+  ],"mandatory":["US"]},
+  "track":{"routes":[
+    {"stations":["HY","TS","HS","F23","W14","US","E3"],"changes":["TS","HS","W14"],"minutes":28}
+  ],"mandatory":["TS"]}
+}

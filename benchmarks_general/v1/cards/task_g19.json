@@ -1,0 +1,10 @@
+{
+  "task_id": "task_g19",
+  "domain": "共享单车运营分析",
+  "capabilities": ["多粒度勾稽", "缺测诊断", "配对窗口", "分群指标", "发布判断"],
+  "challenge": "日报合计与小时总和可能同时正确，但时段覆盖仍有缺口。需严格配对两周同星期记录，区分全日、观测窗口和双高峰，避免对缺失时段作额外推断。",
+  "sources": [
+    {"title": "Fanaee-T, H. (2013). Bike Sharing. UCI Machine Learning Repository", "url": "https://archive.ics.uci.edu/dataset/275/bike+sharing+dataset", "version": "10.24432/C5W894，day.csv 与 hour.csv，2012 年 10 月指定九天，2026-12-27 下载"}
+  ],
+  "deliverables": ["answer.json"]
+}

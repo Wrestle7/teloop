@@ -1,0 +1,14 @@
+{
+  "task_id": "task_g24",
+  "domain": "发展指标统计与校稿",
+  "capabilities": ["跨表联结", "加权估计", "城乡口径核对", "缺失值判断", "统计短稿"],
+  "challenge": "两期六国口径需排除汇总项，保持人口分母一致，核对城乡构成与公布值，并判断覆盖提升能否推出未覆盖人数减少。",
+  "sources": [
+    {"title": "World Bank WDI, Access to electricity", "url": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS", "version": "2026-12-16，2018 与 2023"},
+    {"title": "World Bank WDI, Rural access", "url": "https://data.worldbank.org/indicator/EG.ELC.ACCS.RU.ZS", "version": "2026-12-16，2018 与 2023"},
+    {"title": "World Bank WDI, Urban access", "url": "https://data.worldbank.org/indicator/EG.ELC.ACCS.UR.ZS", "version": "2026-12-16，2018 与 2023"},
+    {"title": "World Bank WDI, Rural population share", "url": "https://data.worldbank.org/indicator/SP.RUR.TOTL.ZS", "version": "2026-12-16，2018 与 2023"},
+    {"title": "World Bank WDI, Population", "url": "https://data.worldbank.org/indicator/SP.POP.TOTL", "version": "2026-12-16，2018 与 2023"}
+  ],
+  "deliverables": ["answer.json", "brief.md"]
+}

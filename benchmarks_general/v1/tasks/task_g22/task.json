@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g22",
+  "title": "核对大都会艺术博物馆睡莲专题选件与联络清单",
+  "bug_type": "metadata_disambiguation",
+  "difficulty": "hard",
+  "prompt": "专题编辑收到一批题名相近的藏品检索要求。请用 acceptance/objects.csv 和 acceptance/flags.csv 两份文字元数据，按 acceptance/desk.md 处理 acceptance/requests.csv 的全部选件单，交付 answer.json 和 followup.csv。请仅判定馆藏身份及本题编辑部工作流，禁止打开或下载图像，也不要推断图片的外部使用权。",
+  "requirements": [
+    {"id": "identity", "text": "列出每单所有候选、处置与错误合并风险，保留同名记录及无匹配结果，遵守时间与标题口径。", "tests": ["acceptance/test_public.py::test_matches", "acceptance/test_public.py::test_audit"]},
+    {"id": "follow_up", "text": "将唯一命中且需联络的记录按完整入藏号关联部门，形成能追溯到选件单和原藏品的表格。", "tests": ["acceptance/test_public.py::test_contacts"]}
+  ]
+}

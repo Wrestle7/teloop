@@ -1,0 +1,11 @@
+{
+  "task_id":"task_g10",
+  "title":"为海岛巡展逐日核算四段接驳与断点",
+  "bug_type":"calendar_routing",
+  "difficulty":"hard",
+  "prompt":"为巡展团队审查 2027 年 8 月 02 日至 14 日每个出发日的往返方案，各日独立。只用 acceptance/calendar.csv 的日期闭区间和 ISO 星期数（周一为 1）与 acceptance/legs.csv 中节选的船段。V 是 Voyageur II，S 是 Sea Hunter III，G、W、R 分别指 Grand Portage、Windigo 和 Rock Harbor。船表均用 CDT，EDT 比它快一小时。以下为本题规则。须于 02 日至 18 日内依次坐四段 G→W→R→W→G，允许分段订票、换船，按表准点且可提前订妥。每次到达至下次离开的停留含交接时间，按顺序限 18 至 72 小时、36 至 96 小时、75 至 1800 分钟，均含边界。每日先取返抵 G 最早的方案，再取从 G 最晚出发的方案，仍并列则依次取第二、第三段开船最早者。只填 answer.json，键为两位出发日。可行值写对象，legs 为四个按序的 DD-船段编号（DD 是该段开船日），wait_min 为三次停留的整数分钟数组，finish_edt 为返抵 G 的东部时间字符串 DD HH:MM。无解则填单个字符串，按当天所有方案能达到的最大连续段数 0、1、2、3 分别写 NO_START、NO_NORTH、NO_SOUTH、NO_HOME。到达一段后尚未上下一段时不用预先满足下次停留条件。全题只用 2027 年 8 月的船次。",
+  "requirements":[
+    {"id":"manifest","text":"覆盖每个候选出发日，四段均引用正确航向、日号及船段编号。","tests":["acceptance/test_public.py::test_days_and_routes"]},
+    {"id":"handoff","text":"用整数分钟报告三站停留，返抵时间按指定时区填写。","tests":["acceptance/test_public.py::test_waits_and_zone"]}
+  ]
+}

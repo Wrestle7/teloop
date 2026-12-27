@@ -1,0 +1,12 @@
+{
+  "task_id": "task_g03",
+  "domain": "历史档案编目",
+  "capabilities": ["主题对照", "双重编号", "按历史截面检索", "缺失与延迟区分"],
+  "challenge": "同号原案与定本可能讨论不同主题。需对照两套目录，依据批准日和展览日期归类，分别处理后续才出现的条目与没有定本的项目。",
+  "sources": [
+    {"title": "National Archives, Bill of Rights Transcript", "url": "https://www.archives.gov/founding-docs/bill-of-rights-transcript", "version": "1789 年联合决议及 1791 年前十条转录"},
+    {"title": "National Archives, Bill of Rights (1791)", "url": "https://www.archives.gov/milestone-documents/bill-of-rights", "version": "Record Group 11，页面复核日 2022-09-20"},
+    {"title": "National Archives, Amendments 11–27", "url": "https://www.archives.gov/founding-docs/amendments-11-27", "version": "XI、XII、XXVII 号记录"}
+  ],
+  "deliverables": ["answer.json"]
+}

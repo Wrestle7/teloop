@@ -1,0 +1,12 @@
+{
+  "task_id": "task_g24",
+  "title": "复核六国通电覆盖数据并改写统计快报",
+  "bug_type": "population_weighted_review",
+  "difficulty": "hard",
+  "prompt": "编辑部要发布 2018 年和 2023 年六个经济体的通电覆盖快报。请核对 acceptance/wb-access.csv、acceptance/wb-weights.csv 与 acceptance/sources.md，按 acceptance/editor.md 对照人口加权、简单平均、未覆盖人数和城乡分项。交付完整的 answer.json 及校订后的 brief.md。只核对本包快照，保留缺测，不推断变化原因。",
+  "requirements": [
+    {"id": "estimates", "text": "分别核对两年的六国分母、加权率、等权率及未覆盖人口估值，说明哪些经济体比例与人数的变化方向需要特别关注。", "tests": ["acceptance/test_public.py::test_summary"]},
+    {"id": "reconcile", "text": "核对十二组城乡分项与公布值的差异，分列缺失、大差异和比例上升而未覆盖人数增加的经济体。", "tests": ["acceptance/test_public.py::test_reconciliation"]},
+    {"id": "news", "text": "形成可发布的中文短稿，与复核表的数字、证据标记一致，说明估算、缺失和样本范围。", "tests": ["acceptance/test_public.py::test_brief"]}
+  ]
+}

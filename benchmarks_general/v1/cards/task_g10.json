@@ -1,0 +1,11 @@
+{
+  "task_id":"task_g10",
+  "domain":"巡展交通调度",
+  "capabilities":["跨表日历展开","多段接驳","多级排序","时区换算","不可行归因"],
+  "challenge":"两条船在季节切换时有不同的星期表，换乘时长有上下限，需要按出发日分别求最优往返或识别最远可达段。",
+  "sources":[
+    {"title":"Grand Portage Isle Royale Transportation Lines 船期","url":"https://www.isleroyaleboats.com/schedules.html","version":"2027 航季常规班表，2026-12-27 取值"},
+    {"title":"美国国家公园管理局 Voyageur II","url":"https://www.nps.gov/isro/planyourvisit/voyageur-ii.htm","version":"2024-08-14 双时区时刻对照"}
+  ],
+  "deliverables":["answer.json"]
+}

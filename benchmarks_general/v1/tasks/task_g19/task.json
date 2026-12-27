@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g19",
+  "title": "复核三天共享单车租借简报的缺测与可比时段",
+  "bug_type": "paired_observation_windows",
+  "difficulty": "hard",
+  "prompt": "运营例会要发布 2012 年 10 月 29 至 31 日与前两周的同星期租借变化。请用 acceptance/daily.csv 和 acceptance/hours.csv 两个粒度核账，按 acceptance/metrics.md 规定的本题发布口径判断时段是否齐全，逐日配对，核算分群、双高峰和三日合并指标。只填写 answer.json，不联网，不交付代码。",
+  "requirements": [
+    {"id": "coverage", "text": "逐日区分总账一致与小时完整，标注配对日、实际覆盖窗口及高峰能否发布。", "tests": ["acceptance/test_public.py::test_coverage_and_panels"]},
+    {"id": "comparison", "text": "分群租借次数、参考合计和变化基点内部一致，合并变化按总量复算，并限定推论范围。", "tests": ["acceptance/test_public.py::test_rates_reconcile"]}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "task_id": "task_g06",
+  "domain": "自然遗产与年鉴",
+  "capabilities": ["多期名录比对", "议程与决定区分", "国别和地块交叉核查", "合并去重"],
+  "challenge": "同时按国家和地块两层复核申报结果。原成员也能报新地块，同国地块结论各异，未来合并建议不能混同正式批准的地块调整。",
+  "sources": [
+    {"title": "UNESCO World Heritage Centre, 2017 extension", "url": "https://whc.unesco.org/en/news/1686", "version": "2017-07-07"},
+    {"title": "UNESCO, Order of presentation of 2021 nominations", "url": "https://whc.unesco.org/document/187795", "version": "44 COM 8B.32 议程"},
+    {"title": "UNESCO, Decision 44 COM 8B.32", "url": "https://whc.unesco.org/en/decisions/7951/", "version": "2021 年第 3 至 6 段"},
+    {"title": "UNESCO, Decision 45 COM 8B.56", "url": "https://whc.unesco.org/en/decisions/8379", "version": "2023 年边界调整决定"}
+  ],
+  "deliverables": ["answer.json"]
+}

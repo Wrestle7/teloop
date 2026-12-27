@@ -1,0 +1,5 @@
+scenario,closed_edge,closed_transfer
+regular,,
+bypass,R28 R23,
+stairs,,W14
+track,BR TS,

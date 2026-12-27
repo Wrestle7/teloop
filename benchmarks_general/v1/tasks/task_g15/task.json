@@ -1,0 +1,11 @@
+{
+  "task_id":"task_g15",
+  "title":"为曼哈顿跨区交接挑选互不依赖的主备路线",
+  "bug_type":"route_resilience",
+  "difficulty":"hard",
+  "prompt":"为从哈德逊广场 HY 到第三大道 E3 的展品交接制定四套独立预案。acceptance/lines.csv 按纽约 MTA 工作日资料摘取六条线路的局部连续站序，站码是本题简写，PN 指宾州车站，数字相同但前缀不同的非换乘站不可合并。acceptance/hubs.csv 给出共站换乘关系。以下分钟数、故障和运输限制均为本题规则。只走表内相邻站，双向可乘，逐边加线路分钟，每次改乘再加该站换乘分钟，不计首次上车及最终下车，不计等车。每条路线不重复到站，最多换乘三次。acceptance/scenarios.csv 每行单独生效，closed_edge 代表双向区间封闭，closed_transfer 仅禁在该站换线，空白为无限制。除 HY 至 TS 和 US 至 E3 两条公共接入边外，主备路线不能共用任何无向边，也不能都在同一站换乘。一条换乘另一条直通允许。优先找到两条这样的路线，先最小化两条中较慢路线的分钟数，再最小化总分钟数。若无合规组合，只报一条最快可行路线。并列均可。只填写 answer.json，键为场景名，各值包含 routes 和 mandatory。routes 为一至两条路线的数组，顺序不限，每条由 stations（含首尾和所有途经站的站码数组）、changes（按序的换乘站码数组）与 minutes（总整数分钟）组成。mandatory 为该场景所有单条可行路径都必须换乘的站码，按字典序排列，没有则填空数组。不要只对最优路线求交集。",
+  "requirements":[
+    {"id":"map","text":"逐站列出各场景的路线，确保引用合法、路径连通且没有重复站点。","tests":["acceptance/test_public.py::test_station_chains"]},
+    {"id":"transfers","text":"按线路变化给出真实换乘点与各场景的必经换乘清单。","tests":["acceptance/test_public.py::test_transfer_links"]}
+  ]
+}

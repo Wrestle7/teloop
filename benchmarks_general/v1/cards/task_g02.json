@@ -1,0 +1,14 @@
+{
+  "task_id": "task_g02",
+  "domain": "出版与文学奖",
+  "capabilities": ["书目编校", "历史版本更新", "获奖口径", "译者归属", "缺失证据识别"],
+  "challenge": "交叉核对公告、旧讲稿与英国版书目，分辨作品、版本、奖项、出版日和公布日，并为重印校样选择处置方式。",
+  "sources": [
+    {"title": "Swedish Academy, The Nobel Prizes in Literature for 2018 and 2019", "url": "https://www.nobelprize.org/uploads/2019/10/press-literature2018-2019.pdf", "version": "2019-10-10"},
+    {"title": "Nobel Prize Lessons, Literature 2018 and 2019", "url": "https://www.nobelprize.org/uploads/2019/10/SpeakersManuscript_LiteraturePrize_2019_NobelPrizeLessons.pdf", "version": "2019 教学版"},
+    {"title": "The Booker Prizes, The Books of Jacob", "url": "https://thebookerprizes.com/the-booker-library/books/the-books-of-jacob", "version": "2022 届书目记录"},
+    {"title": "The Booker Prizes, Drive Your Plow Over the Bones of the Dead", "url": "https://thebookerprizes.com/the-booker-library/books/drive-your-plow-over-the-bones-of-the-dead", "version": "2019 届书目记录"},
+    {"title": "The Booker Prizes, Flights", "url": "https://thebookerprizes.com/the-booker-library/books/flights", "version": "2018 届书目记录"}
+  ],
+  "deliverables": ["answer.json"]
+}

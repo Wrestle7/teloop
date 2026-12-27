@@ -1,0 +1,11 @@
+{
+  "task_id":"task_g12",
+  "title":"排出欧洲杯淘汰赛四夜远程直播班次并核证外采下限",
+  "bug_type":"staffing_certificate",
+  "difficulty":"hard",
+  "prompt":"为欧洲杯 2024 十六强八场比赛制作远程直播排班。acceptance/fixtures.csv 按赛程公布的同一赛地钟表时间记录，直接按表计算跨夜分钟。以下为本题业务规则。每场同时需要 host 主播和 review 核稿两个不同岗位，均从开球前 30 分钟到开球后 4 小时，跨午夜照算。acceptance/desks.csv 为自定内部班组资质和不可用场次，空格分隔。每组每个开球日最多接一个岗位，任意连续三个开球日最多接两个，前一次收工到下次开工至少 18 小时。Z 表示按岗位独立外采，资质不限且每次不同人员，不计内部休息约束。先最小化外采岗位总数，再最小化其中开球时刻为 21:00 的岗位数，并列任选。只填 answer.json。roster 是场次 id 到 [主播代码,核稿代码] 的映射，outsourced、late 分别为两个整数目标。breaks 列出同一内部组在相邻两个自然开球日均上岗时的全部交接，逐条为 [班组代码,前场 id,后场 id,休息整数分钟]，跨过空白日不用报，不限行序。windows 按开始日期升序列出每一个连续三日窗的外采下限证明，每条含 matches（按开球时间排列的场次 id 数组）、need（总岗位数）、regular_cap（仅按每组三日上限计算的内部总容量）、shortfall（需求超出该容量的非负差额），后三项都用整数。重叠窗口不得直接相加。",
+  "requirements":[
+    {"id":"crew","text":"逐场提交符合资质和禁排表的双岗位，正确汇总采购数量。","tests":["acceptance/test_public.py::test_roster_and_invoice"]},
+    {"id":"proof","text":"提供全部连续上岗的休息记录及两个三日窗的缺口计算材料。","tests":["acceptance/test_public.py::test_evidence_links"]}
+  ]
+}

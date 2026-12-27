@@ -1,0 +1,7 @@
+leg,calendar,from,to,depart_cdt,arrive_cdt
+VG,V_OUT,G,W,07:30,09:30
+VW,V_OUT,W,R,10:00,15:00
+VR,V_IN,R,W,08:00,12:30
+VH,V_IN,W,G,13:00,15:00
+SG,S,G,W,08:30,10:00
+SH,S,W,G,14:00,15:30

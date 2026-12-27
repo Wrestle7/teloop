@@ -1,0 +1,7 @@
+line,stations,minutes_per_edge
+1,TS PN W28 W23 W18 W14,2
+6,GC E33 E28 E23 US,2
+7,HY TS BR GC,3
+L,W14 US E3,2
+R,TS HS R28 R23 US,3
+F,BR HS F23 W14,2

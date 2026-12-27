@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g09",
+  "title": "为一名现场编辑编排双会场采访与限流预案",
+  "bug_type": "itinerary_recovery",
+  "difficulty": "hard",
+  "prompt": "请把 FOSDEM 2025 周六现场采访排成能直接使用的班表。acceptance/programme.csv 摘录 2025-02-01 布鲁塞尔当地时间 CET 的两个会场，id 由会场首字母和开场小时组成。acceptance/brief.csv 是本题自定选题表，P 为社区，R 为系统，A 为人工智能，D 为开发工具，points 是稿件分。以下也均为本题规则。只有一名编辑，只可从摘录场次中选择并全程在场，同会场不用换场时间，跨会场须连续 15 分钟移动。午休有 12:05、13:05、14:05 三个备选起点，每次连续 45 分钟，不能移动或听会，可在任一会场原地休息。首场前、末场后位置不限。每张班表两个会场各至少 2 场，P、R、A、D 分别至少 1、2、1、2 场。分别计算各个午休起点下总稿件分最高的完整班表。再做一次事前预案，若 J18 无法入场，允许从早上重新编排，其余规则保持。只填写 answer.json，normal 和 restricted 分别为常规与限流，每个键为对应午休起点。每个可行值为含 sessions 和 points 的对象，前者是按时间排序的场次 id 数组，后者是整数总分。确实无解时值填 null。每个场景独立求最优，并列任选其一。",
+  "requirements": [
+    {"id":"itineraries","text":"保留全部六个场景并提供有效场次引用与一致的分数。","tests":["acceptance/test_public.py::test_slots_and_points"]},
+    {"id":"coverage","text":"每条已提交路线满足两馆覆盖和各选题最低配额，限流预案排除关闭场次。","tests":["acceptance/test_public.py::test_desks_and_rooms"]}
+  ]
+}

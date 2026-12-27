@@ -1,0 +1,19 @@
+{
+  "task_id": "task_c06",
+  "title": "统一六边形空间分箱的命中门槛与边界归属",
+  "bug_type": "hexagonal_binning",
+  "difficulty": "hard",
+  "prompt": "同一批位置只统计数量时能保留的格子，附上观测值后却会消失。请按 acceptance/grid.md 与 acceptance/aggregation.md 中本题自拟的坐标、可见范围和归约协议修复 hexgrid.py 的 locate 与 bins.py 的 aggregate。要求最近中心判定和均值精确可复算，支持一次性输入、缺测、并列及视窗外观测。仅编辑这两个文件，使用 Python 3.11 标准库，输出数值结果即可。可在题目根目录运行 python -m pytest -q acceptance。",
+  "requirements": [
+    {
+      "id": "threshold",
+      "text": "计数和均值按各格有效条数使用同一含等号门槛，并按契约处理空格。",
+      "tests": ["acceptance/test_public.py::test_exact_threshold"]
+    },
+    {
+      "id": "grid",
+      "text": "按轴坐标距离和并列规则分配唯一中心，再裁剪视窗并按坐标排序。",
+      "tests": ["acceptance/test_public.py::test_centers_and_window"]
+    }
+  ]
+}

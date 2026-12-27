@@ -1,0 +1,10 @@
+{
+  "task_id":"task_g16",
+  "domain":"跨地区出版项目",
+  "capabilities":["依赖图排程","多地区工作日","反事实诊断","交期压缩","成本最优"],
+  "challenge":"跨地区假期会吸收部分工序延误，多支线同时汇入签样流程。常规延期敏感项与最低成本提速清单需要分开求。",
+  "sources":[
+    {"title":"GOV.UK 英国银行假日数据","url":"https://www.gov.uk/bank-holidays.json","version":"2026-12-27 查阅，2026 年 3 至 5 月三个地区"}
+  ],
+  "deliverables":["answer.json"]
+}

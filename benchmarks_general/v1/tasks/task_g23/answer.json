@@ -1,0 +1,7 @@
+{
+  "excluded": {"outside": [], "time": [], "low": []},
+  "counts": {"unique": null, "overlap": null, "raw_qualified": null},
+  "shifts": {},
+  "rounding_only": [],
+  "coverage": {}
+}

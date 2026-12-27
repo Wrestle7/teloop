@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g04",
+  "title": "清点天文馆矮行星展签并复原三期展板",
+  "bug_type": "curatorial_entity_resolution",
+  "difficulty": "hard",
+  "prompt": "一批展签同时用了临时编号、正式名称、别名和不同拼写。请结合 acceptance/notices.md、acceptance/moons.md 和 acceptance/labels.csv，按 acceptance/brief.md 制作展柜清单、别名跳转、退库单和三期历史展板。只在 answer.json 中填写记录号。所有判断以包内公告和观测汇总为限，不改材料。",
+  "requirements": [
+    {"id": "display", "text": "每张展签恰好处理一次，合并别名并把每颗卫星挂到它的主天体下，退回范围外展签。", "tests": ["acceptance/test_public.py::test_stock"]},
+    {"id": "history", "text": "把每期公告时已命名的类冥天体按展览顺序复原到对应展板，避免混用不同时间的名录。", "tests": ["acceptance/test_public.py::test_panels"]}
+  ]
+}

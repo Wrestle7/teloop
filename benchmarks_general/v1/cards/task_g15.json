@@ -1,0 +1,15 @@
+{
+  "task_id":"task_g15",
+  "domain":"城市交通与应变",
+  "capabilities":["局部路网重建","换乘判断","双路线优化","单点故障识别","场景重算"],
+  "challenge":"最快单路未必能配出合规备用路线。主备需避开共同区间和共同换乘点，还要找出所有可行走法的强制换乘位置。",
+  "sources":[
+    {"title":"纽约 MTA 1 线","url":"https://www.mta.info/maps/subway-line-maps/1-line","version":"2026-12-27 查阅，时代广场至 14 街"},
+    {"title":"纽约 MTA 6 线","url":"https://www.mta.info/maps/subway-line-maps/6-line","version":"2026-03-23，中央车站至联合广场"},
+    {"title":"纽约 MTA 7 线","url":"https://www.mta.info/maps/subway-line-maps/7-line","version":"2025-12-07，哈德逊广场至中央车站"},
+    {"title":"纽约 MTA L 线","url":"https://www.mta.info/maps/subway-line-maps/l-line","version":"2025-02-18，第六大道至第三大道"},
+    {"title":"纽约 MTA R 线","url":"https://www.mta.info/maps/subway-line-maps/r-line","version":"2025-12-07，时代广场至联合广场"},
+    {"title":"纽约 MTA F 线","url":"https://www.mta.info/maps/subway-line-maps/f-line","version":"2026-08-17，布莱恩特公园至 14 街"}
+  ],
+  "deliverables":["answer.json"]
+}

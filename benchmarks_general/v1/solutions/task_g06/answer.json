@@ -1,0 +1,20 @@
+{
+  "parties": {
+    "new": ["BA", "CZ", "FR", "MK", "PL", "CH"],
+    "existing": ["IT", "SK"],
+    "not_added": ["ME", "RS"],
+    "mixed": ["FR", "SK"]
+  },
+  "changes": {
+    "add": {"source": "D3", "ids": ["P01", "P06", "P08", "P09", "P10", "P12", "P15", "P17"]},
+    "reshape": {"source": "D3", "ids": ["P03", "P13", "P18"]},
+    "defer": {"source": "D5", "ids": ["P02", "P05", "P07", "P14", "P19", "P20"]},
+    "enlarge": {"source": "E1", "ids": ["P11"]},
+    "merge": {"source": "E2", "ids": ["P04", "P16"]}
+  },
+  "successors": {"P04": "PN", "P11": "DL", "P16": "PN"},
+  "totals": {
+    "2021": {"countries": 18, "parts": 94, "cites": ["D4"]},
+    "2023": {"countries": 18, "parts": 93, "cites": ["D4", "E1", "E2", "E3"]}
+  }
+}

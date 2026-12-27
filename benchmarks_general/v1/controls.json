@@ -1,0 +1,2763 @@
+{
+  "task_g01": [
+    {
+      "label": "互换两句旁白的证据",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "cues": [
+            {
+              "slot": "LAND",
+              "source": "T11",
+              "gmt": "1969-07-20 20:17:39",
+              "edt": "1969-07-20 16:17:39"
+            },
+            {
+              "slot": "OPEN",
+              "source": "T14",
+              "gmt": "1969-07-21 02:39:33",
+              "edt": "1969-07-20 22:39:33"
+            },
+            {
+              "slot": "TV",
+              "source": "T03",
+              "gmt": "1969-07-21 02:54:00",
+              "edt": "1969-07-20 22:54:00"
+            },
+            {
+              "slot": "STEP",
+              "source": "T19",
+              "gmt": "1969-07-21 02:56:15",
+              "edt": "1969-07-20 22:56:15"
+            },
+            {
+              "slot": "BAG",
+              "source": "T09",
+              "gmt": "1969-07-21 03:09:08",
+              "edt": "1969-07-20 23:09:08"
+            },
+            {
+              "slot": "OTHER",
+              "source": "T18",
+              "gmt": "1969-07-21 03:15:16",
+              "edt": "1969-07-20 23:15:16"
+            },
+            {
+              "slot": "FLAG",
+              "source": "T21",
+              "gmt": "1969-07-21 03:41:43",
+              "edt": "1969-07-20 23:41:43"
+            },
+            {
+              "slot": "END",
+              "source": "T05",
+              "gmt": "1969-07-21 03:50:21",
+              "edt": "1969-07-20 23:50:21"
+            }
+          ],
+          "seconds": {
+            "descent_to_step": 23916,
+            "solo": 1141,
+            "greeting": 111
+          },
+          "checks": {
+            "A": {
+              "verdict": "keep",
+              "cites": [
+                "T19",
+                "N4"
+              ]
+            },
+            "B": {
+              "verdict": "keep",
+              "cites": [
+                "T11",
+                "N3"
+              ]
+            },
+            "C": {
+              "verdict": "fix",
+              "cites": [
+                "T09",
+                "T18"
+              ]
+            },
+            "D": {
+              "verdict": "hold",
+              "cites": [
+                "N4"
+              ]
+            },
+            "E": {
+              "verdict": "keep",
+              "cites": [
+                "T14",
+                "T03",
+                "T19"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "task_g02": [
+    {
+      "label": "互换两项校样意见",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "nobel": {
+            "Tokarczuk": {
+              "year": 2018,
+              "announced": "2019-10-10",
+              "award_record": "N1",
+              "event_record": "M1"
+            },
+            "Handke": {
+              "year": 2019,
+              "announced": "2019-10-10",
+              "award_record": "N2",
+              "event_record": "M1"
+            }
+          },
+          "translations": {
+            "Croft": [
+              {
+                "book": "B3",
+                "published": "2017-05-17",
+                "year": 2018,
+                "result": "winner"
+              },
+              {
+                "book": "B1",
+                "published": "2021-11-15",
+                "year": 2022,
+                "result": "shortlist"
+              }
+            ],
+            "Lloyd-Jones": [
+              {
+                "book": "B2",
+                "published": "2018-09-12",
+                "year": 2019,
+                "result": "shortlist"
+              }
+            ]
+          },
+          "proofs": {
+            "A": {
+              "action": "split",
+              "cites": [
+                "N1",
+                "N2",
+                "M1"
+              ]
+            },
+            "B": {
+              "action": "keep",
+              "cites": [
+                "M1"
+              ]
+            },
+            "C": {
+              "action": "query",
+              "cites": [
+                "M4",
+                "B1"
+              ]
+            },
+            "D": {
+              "action": "date",
+              "cites": [
+                "B3"
+              ]
+            },
+            "E": {
+              "action": "keep",
+              "cites": [
+                "B1",
+                "B3"
+              ]
+            },
+            "F": {
+              "action": "credit",
+              "cites": [
+                "B1",
+                "B2"
+              ]
+            },
+            "G": {
+              "action": "refresh",
+              "cites": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            },
+            "H": {
+              "action": "rank",
+              "cites": [
+                "B2"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "task_g03": [
+    {
+      "label": "互换批准日前后的调卷单",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "mapping": {
+            "PA": {
+              "edition": "RI",
+              "history": "H1"
+            },
+            "PB": {
+              "edition": null,
+              "history": "H3"
+            },
+            "PC": {
+              "edition": "RA",
+              "history": "H1"
+            },
+            "PD": {
+              "edition": "RJ",
+              "history": "H1"
+            },
+            "PE": {
+              "edition": "RK",
+              "history": "H1"
+            },
+            "PF": {
+              "edition": "RM",
+              "history": "H1"
+            },
+            "PG": {
+              "edition": "RC",
+              "history": "H2"
+            },
+            "PH": {
+              "edition": "RG",
+              "history": "H1"
+            },
+            "PI": {
+              "edition": "RF",
+              "history": "H1"
+            },
+            "PJ": {
+              "edition": "RB",
+              "history": "H1"
+            },
+            "PK": {
+              "edition": "RD",
+              "history": "H1"
+            },
+            "PL": {
+              "edition": "RL",
+              "history": "H1"
+            }
+          },
+          "orders": {
+            "A": {
+              "pull": [],
+              "later": [
+                "PA",
+                "PG",
+                "PC"
+              ],
+              "absent": [
+                "PB"
+              ]
+            },
+            "B": {
+              "pull": [
+                "RD",
+                "RI",
+                "RJ"
+              ],
+              "later": [
+                "PG",
+                "RE",
+                "RH"
+              ],
+              "absent": [
+                "PB"
+              ]
+            },
+            "C": {
+              "pull": [
+                "RK",
+                "RL",
+                "RA",
+                "RE"
+              ],
+              "later": [
+                "PG",
+                "RH"
+              ],
+              "absent": [
+                "PB"
+              ]
+            },
+            "D": {
+              "pull": [
+                "RB",
+                "RM",
+                "RD",
+                "RJ",
+                "RH",
+                "RC"
+              ],
+              "later": [],
+              "absent": [
+                "PB"
+              ]
+            },
+            "E": {
+              "pull": [
+                "RB",
+                "RM",
+                "RD",
+                "RJ",
+                "RH"
+              ],
+              "later": [
+                "PG"
+              ],
+              "absent": [
+                "PB"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "task_g04": [
+    {
+      "label": "对调两块展板的卫星清单",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "cases": [
+            {
+              "body": "L10",
+              "inventory": "M3",
+              "moons": []
+            },
+            {
+              "body": "L13",
+              "inventory": "M5",
+              "moons": [
+                "L20",
+                "L01"
+              ]
+            },
+            {
+              "body": "L07",
+              "inventory": "M6",
+              "moons": [
+                "L05",
+                "L12",
+                "L18",
+                "L14",
+                "L09"
+              ]
+            },
+            {
+              "body": "L19",
+              "inventory": "M1",
+              "moons": [
+                "L11"
+              ]
+            },
+            {
+              "body": "L02",
+              "inventory": "M4",
+              "moons": [
+                "L17"
+              ]
+            }
+          ],
+          "redirects": {
+            "L03": "L11",
+            "L04": "L07",
+            "L06": "L19",
+            "L08": "L20",
+            "L15": "L19",
+            "L16": "L19"
+          },
+          "return": [
+            "L21",
+            "L22"
+          ],
+          "panels": {
+            "J": [
+              "L13",
+              "L02"
+            ],
+            "K": [
+              "L13",
+              "L19",
+              "L02"
+            ],
+            "S": [
+              "L13",
+              "L07",
+              "L19",
+              "L02"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "task_g05": [
+    {
+      "label": "混淆两次发布的版本名",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "rows": {
+            "Q1": {
+              "release": "2023b",
+              "then": "2023-03-24 04:50:37",
+              "reprint": "2023-03-24 04:50:37"
+            },
+            "Q2": {
+              "release": "2023a",
+              "then": "2023-03-25 23:59:59",
+              "reprint": "2023-03-25 23:59:59"
+            },
+            "Q3": {
+              "release": "2023b",
+              "then": "2023-03-26 00:00:00",
+              "reprint": "2023-03-26 01:00:00"
+            },
+            "Q4": {
+              "release": "2023b",
+              "then": "2023-03-28 21:42:13",
+              "reprint": "2023-03-28 22:42:13"
+            },
+            "Q5": {
+              "release": "2023c",
+              "then": "2023-03-28 22:42:14",
+              "reprint": "2023-03-28 22:42:14"
+            },
+            "Q6": {
+              "release": "2023c",
+              "then": "2023-03-30 01:00:00",
+              "reprint": "2023-03-30 01:00:00"
+            },
+            "Q7": {
+              "release": "2023c",
+              "then": "2023-04-21 00:59:59",
+              "reprint": "2023-04-21 00:59:59"
+            },
+            "Q8": {
+              "release": "2023c",
+              "then": "2023-04-21 01:00:00",
+              "reprint": "2023-04-21 01:00:00"
+            }
+          },
+          "window": {
+            "start": "2023-03-25T22:00:00Z",
+            "end": "2023-04-20T22:00:00Z"
+          },
+          "correct": [
+            "Q3",
+            "Q4"
+          ]
+        }
+      }
+    },
+    {
+      "label": "独立改写读者文稿",
+      "accept": true,
+      "replace": {
+        "brief.md": "# 贝鲁特时间勘误简报\n\n**版本** 请以 2023c [C] 为准。它沿用 2023a [A] 三月底的切换日，撤销了 2023b [B] 向四月推迟的改动。\n**窗口** 两版的显示差一小时，起于 2023-03-25T22:00:00Z（含），止于 2023-04-20T22:00:00Z（不含）。\n**勘误** [Q3] 和 [Q4] 都要拨快一小时，原因是检查当时的发布时刻 [N] 可知两条记录都还按 2023b 计算。\n**现场** 银行门禁与内网各用一套钟 [F2]，机场一度并列两套出发时间 [F1]。单张票据还需请开票单位查原始偏移量，暂缓更改。\n"
+      }
+    }
+  ],
+  "task_g06": [
+    {
+      "label": "互换两类获批地块",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "parties": {
+            "new": [
+              "BA",
+              "CZ",
+              "FR",
+              "MK",
+              "PL",
+              "CH"
+            ],
+            "existing": [
+              "IT",
+              "SK"
+            ],
+            "not_added": [
+              "ME",
+              "RS"
+            ],
+            "mixed": [
+              "FR",
+              "SK"
+            ]
+          },
+          "changes": {
+            "add": {
+              "source": "D3",
+              "ids": [
+                "P03",
+                "P13",
+                "P18"
+              ]
+            },
+            "reshape": {
+              "source": "D3",
+              "ids": [
+                "P01",
+                "P06",
+                "P08",
+                "P09",
+                "P10",
+                "P12",
+                "P15",
+                "P17"
+              ]
+            },
+            "defer": {
+              "source": "D5",
+              "ids": [
+                "P02",
+                "P05",
+                "P07",
+                "P14",
+                "P19",
+                "P20"
+              ]
+            },
+            "enlarge": {
+              "source": "E1",
+              "ids": [
+                "P11"
+              ]
+            },
+            "merge": {
+              "source": "E2",
+              "ids": [
+                "P04",
+                "P16"
+              ]
+            }
+          },
+          "successors": {
+            "P04": "PN",
+            "P11": "DL",
+            "P16": "PN"
+          },
+          "totals": {
+            "2021": {
+              "countries": 18,
+              "parts": 94,
+              "cites": [
+                "D4"
+              ]
+            },
+            "2023": {
+              "countries": 18,
+              "parts": 93,
+              "cites": [
+                "D4",
+                "E1",
+                "E2",
+                "E3"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "task_g07": [
+    {
+      "label": "颠倒 B 组前两名",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "table": {
+            "B": [
+              {
+                "team": "POR",
+                "pts": 5,
+                "gf": 5,
+                "ga": 4,
+                "gd": 1
+              },
+              {
+                "team": "ESP",
+                "pts": 5,
+                "gf": 6,
+                "ga": 5,
+                "gd": 1
+              },
+              {
+                "team": "IRN",
+                "pts": 4,
+                "gf": 2,
+                "ga": 2,
+                "gd": 0
+              },
+              {
+                "team": "MAR",
+                "pts": 1,
+                "gf": 2,
+                "ga": 4,
+                "gd": -2
+              }
+            ],
+            "H": [
+              {
+                "team": "COL",
+                "pts": 6,
+                "gf": 5,
+                "ga": 2,
+                "gd": 3
+              },
+              {
+                "team": "JPN",
+                "pts": 4,
+                "gf": 4,
+                "ga": 4,
+                "gd": 0
+              },
+              {
+                "team": "SEN",
+                "pts": 4,
+                "gf": 4,
+                "ga": 4,
+                "gd": 0
+              },
+              {
+                "team": "POL",
+                "pts": 3,
+                "gf": 2,
+                "ga": 5,
+                "gd": -3
+              }
+            ]
+          },
+          "traces": {
+            "B": {
+              "pair": [
+                "ESP",
+                "POR"
+              ],
+              "steps": [
+                [
+                  "A",
+                  5,
+                  5
+                ],
+                [
+                  "B",
+                  1,
+                  1
+                ],
+                [
+                  "C",
+                  6,
+                  5
+                ]
+              ],
+              "meeting": "M03",
+              "evidence": [
+                "M03",
+                "M19",
+                "M20",
+                "M35",
+                "M36"
+              ]
+            },
+            "H": {
+              "pair": [
+                "JPN",
+                "SEN"
+              ],
+              "steps": [
+                [
+                  "A",
+                  4,
+                  4
+                ],
+                [
+                  "B",
+                  0,
+                  0
+                ],
+                [
+                  "C",
+                  4,
+                  4
+                ],
+                [
+                  "D",
+                  1,
+                  1
+                ],
+                [
+                  "E",
+                  0,
+                  0
+                ],
+                [
+                  "F",
+                  2,
+                  2
+                ],
+                [
+                  "G",
+                  -4,
+                  -6
+                ]
+              ],
+              "meeting": "M32",
+              "evidence": [
+                "M15",
+                "M16",
+                "M32",
+                "M47",
+                "M48",
+                "P"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "独立改写读者文稿",
+      "accept": true,
+      "replace": {
+        "brief.md": "# 同分时，谁排在前面？\n## B 组\n两队曾经三比三打平 [M03]，但排位只用到总进球 [C]。葡萄牙 [POR=5] 比西班牙 [ESP=6] 少一个，积分和净胜球相同，西班牙第一、葡萄牙第二，携手晋级。\n## H 组\n塞内加尔 [SEN=−6] 与日本 [JPN=−4] 的公平竞赛分不同 [P]。两队的全组积分、净胜球和进球数都一样，二比二的交手战绩 [M32] 也没能区分高下。按全组公平竞赛分 [G] 比较，日本拿到了小组第二和出线权，塞内加尔第三。\n"
+      }
+    }
+  ],
+  "task_g08": [
+    {
+      "label": "五晚均能放映但总分未达到最优",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "bill": {
+            "A1": {
+              "partner": "B5",
+              "focus": "SE",
+              "shared": [
+                "BP",
+                "FE",
+                "SE",
+                "SM"
+              ]
+            },
+            "A2": {
+              "partner": "B2",
+              "focus": "LA",
+              "shared": [
+                "BP",
+                "DI",
+                "LA"
+              ]
+            },
+            "A3": {
+              "partner": "B3",
+              "focus": "DI",
+              "shared": [
+                "BP",
+                "DI",
+                "OS",
+                "FE"
+              ]
+            },
+            "A4": {
+              "partner": "B4",
+              "focus": "AS",
+              "shared": [
+                "BP",
+                "AS",
+                "FE"
+              ]
+            },
+            "A5": {
+              "partner": "B1",
+              "focus": "SM",
+              "shared": [
+                "BP",
+                "DI",
+                "SE",
+                "SM"
+              ]
+            }
+          },
+          "total": 18
+        },
+        "brief.md": "# 五晚双片展\n\n[A1+B5] [SE] Arrival 与 Ford v Ferrari 均获音效剪辑奖。现场声的出现与消失怎样影响你对距离的判断？\n\n[A2+B2] [LA] Manchester by the Sea 与 Joker 的男主角各自赢得表演奖。哪一个停顿最能说明人物的心境？\n\n[A3+B3] [DI] La La Land 与 Parasite 同获导演奖。看过两部片以后，你更喜欢哪一种引导观众视线的方式？\n\n[A4+B4] [AS] Moonlight 与 Jojo Rabbit 都获改编剧本奖。你会用什么场景来介绍主人公？\n\n[A5+B1] [SM] Hacksaw Ridge 与 1917 同获混音奖。何时环境声盖过了人声？\n"
+      }
+    },
+    {
+      "label": "独立改写读者文稿",
+      "accept": true,
+      "replace": {
+        "brief.md": "# 五晚双片展\n\n[A1+B5] [SE] Arrival 与 Ford v Ferrari 均获音效剪辑奖。现场声的出现与消失怎样影响你对距离的判断？\n[A2+B3] [OS] Manchester by the Sea 与 Parasite 共享的主题是原创剧本奖。你在何时发现故事有了转折？\n[A3+B2] [SC] La La Land 与 Joker 均获原创配乐奖。有没有哪段音乐改变了你对人物的看法？\n[A4+B4] [AS] Moonlight 与 Jojo Rabbit 都获改编剧本奖。你会用什么场景来介绍主人公？\n[A5+B1] [SM] Hacksaw Ridge 与 1917 同获混音奖。何时环境声盖过了人声？\n"
+      }
+    }
+  ],
+  "task_g09": [
+    {
+      "label": "仅在一个午休窗交付较低分路线",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "normal": {
+            "12:05": {
+              "sessions": [
+                "K11",
+                "K13",
+                "K14",
+                "J16",
+                "J17",
+                "J18"
+              ],
+              "points": 41
+            },
+            "13:05": {
+              "sessions": [
+                "K10",
+                "K11",
+                "K12",
+                "K14",
+                "J16",
+                "J17",
+                "J18"
+              ],
+              "points": 49
+            },
+            "14:05": {
+              "sessions": [
+                "K10",
+                "K11",
+                "K12",
+                "K13",
+                "K15",
+                "J17",
+                "J18"
+              ],
+              "points": 50
+            }
+          },
+          "restricted": {
+            "12:05": {
+              "sessions": [
+                "J10",
+                "J11",
+                "K13",
+                "K14",
+                "J16",
+                "K18"
+              ],
+              "points": 39
+            },
+            "13:05": null,
+            "14:05": null
+          }
+        }
+      }
+    }
+  ],
+  "task_g10": [
+    {
+      "label": "选择更晚的可行接驳",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "02": {
+            "legs": [
+              "02-VG",
+              "04-VW",
+              "08-VR",
+              "08-SH"
+            ],
+            "wait_min": [
+              2910,
+              5340,
+              90
+            ],
+            "finish_edt": "08 16:30"
+          },
+          "03": "NO_START",
+          "04": {
+            "legs": [
+              "04-SG",
+              "07-VW",
+              "10-VR",
+              "11-SH"
+            ],
+            "wait_min": [
+              4320,
+              3900,
+              1530
+            ],
+            "finish_edt": "11 16:30"
+          },
+          "05": {
+            "legs": [
+              "05-SG",
+              "07-VW",
+              "10-VR",
+              "11-SH"
+            ],
+            "wait_min": [
+              2880,
+              3900,
+              1530
+            ],
+            "finish_edt": "11 16:30"
+          },
+          "06": {
+            "legs": [
+              "06-SG",
+              "09-VW",
+              "12-VR",
+              "12-SH"
+            ],
+            "wait_min": [
+              4320,
+              3900,
+              90
+            ],
+            "finish_edt": "12 16:30"
+          },
+          "07": {
+            "legs": [
+              "07-SG",
+              "09-VW",
+              "12-VR",
+              "12-SH"
+            ],
+            "wait_min": [
+              2880,
+              3900,
+              90
+            ],
+            "finish_edt": "12 16:30"
+          },
+          "08": {
+            "legs": [
+              "08-SG",
+              "09-VW",
+              "12-VR",
+              "12-SH"
+            ],
+            "wait_min": [
+              1440,
+              3900,
+              90
+            ],
+            "finish_edt": "12 16:30"
+          },
+          "09": "NO_HOME",
+          "10": "NO_START",
+          "11": {
+            "legs": [
+              "11-SG",
+              "14-VW",
+              "17-VR",
+              "18-SH"
+            ],
+            "wait_min": [
+              4320,
+              3900,
+              1530
+            ],
+            "finish_edt": "18 16:30"
+          },
+          "12": {
+            "legs": [
+              "12-SG",
+              "14-VW",
+              "17-VR",
+              "18-SH"
+            ],
+            "wait_min": [
+              2880,
+              3900,
+              1530
+            ],
+            "finish_edt": "18 16:30"
+          },
+          "13": {
+            "legs": [
+              "13-SG",
+              "14-VW",
+              "17-VR",
+              "18-SH"
+            ],
+            "wait_min": [
+              1440,
+              3900,
+              1530
+            ],
+            "finish_edt": "18 16:30"
+          },
+          "14": "NO_SOUTH"
+        }
+      }
+    }
+  ],
+  "task_g11": [
+    {
+      "label": "允许额外扩墙用料",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "existing": {
+            "walls": {
+              "A": [
+                "436532",
+                "436529",
+                "436530"
+              ],
+              "B": [
+                "436531",
+                "436535",
+                "436534"
+              ],
+              "C": [
+                "436533",
+                "436536",
+                "437984"
+              ]
+            },
+            "gap_mm": 103
+          },
+          "upgrade": {
+            "walls": {
+              "A": [
+                "436532",
+                "436529",
+                "436530"
+              ],
+              "B": [
+                "436531",
+                "436535",
+                "436534"
+              ],
+              "C": [
+                "436533",
+                "436536",
+                "437984"
+              ]
+            },
+            "add_mm": {
+              "A": 0,
+              "B": 75,
+              "C": 113
+            },
+            "total_mm": 188
+          }
+        }
+      }
+    },
+    {
+      "label": "采用不同的同优方案",
+      "accept": true,
+      "replace": {
+        "answer.json": {
+          "existing": {
+            "walls": {
+              "A": [
+                "436531",
+                "436529",
+                "436530"
+              ],
+              "B": [
+                "436532",
+                "436535",
+                "436534"
+              ],
+              "C": [
+                "436533",
+                "436536",
+                "437984"
+              ]
+            },
+            "gap_mm": 103
+          },
+          "upgrade": {
+            "walls": {
+              "A": [
+                "436531",
+                "436529",
+                "436530"
+              ],
+              "B": [
+                "436532",
+                "436535",
+                "436534"
+              ],
+              "C": [
+                "436533",
+                "436536",
+                "437984"
+              ]
+            },
+            "add_mm": {
+              "A": 25,
+              "B": 12,
+              "C": 113
+            },
+            "total_mm": 150
+          }
+        }
+      }
+    }
+  ],
+  "task_g12": [
+    {
+      "label": "排班多用一次外采",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "roster": {
+            "M1": [
+              "A",
+              "C"
+            ],
+            "M2": [
+              "B",
+              "D"
+            ],
+            "M3": [
+              "X",
+              "Z"
+            ],
+            "M4": [
+              "A",
+              "C"
+            ],
+            "M5": [
+              "X",
+              "Z"
+            ],
+            "M6": [
+              "B",
+              "D"
+            ],
+            "M7": [
+              "Z",
+              "C"
+            ],
+            "M8": [
+              "B",
+              "D"
+            ]
+          },
+          "outsourced": 3,
+          "late": 0,
+          "breaks": [
+            [
+              "A",
+              "M1",
+              "M4",
+              1350
+            ],
+            [
+              "B",
+              "M6",
+              "M8",
+              1170
+            ],
+            [
+              "C",
+              "M1",
+              "M4",
+              1350
+            ],
+            [
+              "D",
+              "M6",
+              "M8",
+              1170
+            ],
+            [
+              "X",
+              "M3",
+              "M5",
+              1170
+            ]
+          ],
+          "windows": [
+            {
+              "matches": [
+                "M1",
+                "M2",
+                "M3",
+                "M4",
+                "M5",
+                "M6"
+              ],
+              "need": 12,
+              "regular_cap": 10,
+              "shortfall": 2
+            },
+            {
+              "matches": [
+                "M3",
+                "M4",
+                "M5",
+                "M6",
+                "M7",
+                "M8"
+              ],
+              "need": 12,
+              "regular_cap": 10,
+              "shortfall": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "采用不同的同优方案",
+      "accept": true,
+      "replace": {
+        "answer.json": {
+          "roster": {
+            "M1": [
+              "A",
+              "C"
+            ],
+            "M2": [
+              "B",
+              "D"
+            ],
+            "M3": [
+              "X",
+              "Z"
+            ],
+            "M4": [
+              "A",
+              "C"
+            ],
+            "M5": [
+              "Z",
+              "D"
+            ],
+            "M6": [
+              "B",
+              "X"
+            ],
+            "M7": [
+              "A",
+              "C"
+            ],
+            "M8": [
+              "B",
+              "D"
+            ]
+          },
+          "outsourced": 2,
+          "late": 0,
+          "breaks": [
+            [
+              "A",
+              "M1",
+              "M4",
+              1350
+            ],
+            [
+              "B",
+              "M6",
+              "M8",
+              1170
+            ],
+            [
+              "C",
+              "M1",
+              "M4",
+              1350
+            ],
+            [
+              "D",
+              "M5",
+              "M8",
+              1350
+            ],
+            [
+              "X",
+              "M3",
+              "M6",
+              1350
+            ]
+          ],
+          "windows": [
+            {
+              "matches": [
+                "M1",
+                "M2",
+                "M3",
+                "M4",
+                "M5",
+                "M6"
+              ],
+              "need": 12,
+              "regular_cap": 10,
+              "shortfall": 2
+            },
+            {
+              "matches": [
+                "M3",
+                "M4",
+                "M5",
+                "M6",
+                "M7",
+                "M8"
+              ],
+              "need": 12,
+              "regular_cap": 10,
+              "shortfall": 2
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "task_g13": [
+    {
+      "label": "同批教具多停靠一次",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "first": {
+            "CT": 18,
+            "ME": 8,
+            "MA": 34,
+            "NH": 8,
+            "RI": 7,
+            "VT": 5
+          },
+          "freeze": [
+            [
+              "MA"
+            ],
+            [
+              "CT"
+            ]
+          ],
+          "final": {
+            "CT": 18,
+            "ME": 11,
+            "MA": 25,
+            "NH": 11,
+            "RI": 9,
+            "VT": 6
+          },
+          "stops": 9
+        },
+        "dispatch.csv": "run,state,boxes\nA,CT,6\nA,MA,5\nA,RI,9\nB,ME,9\nB,NH,11\nC,MA,20\nD,CT,12\nD,ME,2\nD,VT,6\n"
+      }
+    },
+    {
+      "label": "采用不同的同优方案",
+      "accept": true,
+      "replace": {
+        "dispatch.csv": "run,state,boxes\nA,MA,11\nA,RI,9\nB,ME,9\nB,NH,11\nC,MA,14\nC,VT,6\nD,CT,18\nD,ME,2\n"
+      }
+    }
+  ],
+  "task_g14": [
+    {
+      "label": "同一节目错过首发时段",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "drift": {
+            "09559": 1,
+            "09560": 1,
+            "09565": 1,
+            "09566": 1,
+            "09567": 1,
+            "09568": 1,
+            "09569": 1,
+            "09570": 1
+          },
+          "excluded": {
+            "09563": "PARTIAL",
+            "09564": "PARTIAL",
+            "09565": "SHORT"
+          },
+          "program": {
+            "09559": {
+              "peak": "2023-04-20 12:16:43",
+              "slot": "2023-04-20 12:45:00",
+              "delay_s": 1697
+            },
+            "09560": {
+              "peak": "2023-10-15 01:59:27",
+              "slot": "2023-10-15 09:00:00",
+              "delay_s": 25233
+            },
+            "09561": {
+              "peak": "2024-04-09 02:17:15",
+              "slot": "2024-04-09 06:30:00",
+              "delay_s": 15165
+            },
+            "09562": {
+              "peak": "2024-10-03 02:44:59",
+              "slot": "2024-10-03 06:30:00",
+              "delay_s": 13501
+            },
+            "09566": {
+              "peak": "2026-08-13 01:45:51",
+              "slot": "2026-08-13 06:30:00",
+              "delay_s": 17049
+            },
+            "09567": {
+              "peak": "2027-02-06 23:59:32",
+              "slot": "2027-02-07 09:00:00",
+              "delay_s": 32428
+            },
+            "09568": {
+              "peak": "2027-08-02 18:06:34",
+              "slot": "2027-08-02 18:30:00",
+              "delay_s": 1406
+            },
+            "09569": {
+              "peak": "2028-01-26 23:07:43",
+              "slot": "2028-01-27 06:30:00",
+              "delay_s": 26537
+            },
+            "09570": {
+              "peak": "2028-07-22 10:55:23",
+              "slot": "2028-07-22 11:45:00",
+              "delay_s": 2977
+            }
+          },
+          "recap": [
+            "09560",
+            "09567",
+            "09569"
+          ]
+        }
+      }
+    }
+  ],
+  "task_g15": [
+    {
+      "label": "主备路线共用受约束的部分",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "regular": {
+            "routes": [
+              {
+                "stations": [
+                  "HY",
+                  "TS",
+                  "BR",
+                  "HS",
+                  "F23",
+                  "W14",
+                  "US",
+                  "E3"
+                ],
+                "changes": [
+                  "BR",
+                  "W14"
+                ],
+                "minutes": 26
+              },
+              {
+                "stations": [
+                  "HY",
+                  "TS",
+                  "BR",
+                  "GC",
+                  "E33",
+                  "E28",
+                  "E23",
+                  "US",
+                  "E3"
+                ],
+                "changes": [
+                  "GC",
+                  "US"
+                ],
+                "minutes": 28
+              }
+            ],
+            "mandatory": []
+          },
+          "bypass": {
+            "routes": [
+              {
+                "stations": [
+                  "HY",
+                  "TS",
+                  "BR",
+                  "GC",
+                  "E33",
+                  "E28",
+                  "E23",
+                  "US",
+                  "E3"
+                ],
+                "changes": [
+                  "GC",
+                  "US"
+                ],
+                "minutes": 28
+              },
+              {
+                "stations": [
+                  "HY",
+                  "TS",
+                  "HS",
+                  "F23",
+                  "W14",
+                  "US",
+                  "E3"
+                ],
+                "changes": [
+                  "TS",
+                  "HS",
+                  "W14"
+                ],
+                "minutes": 28
+              }
+            ],
+            "mandatory": []
+          },
+          "stairs": {
+            "routes": [
+              {
+                "stations": [
+                  "HY",
+                  "TS",
+                  "BR",
+                  "GC",
+                  "E33",
+                  "E28",
+                  "E23",
+                  "US",
+                  "E3"
+                ],
+                "changes": [
+                  "GC",
+                  "US"
+                ],
+                "minutes": 28
+              }
+            ],
+            "mandatory": [
+              "US"
+            ]
+          },
+          "track": {
+            "routes": [
+              {
+                "stations": [
+                  "HY",
+                  "TS",
+                  "HS",
+                  "F23",
+                  "W14",
+                  "US",
+                  "E3"
+                ],
+                "changes": [
+                  "TS",
+                  "HS",
+                  "W14"
+                ],
+                "minutes": 28
+              }
+            ],
+            "mandatory": [
+              "TS"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "label": "采用不同的同优方案",
+      "accept": true,
+      "replace": {
+        "answer.json": {
+          "regular": {
+            "routes": [
+              {
+                "stations": [
+                  "HY",
+                  "TS",
+                  "BR",
+                  "HS",
+                  "F23",
+                  "W14",
+                  "US",
+                  "E3"
+                ],
+                "changes": [
+                  "BR",
+                  "W14"
+                ],
+                "minutes": 26
+              },
+              {
+                "stations": [
+                  "HY",
+                  "TS",
+                  "HS",
+                  "R28",
+                  "R23",
+                  "US",
+                  "E3"
+                ],
+                "changes": [
+                  "TS",
+                  "US"
+                ],
+                "minutes": 28
+              }
+            ],
+            "mandatory": []
+          },
+          "bypass": {
+            "routes": [
+              {
+                "stations": [
+                  "HY",
+                  "TS",
+                  "BR",
+                  "GC",
+                  "E33",
+                  "E28",
+                  "E23",
+                  "US",
+                  "E3"
+                ],
+                "changes": [
+                  "GC",
+                  "US"
+                ],
+                "minutes": 28
+              },
+              {
+                "stations": [
+                  "HY",
+                  "TS",
+                  "HS",
+                  "F23",
+                  "W14",
+                  "US",
+                  "E3"
+                ],
+                "changes": [
+                  "TS",
+                  "HS",
+                  "W14"
+                ],
+                "minutes": 28
+              }
+            ],
+            "mandatory": []
+          },
+          "stairs": {
+            "routes": [
+              {
+                "stations": [
+                  "HY",
+                  "TS",
+                  "HS",
+                  "R28",
+                  "R23",
+                  "US",
+                  "E3"
+                ],
+                "changes": [
+                  "TS",
+                  "US"
+                ],
+                "minutes": 28
+              }
+            ],
+            "mandatory": [
+              "US"
+            ]
+          },
+          "track": {
+            "routes": [
+              {
+                "stations": [
+                  "HY",
+                  "TS",
+                  "HS",
+                  "R28",
+                  "R23",
+                  "US",
+                  "E3"
+                ],
+                "changes": [
+                  "TS",
+                  "US"
+                ],
+                "minutes": 28
+              }
+            ],
+            "mandatory": [
+              "TS"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "task_g16": [
+    {
+      "label": "能按期完成但多花赶工费",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "baseline": {
+            "A": [
+              "2026-03-11",
+              "2026-03-12"
+            ],
+            "B": [
+              "2026-03-13",
+              "2026-03-19"
+            ],
+            "C": [
+              "2026-03-13",
+              "2026-03-19"
+            ],
+            "D": [
+              "2026-03-13",
+              "2026-03-20"
+            ],
+            "E": [
+              "2026-03-20",
+              "2026-03-26"
+            ],
+            "F": [
+              "2026-03-23",
+              "2026-03-27"
+            ],
+            "G": [
+              "2026-03-23",
+              "2026-03-26"
+            ],
+            "H": [
+              "2026-03-27",
+              "2026-04-01"
+            ],
+            "I": [
+              "2026-03-30",
+              "2026-04-06"
+            ],
+            "J": [
+              "2026-04-07",
+              "2026-04-08"
+            ],
+            "K": [
+              "2026-04-09",
+              "2026-04-13"
+            ]
+          },
+          "sensitive": [
+            "A",
+            "D",
+            "F",
+            "I",
+            "J",
+            "K"
+          ],
+          "purchases": [
+            "D",
+            "E",
+            "I",
+            "K"
+          ],
+          "credits": 13,
+          "expedited": {
+            "A": [
+              "2026-03-11",
+              "2026-03-12"
+            ],
+            "B": [
+              "2026-03-13",
+              "2026-03-19"
+            ],
+            "C": [
+              "2026-03-13",
+              "2026-03-19"
+            ],
+            "D": [
+              "2026-03-13",
+              "2026-03-19"
+            ],
+            "E": [
+              "2026-03-20",
+              "2026-03-24"
+            ],
+            "F": [
+              "2026-03-20",
+              "2026-03-26"
+            ],
+            "G": [
+              "2026-03-20",
+              "2026-03-25"
+            ],
+            "H": [
+              "2026-03-26",
+              "2026-03-31"
+            ],
+            "I": [
+              "2026-03-27",
+              "2026-03-31"
+            ],
+            "J": [
+              "2026-04-01",
+              "2026-04-02"
+            ],
+            "K": [
+              "2026-04-07",
+              "2026-04-08"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "label": "采用不同的同优方案",
+      "accept": true,
+      "replace": {
+        "answer.json": {
+          "baseline": {
+            "A": [
+              "2026-03-11",
+              "2026-03-12"
+            ],
+            "B": [
+              "2026-03-13",
+              "2026-03-19"
+            ],
+            "C": [
+              "2026-03-13",
+              "2026-03-19"
+            ],
+            "D": [
+              "2026-03-13",
+              "2026-03-20"
+            ],
+            "E": [
+              "2026-03-20",
+              "2026-03-26"
+            ],
+            "F": [
+              "2026-03-23",
+              "2026-03-27"
+            ],
+            "G": [
+              "2026-03-23",
+              "2026-03-26"
+            ],
+            "H": [
+              "2026-03-27",
+              "2026-04-01"
+            ],
+            "I": [
+              "2026-03-30",
+              "2026-04-06"
+            ],
+            "J": [
+              "2026-04-07",
+              "2026-04-08"
+            ],
+            "K": [
+              "2026-04-09",
+              "2026-04-13"
+            ]
+          },
+          "sensitive": [
+            "A",
+            "D",
+            "F",
+            "I",
+            "J",
+            "K"
+          ],
+          "purchases": [
+            "D",
+            "H",
+            "I",
+            "K"
+          ],
+          "credits": 12,
+          "expedited": {
+            "A": [
+              "2026-03-11",
+              "2026-03-12"
+            ],
+            "B": [
+              "2026-03-13",
+              "2026-03-19"
+            ],
+            "C": [
+              "2026-03-13",
+              "2026-03-19"
+            ],
+            "D": [
+              "2026-03-13",
+              "2026-03-19"
+            ],
+            "E": [
+              "2026-03-20",
+              "2026-03-26"
+            ],
+            "F": [
+              "2026-03-20",
+              "2026-03-26"
+            ],
+            "G": [
+              "2026-03-20",
+              "2026-03-25"
+            ],
+            "H": [
+              "2026-03-27",
+              "2026-03-31"
+            ],
+            "I": [
+              "2026-03-27",
+              "2026-03-31"
+            ],
+            "J": [
+              "2026-04-01",
+              "2026-04-02"
+            ],
+            "K": [
+              "2026-04-07",
+              "2026-04-08"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "task_g17": [
+    {
+      "label": "用后进先出分摊退货",
+      "accept": false,
+      "replace": {
+        "allocations.csv": "credit,sale,units,mGBP,action\n18249,0,10,109500,early\n38938,0,12,131400,early\n52399,45950,23,251850,match\n58220,56764,9,98550,match\n73786,71415,13,142350,match\n96374,93241,7,76650,match\n110163,0,4,30600,early\n110167,0,1,9950,early\n140821,0,4,30600,early\n140825,0,1,9950,early\n140832,0,4,30600,early\n205945,196145,3,32850,match\n319415,303048,3,32850,match\n333046,311614,3,38250,match\n353014,0,1,8500,price\n353016,142325,1,9950,match\n353016,0,7,69650,short\n382790,349134,1,4250,match\n382792,349139,2,17000,match\n419248,394990,3,12750,match\n419250,394978,1,8500,match\n431811,419316,3,32850,match\n465287,394990,3,12750,match\n515713,394978,1,8500,match\n515713,349139,2,17000,match\n",
+        "answer.json": {
+          "totals": {
+            "match": [
+              78,
+              796900
+            ],
+            "early": [
+              36,
+              352600
+            ],
+            "price": [
+              1,
+              8500
+            ],
+            "short": [
+              7,
+              69650
+            ]
+          },
+          "open": [
+            [
+              36248,
+              16
+            ],
+            [
+              45950,
+              9
+            ],
+            [
+              56764,
+              7
+            ],
+            [
+              71415,
+              3
+            ],
+            [
+              93241,
+              9
+            ],
+            [
+              142322,
+              4
+            ],
+            [
+              142323,
+              4
+            ],
+            [
+              196145,
+              13
+            ],
+            [
+              234921,
+              2
+            ],
+            [
+              245977,
+              16
+            ],
+            [
+              279307,
+              2
+            ],
+            [
+              303048,
+              13
+            ],
+            [
+              309953,
+              24
+            ],
+            [
+              311502,
+              2
+            ],
+            [
+              311614,
+              7
+            ],
+            [
+              349134,
+              5
+            ],
+            [
+              419316,
+              13
+            ],
+            [
+              426830,
+              12
+            ],
+            [
+              452097,
+              6
+            ],
+            [
+              488311,
+              12
+            ]
+          ],
+          "evidence": "rule_only"
+        }
+      }
+    }
+  ],
+  "task_g18": [
+    {
+      "label": "只按迁移当天的同名项归并",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "2011-06-14": {
+            "current": {
+              "23040": 176851,
+              "23041": 185391,
+              "23235": 225579,
+              "23244": 225580,
+              "84905": 157168,
+              "84906": 200934
+            },
+            "keep": [
+              171348,
+              176855,
+              225485,
+              225487
+            ],
+            "alias": [
+              516,
+              218411,
+              218648
+            ],
+            "review": [
+              [
+                59409,
+                166620
+              ]
+            ],
+            "conflicts": [
+              [
+                171348,
+                171349
+              ]
+            ],
+            "exposure": [
+              29,
+              92550
+            ]
+          },
+          "2011-12-09": {
+            "current": {
+              "23040": 541684,
+              "23041": 541685,
+              "23235": 540280,
+              "23244": 533048,
+              "84905": 157168,
+              "84906": 200934
+            },
+            "keep": [
+              218411,
+              218648
+            ],
+            "alias": [
+              516,
+              176855,
+              225485,
+              225487
+            ],
+            "review": [
+              [
+                59409,
+                166620
+              ],
+              [
+                171349,
+                171348
+              ]
+            ],
+            "conflicts": [
+              [
+                171348,
+                171349
+              ],
+              [
+                541636,
+                541684,
+                541685
+              ]
+            ],
+            "exposure": [
+              58,
+              232100
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "task_g19": [
+    {
+      "label": "将缺报的小时当成零",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "reconciled": [
+            654,
+            655,
+            656,
+            661,
+            662,
+            663,
+            668,
+            669,
+            670
+          ],
+          "complete": [
+            654,
+            655,
+            656,
+            661,
+            662,
+            663,
+            670
+          ],
+          "panels": {
+            "668": {
+              "controls": [
+                654,
+                661
+              ],
+              "span": [
+                0,
+                0
+              ],
+              "observed": [
+                2,
+                20,
+                22
+              ],
+              "reference_pair": [
+                1590,
+                11343,
+                12933
+              ],
+              "change_bp": [
+                -9975,
+                -9965,
+                -9966
+              ],
+              "rush_bp": null
+            },
+            "669": {
+              "controls": [
+                655,
+                662
+              ],
+              "span": [
+                13,
+                23
+              ],
+              "observed": [
+                87,
+                1009,
+                1096
+              ],
+              "reference_pair": [
+                1763,
+                13237,
+                15000
+              ],
+              "change_bp": [
+                -9013,
+                -8475,
+                -8539
+              ],
+              "rush_bp": null
+            },
+            "670": {
+              "controls": [
+                656,
+                663
+              ],
+              "span": [
+                0,
+                23
+              ],
+              "observed": [
+                419,
+                5147,
+                5566
+              ],
+              "reference_pair": [
+                1774,
+                13380,
+                15154
+              ],
+              "change_bp": [
+                -5276,
+                -2306,
+                -2654
+              ],
+              "rush_bp": [
+                -5623,
+                -2209,
+                -2492
+              ]
+            }
+          },
+          "pooled_bp": [
+            -8018,
+            -6746,
+            -6897
+          ],
+          "interpretation": "observed_only"
+        }
+      }
+    }
+  ],
+  "task_g20": [
+    {
+      "label": "把统一申请构成换成按系等权",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "departments": {
+            "A": [
+              825,
+              108,
+              6206,
+              8241,
+              2035
+            ],
+            "B": [
+              560,
+              25,
+              6304,
+              6800,
+              496
+            ],
+            "C": [
+              325,
+              593,
+              3692,
+              3406,
+              -286
+            ],
+            "D": [
+              417,
+              375,
+              3309,
+              3493,
+              184
+            ],
+            "E": [
+              191,
+              393,
+              2775,
+              2392,
+              -383
+            ],
+            "F": [
+              373,
+              341,
+              590,
+              704,
+              114
+            ]
+          },
+          "raw": [
+            4452,
+            3035,
+            -1416
+          ],
+          "standard": [
+            3813,
+            4173,
+            360
+          ],
+          "equal": [
+            3813,
+            4173,
+            360
+          ],
+          "omit": {
+            "A": 25,
+            "B": 333,
+            "C": 489,
+            "D": 395,
+            "E": 509,
+            "F": 409
+          },
+          "changed": [],
+          "largest": "A",
+          "claims": {
+            "opposite": "yes",
+            "all_depts": "no",
+            "all_campus": "unknown",
+            "caused": "unknown"
+          }
+        },
+        "brief.md": "# 1973 年伯克利六系研究生录取核读\n\n**女性减男性** 合并 -14.16 个百分点，统一构成 +3.60 个百分点，院系等权 +3.60 个百分点。\n\n**敏感性** 剔除 A 系后，统一构成差为 +0.25 个百分点。\n\n**改稿建议** 六系实际合并的结果女性录取率较低。如果用各系占比相同的共同构成比较，差的方向改变。C、E 两系的女性录取率仍低于男性，分系说法需更正。\n\n**范围与局限** 剔除 A 系后正差明显缩小。这里只能描述六系情况，没有个人层面的资料，不能据此认定因果或推断全校。\n"
+      }
+    }
+  ],
+  "task_g21": [
+    {
+      "label": "互换有延误报告的样本与全体计划航班的排名",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "states": {
+            "no_departure": [
+              "95953",
+              "95964",
+              "95969",
+              "95973",
+              "95975",
+              "95976",
+              "95981",
+              "96054"
+            ],
+            "no_arrival": [
+              "95882"
+            ],
+            "no_delay": [
+              "95944"
+            ],
+            "reported": [
+              "95416",
+              "95437",
+              "95490",
+              "95545",
+              "95599",
+              "95614",
+              "95666",
+              "95673",
+              "95681",
+              "95702",
+              "95710",
+              "95742",
+              "95747",
+              "95767",
+              "95914",
+              "95933",
+              "95946"
+            ]
+          },
+          "airports": {
+            "EWR": {
+              "planned": 8,
+              "measured": 5,
+              "on_time": 2,
+              "reported_bp": 4000,
+              "lower_bp": 2500,
+              "upper_bp": 6250,
+              "to_beat_lga": 1
+            },
+            "JFK": {
+              "planned": 16,
+              "measured": 9,
+              "on_time": 2,
+              "reported_bp": 2222,
+              "lower_bp": 1250,
+              "upper_bp": 5625,
+              "to_beat_lga": 4
+            },
+            "LGA": {
+              "planned": 3,
+              "measured": 3,
+              "on_time": 1,
+              "reported_bp": 3333,
+              "lower_bp": 3333,
+              "upper_bp": 3333,
+              "to_beat_lga": null
+            }
+          },
+          "ranks": {
+            "reported": [
+              "LGA",
+              "EWR",
+              "JFK"
+            ],
+            "scheduled": [
+              "EWR",
+              "LGA",
+              "JFK"
+            ]
+          },
+          "cancellation_proof": "unknown"
+        }
+      }
+    }
+  ],
+  "task_g22": [
+    {
+      "label": "混用同名检索与指定作者年份的作品清单",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "requests": {
+            "Q01": {
+              "candidates": [
+                "437137",
+                "438008"
+              ],
+              "action": "clarify"
+            },
+            "Q02": {
+              "candidates": [
+                "260051",
+                "267643",
+                "286644",
+                "286677",
+                "437137",
+                "438008",
+                "899646"
+              ],
+              "action": "clarify"
+            },
+            "Q03": {
+              "candidates": [
+                "438008"
+              ],
+              "action": "refresh"
+            },
+            "Q04": {
+              "candidates": [
+                "437137"
+              ],
+              "action": "verify"
+            },
+            "Q05": {
+              "candidates": [
+                "8654",
+                "8656"
+              ],
+              "action": "clarify"
+            },
+            "Q06": {
+              "candidates": [
+                "8654"
+              ],
+              "action": "ready"
+            },
+            "Q07": {
+              "candidates": [
+                "286677"
+              ],
+              "action": "ready"
+            },
+            "Q08": {
+              "candidates": [
+                "287906"
+              ],
+              "action": "supplement"
+            },
+            "Q09": {
+              "candidates": [
+                "899646"
+              ],
+              "action": "complete"
+            },
+            "Q10": {
+              "candidates": [],
+              "action": "none"
+            },
+            "Q11": {
+              "candidates": [
+                "73146"
+              ],
+              "action": "complete"
+            },
+            "Q12": {
+              "candidates": [
+                "13662"
+              ],
+              "action": "verify"
+            },
+            "Q13": {
+              "candidates": [
+                "17455"
+              ],
+              "action": "ready"
+            },
+            "Q14": {
+              "candidates": [
+                "544047"
+              ],
+              "action": "refresh"
+            }
+          },
+          "audit": {
+            "title": 14,
+            "with_artist": 18,
+            "with_years": 19,
+            "objects": 20
+          },
+          "rights": "unresolved"
+        }
+      }
+    }
+  ],
+  "task_g23": [
+    {
+      "label": "互换两种震级阈值下的整班覆盖结论",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "excluded": {
+            "outside": [
+              "us70004b08"
+            ],
+            "time": [],
+            "low": [
+              "ci37222204",
+              "ci37219492",
+              "ci38457591",
+              "ci38457615"
+            ]
+          },
+          "counts": {
+            "unique": 18,
+            "overlap": 11,
+            "raw_qualified": 24
+          },
+          "shifts": {
+            "A": {
+              "count": 5,
+              "peak": "ci38457511",
+              "types": {
+                "mw": 2,
+                "mlr": 3
+              }
+            },
+            "B": {
+              "count": 8,
+              "peak": "ci37219164",
+              "types": {
+                "mlr": 8
+              }
+            }
+          },
+          "rounding_only": [
+            "ci37219492",
+            "ci38457591"
+          ],
+          "coverage": {
+            "whole45": "gap",
+            "whole43": "covered",
+            "late43": "covered",
+            "late40": "gap"
+          }
+        }
+      }
+    }
+  ],
+  "task_g24": [
+    {
+      "label": "将两年六国简单平均值填入彼此的年度",
+      "accept": false,
+      "replace": {
+        "answer.json": {
+          "sample": {
+            "2018": {
+              "population": 377353752,
+              "weighted_bp": 5682,
+              "mean_bp": 5158,
+              "unserved": 162944022
+            },
+            "2023": {
+              "population": 419899464,
+              "weighted_bp": 6250,
+              "mean_bp": 4527,
+              "unserved": 157465749
+            }
+          },
+          "unserved": {
+            "AGO": [
+              17119544,
+              17970704
+            ],
+            "BDI": [
+              10732799,
+              12101474
+            ],
+            "BFA": [
+              17495175,
+              18029183
+            ],
+            "KEN": [
+              19480358,
+              13170683
+            ],
+            "NGA": [
+              89148358,
+              88418583
+            ],
+            "ZAF": [
+              8967789,
+              7775123
+            ]
+          },
+          "gap_bp": {
+            "AGO": [
+              21,
+              null
+            ],
+            "BDI": [
+              272,
+              547
+            ],
+            "BFA": [
+              null,
+              -286
+            ],
+            "KEN": [
+              158,
+              59
+            ],
+            "NGA": [
+              398,
+              409
+            ],
+            "ZAF": [
+              -25,
+              757
+            ]
+          },
+          "checks": {
+            "missing": [
+              "BFA-2018",
+              "AGO-2023"
+            ],
+            "review": [
+              "BDI-2023",
+              "NGA-2018",
+              "NGA-2023",
+              "ZAF-2023"
+            ],
+            "both_up": [
+              "AGO",
+              "BDI",
+              "BFA"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "task_c01": [
+    {
+      "label": "只修复 wiring.py",
+      "accept": false,
+      "module": "wiring.py"
+    }
+  ],
+  "task_c02": [
+    {
+      "label": "只修复 clock_parse.py",
+      "accept": false,
+      "module": "clock_parse.py"
+    }
+  ],
+  "task_c03": [
+    {
+      "label": "只修复 fold_plan.py",
+      "accept": false,
+      "module": "fold_plan.py"
+    }
+  ],
+  "task_c04": [
+    {
+      "label": "只修复 book.py",
+      "accept": false,
+      "module": "book.py"
+    }
+  ],
+  "task_c05": [
+    {
+      "label": "只修复 phase_log.py",
+      "accept": false,
+      "module": "phase_log.py"
+    }
+  ],
+  "task_c06": [
+    {
+      "label": "只修复 bins.py",
+      "accept": false,
+      "module": "bins.py"
+    }
+  ]
+}

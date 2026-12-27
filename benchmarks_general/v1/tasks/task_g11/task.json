@@ -1,0 +1,11 @@
+{
+  "task_id":"task_g11",
+  "title":"为九幅梵高等尺寸复制品出具三面展墙排版与扩墙用料单",
+  "bug_type":"exhibition_layout",
+  "difficulty":"hard",
+  "prompt":"根据 acceptance/catalog.csv 中大都会艺术博物馆九幅作品的公开尺寸和 acceptance/walls.csv 的本题展墙规格，为等尺寸复制品做两套独立方案。作品高、宽为厘米，墙体和交付数字均为整数毫米。以下为本题布展规则。每幅恰用一次，不可旋转或缩放。每墙单行三幅，裸画高度小于 500、500 至 900、大于 900 毫米三个档位各一幅。每墙从左到右按最早创作年 year_first 升序，同年按目录 id 升序。框条在画面四边各增加 20 毫米，装框高度不得超过墙高。墙面左、右各保留至少 65 毫米，框与框之间在三面墙上使用同一个净间距，多余宽度留在右边。只填写 answer.json。existing 给出不加宽展墙时能实现的最大非负整数 gap_mm 和对应 walls。upgrade 独立重新排版，净间距固定 160 毫米，各墙只能增加宽度，求新增总长度最小的方案，给出对应 walls、按墙的 add_mm 和合计 total_mm。两份 walls 均为以 A、B、C 为键、以从左到右三个六位目录 id 字符串数组为值的对象。add_mm 也是以 A、B、C 为键的对象，零增量也要填。每个目标并列任选。请区分目录 id 和馆藏登记号 accession。",
+  "requirements":[
+    {"id":"inventory","text":"两套展墙各自覆盖九幅作品且符合高度分档和编号规则。","tests":["acceptance/test_public.py::test_inventory"]},
+    {"id":"bill","text":"使用毫米整数，逐墙增量和用料单合计相符。","tests":["acceptance/test_public.py::test_material_totals"]}
+  ]
+}

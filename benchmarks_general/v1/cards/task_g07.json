@@ -1,0 +1,12 @@
+{
+  "task_id": "task_g07",
+  "domain": "体育赛事报道",
+  "capabilities": ["跨场次汇总", "分层规则判断", "引证选择", "面向读者解释"],
+  "challenge": "从混排赛果判断两次同分各在哪一级分出高下，决定何时切换统计范围和停止比较，并向读者解释出线影响。",
+  "sources": [
+    {"title": "FIFA, 2018 FIFA World Cup Russia Technical Report", "url": "https://digitalhub.fifa.com/m/649e84967b086928/original/evdvpfdkueqrdlbbrrus-pdf.pdf", "version": "2018 年 B、H 两组及第 49 场"},
+    {"title": "FIFA, Tie-breakers for Russia 2018 groups", "url": "https://inside.fifa.com/tournaments/mens/worldcup/2018russia/news/tie-breakers-for-russia-2018-groups", "version": "2018-06-20"},
+    {"title": "FIFA, 28 June round-up", "url": "https://ipt.fifa.com/tournaments/mens/worldcup/2018russia/news/jun-28-round-up-2973227", "version": "2018-06-28"}
+  ],
+  "deliverables": ["answer.json", "brief.md"]
+}

@@ -1,0 +1,14 @@
+{
+  "task_id": "task_c04",
+  "domain": "多语言技术文档构建",
+  "capabilities": ["编码识别", "词法作用域", "递归引用", "来源追踪"],
+  "challenge": "一个片段可能由不同目录在不同变量环境下多次引用。预处理顺序、字节序、相对路径与原文行号必须共同保持正确。",
+  "sources": [
+    {
+      "title": "Sphinx 被包含文档的预处理事件",
+      "url": "https://github.com/sphinx-doc/sphinx/pull/11510",
+      "version": "sphinx-doc__sphinx-11510 @ 6cb783c0024a873722952a67ebb9f41771c8eb6d"
+    }
+  ],
+  "deliverables": ["source_text.py", "book.py"]
+}

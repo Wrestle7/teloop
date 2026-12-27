@@ -1,0 +1,12 @@
+{
+  "task_id": "task_g22",
+  "domain": "馆藏目录与素材编辑",
+  "capabilities": ["多条件检索", "同名实体区分", "跨表关联", "元数据边界", "联络清单"],
+  "challenge": "完整标题、近似年代、起止年和入藏号可能给出不同候选。先判断能否锁定对象，再按内部核验条件分流，保留未能判断的内容。",
+  "sources": [
+    {"title": "The Metropolitan Museum of Art, Collection API", "url": "https://metmuseum.github.io/", "version": "2026-12-27 UTC，Open Access 元数据 CC0"},
+    {"title": "The Met, Water Lilies query", "url": "https://collectionapi.metmuseum.org/public/collection/v1.1/search?q=Water%20Lilies&limit=35", "version": "2026-12-27 UTC，检索前 20 条"},
+    {"title": "The Met, object 437137", "url": "https://collectionapi.metmuseum.org/public/collection/v1/objects/437137", "version": "2026-12-27 UTC 对象端点示例"}
+  ],
+  "deliverables": ["answer.json", "followup.csv"]
+}

@@ -4,6 +4,8 @@
 
 [运行、审批与交付手册](docs/agent_workflow.md) · [分阶段选型与实测](docs/decisions/README.md) · [故障验收与 Click 演示](docs/decisions/08-acceptance.md) · [设计取舍与实验决策](docs/design_decisions.md) · [20 题上游仓库实验报告](benchmarks_real/results/20261214/REPORT.md) · [停止条件与双模型探针](benchmarks_real/results/20261215/REPORT.md) · [收尾策略 24 趟对照](benchmarks_real/results/20261215-closeout/REPORT.md) · [首次编辑检查配对](benchmarks_real/results/20261215-coverage/REPORT.md)
 
+**测试通用任务。** [30 道开发题](benchmarks_general/v1/README.md)包含 24 道非编程任务和 6 道跨模块修复题。每题自带材料、交付模板、参考解和独立验收。另有[两套留出评测与使用说明](benchmarks_general/README.md)，用于把调试和最终评估分开。
+
 **先试同机托管。** 用 Python 3.11+ 在源码根目录安装并启动服务，另开一个终端配对。以下步骤不发起模型请求。
 
 ```powershell

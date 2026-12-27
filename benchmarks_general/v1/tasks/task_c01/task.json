@@ -1,0 +1,19 @@
+{
+  "task_id": "task_c01",
+  "title": "修复坐标变换管线的依赖矩阵与独立校准分组",
+  "bug_type": "composite_lineage",
+  "difficulty": "hard",
+  "prompt": "校准程序把两条独立的测量轴先打包再接入主模型时，误报了交叉依赖。请读取 acceptance/incident.md 和 acceptance/contract.md，按本题自拟的路径及分组规则修复 wiring.py 与 scope.py。保留 paths、audit 两个接口，使任意合法嵌套、重复路径、常量及共享输入的报告一致，并拒绝不合法的模型。只允许编辑这两个实现文件，使用 Python 3.11 标准库。可在题目根目录运行 python -m pytest -q acceptance。",
+  "requirements": [
+    {
+      "id": "nesting",
+      "text": "保持嵌套并联的真实依赖，串联和叠加正确传递每条输入路径。",
+      "tests": ["acceptance/test_public.py::test_packed_axes"]
+    },
+    {
+      "id": "calibration",
+      "text": "按完整路径报告布尔依赖、独立标记和校准分组，保持输出顺序。",
+      "tests": ["acceptance/test_public.py::test_calibration_report"]
+    }
+  ]
+}

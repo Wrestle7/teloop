@@ -1,0 +1,19 @@
+{
+  "task_id": "task_c05",
+  "title": "保持分阶段日志的实时视图、异步上下文与快照一致",
+  "bug_type": "scoped_log_capture",
+  "difficulty": "hard",
+  "prompt": "测试执行器调用 clear 后，之前取出的阶段日志仍停留在旧状态，异步任务交错时还可能把记录算给其他阶段。请依据 acceptance/capture.md 和 acceptance/report.md 的本题自拟接口，修复 phase_log.py 的 Journal 和 digest.py 的 freeze、stats。应使用真正的 logging.Handler 接入，保留实时引用、日志顺序和异常退出语义。只编辑这两个文件，用 Python 3.11 标准库，在题目根目录可运行 python -m pytest -q acceptance。",
+  "requirements": [
+    {
+      "id": "live_view",
+      "text": "阶段日志可原位清空并继续接收记录，嵌套和异步上下文之间互不串写。",
+      "tests": ["acceptance/test_public.py::test_live_phase"]
+    },
+    {
+      "id": "report",
+      "text": "根据保留记录生成独立快照和逐阶段摘要，保证顺序和格式化语义。",
+      "tests": ["acceptance/test_public.py::test_report"]
+    }
+  ]
+}

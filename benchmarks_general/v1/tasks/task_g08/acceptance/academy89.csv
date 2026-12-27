@@ -1,0 +1,11 @@
+category,winner,other_nominees
+DI,A3,A1 A5 A2 A4
+CI,A3,A1 A4
+OS,A2,A3
+AS,A4,A1
+FE,A5,A1 A3 A4
+SE,A1,A5 A3
+SM,A5,A1 A3
+SC,A3,A4
+BP,A4,A1 A5 A3 A2
+LA,A2,A5 A3

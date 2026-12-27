@@ -1,0 +1,6 @@
+{
+  "states": {"no_departure": [], "no_arrival": [], "no_delay": [], "reported": []},
+  "airports": {},
+  "ranks": {"reported": [], "scheduled": []},
+  "cancellation_proof": null
+}

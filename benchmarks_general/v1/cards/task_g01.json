@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g01",
+  "domain": "航天纪录片剪辑",
+  "capabilities": ["跨文档核对", "双时区时间线", "片长复核", "证据边界"],
+  "challenge": "从乱序任务计时中区分落地、关机、出舱和踏足等相邻事件，按不同时间精度复查报道与画面是否冲突。",
+  "sources": [
+    {"title": "NASA Apollo 11 Timeline", "url": "https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11i_Timeline.htm", "version": "SP-4029 Apollo 11 GET 表，1969-07-16 至 21 节选"},
+    {"title": "NASA One Giant Leap For Mankind", "url": "https://www.nasa.gov/history/july-20-1969-one-giant-leap-for-mankind/", "version": "2019-07-20"}
+  ],
+  "deliverables": ["answer.json"]
+}

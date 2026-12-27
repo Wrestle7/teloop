@@ -1,0 +1,12 @@
+{
+  "task_id": "task_g23",
+  "domain": "历史事件编目",
+  "capabilities": ["重叠窗口去重", "档案时间辨析", "毫秒级切分", "舍入敏感性", "覆盖范围判断"],
+  "challenge": "两份材料的取样阈值和时间范围互有差异。需追溯每个事件的出处、保留跨日毫秒时间，并区分可保证的覆盖范围与没有观测到的部分。",
+  "sources": [
+    {"title": "USGS ComCat event service", "url": "https://earthquake.usgs.gov/fdsnws/event/1/", "version": "2026-12-27 UTC 快照，CI 等网络"},
+    {"title": "USGS global query", "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&starttime=2019-07-04&endtime=2019-07-08&minmagnitude=4.5&orderby=time-asc", "version": "2019-07-04 至 08，G 摘录"},
+    {"title": "USGS regional query", "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&starttime=2019-07-04&endtime=2019-07-09&minmagnitude=4&minlatitude=35&maxlatitude=36&minlongitude=-118&maxlongitude=-117&orderby=time-asc", "version": "2019-07-04 至 09，R 摘录"}
+  ],
+  "deliverables": ["answer.json", "events.csv"]
+}

@@ -1,0 +1,10 @@
+{
+  "bill": {
+    "A1": {"partner": "B5", "focus": "SE", "shared": ["BP", "FE", "SE", "SM"]},
+    "A2": {"partner": "B3", "focus": "OS", "shared": ["BP", "DI", "OS"]},
+    "A3": {"partner": "B2", "focus": "SC", "shared": ["BP", "DI", "LA", "CI", "FE", "SC", "SE", "SM"]},
+    "A4": {"partner": "B4", "focus": "AS", "shared": ["BP", "AS", "FE"]},
+    "A5": {"partner": "B1", "focus": "SM", "shared": ["BP", "DI", "SE", "SM"]}
+  },
+  "total": 22
+}

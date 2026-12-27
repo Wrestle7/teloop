@@ -1,0 +1,11 @@
+{
+  "task_id":"task_g16",
+  "title":"核定跨地区展览图录交期与最低赶印成本",
+  "bug_type":"project_crashing",
+  "difficulty":"hard",
+  "prompt":"请为跨地区图录制作排出最早日程，辨别延期敏感环节，并给出能在 2026-04-08 当天或以前完成 K 的最低成本赶工方案。acceptance/closures.csv 是英国政府 2026 年 3 至 5 月银行假日摘录，EW、SC、NI 分别为英格兰和威尔士、苏格兰、北爱尔兰。以下是本题项目约定。acceptance/jobs.csv 列出每个工序所需地区 regions、前置 after、常规工作日 days、一次性提速节省的工作日 save 与成本 credits，多值用空格分隔。2026-03-11 当天起可开工。每项工序只在所需地区都开放的日期计一天，周六日和该地区表内假日关闭。全部前置完成的下一个自然日起找首个共同工作日开工，开工日计入工期，连续使用共同工作日，不能刻意等待。无前置工序从项目起点找首个工作日。各工序人员独立，可并行。只填 answer.json。baseline 是常规排期，sensitive 是常规方案中单独加长自身 1 个工作日就会使 K 完工日期推迟的所有工序 id 升序数组，每次试验均从原常规方案单独重算。购买 save 大于零的提速项，每项至多一次，可组合。先最小化达标的 credits 总和，再最小化购买工序数，仍并列任选。purchases 为所购 id 升序数组，credits 为整数合计，expedited 是相应赶工排期。两份排期都以全部工序 id 为键，每项为 [实际开工日期,实际完工日期]，用 YYYY-MM-DD。",
+  "requirements":[
+    {"id":"timeline","text":"两份计划覆盖全部工序并遵守交接先后关系，敏感项清单可追溯。","tests":["acceptance/test_public.py::test_dependencies"]},
+    {"id":"credits","text":"购买的是可用提速项，费用与清单相符且交期满足要求。","tests":["acceptance/test_public.py::test_purchase_ledger"]}
+  ]
+}

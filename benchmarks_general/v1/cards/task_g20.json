@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g20",
+  "domain": "教育统计与新闻审读",
+  "capabilities": ["分层比较", "构成标准化", "删组敏感性", "因果边界", "编辑改稿"],
+  "challenge": "用同一份计数表区分原始录取率、共同构成和院系等权三种估计，再逐系剔除复算。向编辑解释结论对样本构成有多敏感，区分反例与资料不足。",
+  "sources": [
+    {"title": "R datasets · UCBAdmissions", "url": "https://stat.ethz.ch/R-manual/R-devel/library/datasets/html/UCBAdmissions.html", "version": "伯克利 1973 年六个最大系研究生申请的 2×2×6 计数表"},
+    {"title": "Rdatasets · datasets/UCBAdmissions.csv", "url": "https://raw.githubusercontent.com/vincentarelbundock/Rdatasets/master/csv/datasets/UCBAdmissions.csv", "version": "2026-12-27 下载，行 1–24，SHA-256 92ae5a362fd3a09847ee388823286381b847b48fd1c9a1eca387c987a1b5eba3"}
+  ],
+  "deliverables": ["answer.json", "brief.md"]
+}

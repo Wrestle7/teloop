@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g08",
+  "title": "给电影资料馆编排跨届奥斯卡五晚双片展",
+  "bug_type": "curatorial_pairing",
+  "difficulty": "hard",
+  "prompt": "电影资料馆有来自两届奥斯卡的十部候选影片，希望做五晚双片展。请结合 acceptance/catalog.md、acceptance/academy89.csv 和 acceptance/academy92.csv，按 acceptance/festival.md 的本题规则找出能提供最多共同讨论奖项的完整片单。在 answer.json 交付配片依据，在 brief.md 写一份给观众的片单导读。奖项仅按资料包指定的十类统计，不查询外部票房或片源。",
+  "requirements": [
+    {"id": "slate", "text": "十部影片各用一次，每晚有一项两部电影都实际获奖的主题，给出共同入围项明细和最大总分。", "tests": ["acceptance/test_public.py::test_slate", "acceptance/test_public.py::test_scope"]},
+    {"id": "programme", "text": "按模板顺序交付观众导读，五个场次及其共同获奖主题与正式配片单一致。", "tests": ["acceptance/test_public.py::test_programme"]}
+  ]
+}

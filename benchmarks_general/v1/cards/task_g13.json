@@ -1,0 +1,10 @@
+{
+  "task_id":"task_g13",
+  "domain":"巡展物资分配",
+  "capabilities":["精确配额","二次分配","约束配载","工单核对","停靠优化"],
+  "challenge":"首轮封顶会引发其他站点再次超限，最终配额还要转化为满足准入、载量、分送和最少停靠要求的逐车明细。",
+  "sources":[
+    {"title":"美国人口普查局历次州常住人口","url":"https://www.census.gov/data/tables/time-series/dec/popchange-data-text.html","version":"1910–2020 历史表，2010 与 2020 两列，新英格兰六州"}
+  ],
+  "deliverables":["answer.json","dispatch.csv"]
+}

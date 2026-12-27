@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g18",
+  "title": "给商品目录迁移建立双版本别名表与同单冲突清单",
+  "bug_type": "catalog_resolution",
+  "difficulty": "hard",
+  "prompt": "客服要从旧订单按品名反查货号，目录编辑需要知道哪些查找可以自动处理。请以 acceptance/items.csv 的成交样本为限，按 acceptance/migration.md 中本题的迁移规则分别重建 2011-06-14 和 2011-12-09 两个日终版本，核对可保留名称、旧别名、须人工复核的同名项、同单冲突及涉及的件数与金额。只填写 answer.json，直接引用原始行号，无需交付代码。",
+  "requirements": [
+    {"id": "versions", "text": "两版货号与历史名称覆盖完整，引用限定在相应时间窗口，所有名称只分类一次。", "tests": ["acceptance/test_public.py::test_version_coverage"]},
+    {"id": "impact", "text": "同单证据可追溯，并按本版待核名称复核涉及的成交件数与金额。", "tests": ["acceptance/test_public.py::test_conflict_evidence_and_exposure"]}
+  ]
+}

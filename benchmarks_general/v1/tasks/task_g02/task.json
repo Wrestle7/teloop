@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g02",
+  "title": "重印文学奖专刊并校订英译本索引",
+  "bug_type": "edition_audit",
+  "difficulty": "hard",
+  "prompt": "文学奖专刊将以截至 2022 年底的资料重印。请读 acceptance/nobel.md、acceptance/library.csv 和 acceptance/proofs.md，在 answer.json 中为每位译者制作书目索引，为两位作家分建诺奖条目，并逐条提交校样处理意见。请以本包证据为限，不自行查找销量、未列版本或奖项。仅交付 answer.json。",
+  "requirements": [
+    {"id": "catalogue", "text": "按各奖项自己的年度、书的英国版日期和实际译者分建索引，保留来源。", "tests": ["acceptance/test_public.py::test_indexes"]},
+    {"id": "proofs", "text": "八条送审文字逐条给出处置及所需直接证据，区分过时陈述和从未获支持的陈述。", "tests": ["acceptance/test_public.py::test_proof_sheet"]}
+  ]
+}

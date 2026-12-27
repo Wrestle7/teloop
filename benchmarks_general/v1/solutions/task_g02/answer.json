@@ -1,0 +1,25 @@
+{
+  "nobel": {
+    "Tokarczuk": {"year": 2018, "announced": "2019-10-10", "award_record": "N1", "event_record": "M1"},
+    "Handke": {"year": 2019, "announced": "2019-10-10", "award_record": "N2", "event_record": "M1"}
+  },
+  "translations": {
+    "Croft": [
+      {"book": "B3", "published": "2017-05-17", "year": 2018, "result": "winner"},
+      {"book": "B1", "published": "2021-11-15", "year": 2022, "result": "shortlist"}
+    ],
+    "Lloyd-Jones": [
+      {"book": "B2", "published": "2018-09-12", "year": 2019, "result": "shortlist"}
+    ]
+  },
+  "proofs": {
+    "A": {"action": "split", "cites": ["N1", "N2", "M1"]},
+    "B": {"action": "keep", "cites": ["M1"]},
+    "C": {"action": "refresh", "cites": ["M4", "B1"]},
+    "D": {"action": "date", "cites": ["B3"]},
+    "E": {"action": "keep", "cites": ["B1", "B3"]},
+    "F": {"action": "credit", "cites": ["B1", "B2"]},
+    "G": {"action": "query", "cites": ["B1", "B2", "B3"]},
+    "H": {"action": "rank", "cites": ["B2"]}
+  }
+}

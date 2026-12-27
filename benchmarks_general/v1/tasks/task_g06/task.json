@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g06",
+  "title": "复核欧洲山毛榉林跨国遗产名录的两次变更",
+  "bug_type": "registry_change_audit",
+  "difficulty": "hard",
+  "prompt": "遗产年鉴需要把申报议程、委员会决议和旧版国别名录核成一份可导入的变更清单。请结合 acceptance/parties.md、acceptance/decisions.md 和 acceptance/sites.csv，按 acceptance/register.md 在 answer.json 中交付国别分组、地块处置、旧名去向及总量核算。只复核包内指定年份和地块，不推断后续申报，勿修改材料。",
+  "requirements": [
+    {"id": "parties", "text": "区分候审国家、既有成员和经批准新加入者，识别同一国家内同时存在准入与暂缓的情形。", "tests": ["acceptance/test_public.py::test_parties"]},
+    {"id": "sites", "text": "核对每个抽检地块的决定、适用条款和更名合并去向，复算整个跨国项目的国数、地块数。", "tests": ["acceptance/test_public.py::test_site_ledger"]}
+  ]
+}

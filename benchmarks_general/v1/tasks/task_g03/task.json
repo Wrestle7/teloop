@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g03",
+  "title": "为档案馆修订十二条原案与历年定本的调卷单",
+  "bug_type": "archival_crosswalk",
+  "difficulty": "hard",
+  "prompt": "档案馆要给历史展览做各时点的调卷单。请对读 acceptance/proposals.csv、acceptance/editions.csv、acceptance/register.md，把十二条原案与后来定本按主题配对，再按 acceptance/orders.md 分别处理五批订单。在 answer.json 中提交全量对照表和逐批取卷、暂缓及无对应项清单。仅用包内史料进行编目，不解释当代法律效力，不交付程序。",
+  "requirements": [
+    {"id": "mapping", "text": "原案逐条对照，给出定本与采纳史来源，避免把两种编号混用。", "tests": ["acceptance/test_public.py::test_mapping"]},
+    {"id": "orders", "text": "每批请调项目不重不漏，取卷用定本号且按定本序号排序，区分暂缓和查无定本。", "tests": ["acceptance/test_public.py::test_orders"]}
+  ]
+}

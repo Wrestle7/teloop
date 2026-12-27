@@ -1,0 +1,19 @@
+{
+  "task_id": "task_c02",
+  "title": "迁移含负数修正量的事件时间线并保留微秒精度",
+  "bug_type": "signed_duration_replay",
+  "difficulty": "hard",
+  "prompt": "事件回放会漏掉分、秒带负号的修正量，导出的负时长再次导入也可能偏移。请阅读 acceptance/formats.md 与 acceptance/export.md 中的来源和本题自拟兼容规则，修复 clock_parse.py 的 parse 与 ticklog.py 的 normalize、timeline。两种输入格式须精确到微秒，支持逐条累计、UTC 跨日和规范串往返。仅编辑这两个文件，用 Python 3.11 标准库实现，在题目根目录运行 python -m pytest -q acceptance。",
+  "requirements": [
+    {
+      "id": "signed_fields",
+      "text": "按语法区分局部负号和整体负号，保留负零小数的方向，拒绝非法输入。",
+      "tests": ["acceptance/test_public.py::test_negative_components"]
+    },
+    {
+      "id": "replay",
+      "text": "准确累加每步偏移，导出可重读的规范串并生成 UTC 时间线。",
+      "tests": ["acceptance/test_public.py::test_replay"]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g01",
+  "title": "给阿波罗 11 号登月特辑校准双时钟字幕",
+  "bug_type": "timeline_reconciliation",
+  "difficulty": "hard",
+  "prompt": "特辑同时给国际频道和美国东岸频道供片。请把 acceptance/flight.csv 中的计时与 acceptance/story.md 的纪念文章交叉核对，按 acceptance/edit.md 的本题剪辑规则做一份双时钟字幕单，复核三段片长并逐句裁定旁白。仅交付填写完整的 answer.json。证据只限本包，不联网，不写程序作为交付物。",
+  "requirements": [
+    {"id": "captions", "text": "字幕依次覆盖指定的八个事件，标注原始记录、格林尼治时间与美国东部夏令时间，保留日期和秒。", "tests": ["acceptance/test_public.py::test_captions"]},
+    {"id": "review", "text": "给出三段片长和每句旁白的裁定，证据栏绑定旁白涉及的文稿和飞行记录。", "tests": ["acceptance/test_public.py::test_review"]}
+  ]
+}

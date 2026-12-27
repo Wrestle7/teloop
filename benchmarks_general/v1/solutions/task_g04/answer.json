@@ -1,0 +1,16 @@
+{
+  "cases": [
+    {"body": "L10", "inventory": "M3", "moons": []},
+    {"body": "L13", "inventory": "M5", "moons": ["L05", "L12", "L18", "L14", "L09"]},
+    {"body": "L07", "inventory": "M6", "moons": ["L20", "L01"]},
+    {"body": "L19", "inventory": "M1", "moons": ["L11"]},
+    {"body": "L02", "inventory": "M4", "moons": ["L17"]}
+  ],
+  "redirects": {"L03": "L11", "L04": "L07", "L06": "L19", "L08": "L20", "L15": "L19", "L16": "L19"},
+  "return": ["L21", "L22"],
+  "panels": {
+    "J": ["L13", "L02"],
+    "K": ["L13", "L19", "L02"],
+    "S": ["L13", "L07", "L19", "L02"]
+  }
+}

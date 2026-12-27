@@ -1,0 +1,14 @@
+{
+  "task_id": "task_c03",
+  "domain": "机器学习评估与时序隔离",
+  "capabilities": ["分层抽样", "随机性复现", "配额平衡", "训练集隔离"],
+  "challenge": "样本顺序决定稀有类别的配额和隔离范围。把折号洗牌可能完全保留原配对，丢弃整段时间又会误删有效的训练观测。",
+  "sources": [
+    {
+      "title": "scikit-learn 分层交叉验证的打乱行为",
+      "url": "https://github.com/scikit-learn/scikit-learn/pull/13124",
+      "version": "scikit-learn__scikit-learn-13124 @ 9f0b959a8c9195d1b6e203f08b698e052b426ca9"
+    }
+  ],
+  "deliverables": ["fold_plan.py", "crossfit.py"]
+}

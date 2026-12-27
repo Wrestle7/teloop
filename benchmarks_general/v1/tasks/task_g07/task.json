@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g07",
+  "title": "为世界杯回顾栏目复算两组同分排名并答复读者",
+  "bug_type": "sports_tiebreak_audit",
+  "difficulty": "hard",
+  "prompt": "体育周刊读者质疑 2018 年世界杯 B 组和 H 组同分时的排序。请按该届规则，从 acceptance/matches.csv 和 acceptance/rules.md 复原最终排名，交付 answer.json 核查表和面向普通读者的 brief.md。具体编务要求见 acceptance/column.md。仅使用本包，不引用其他届规则或外部积分榜。",
+  "requirements": [
+    {"id": "table", "text": "复算八队积分、进失球和净胜球，逐级记录两个同分组的比较过程与赛果来源。", "tests": ["acceptance/test_public.py::test_tables", "acceptance/test_public.py::test_traces"]},
+    {"id": "column", "text": "为两组分别撰写读者答复，解释各自的决定性规则，文内数值及出处与核查表相符。", "tests": ["acceptance/test_public.py::test_column"]}
+  ]
+}

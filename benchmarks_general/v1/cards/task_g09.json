@@ -1,0 +1,12 @@
+{
+  "task_id": "task_g09",
+  "domain": "会议采访排程",
+  "capabilities": ["跨表关联", "时间窗推理", "多目标覆盖", "约束优化", "限流重排"],
+  "challenge": "午休跨越可用换场时间。每档午休都要在限流前后单独证明可行性，不能用缺席高分场次作为无解理由。",
+  "sources": [
+    {"title":"FOSDEM 2025 会场日程与时区","url":"https://archive.fosdem.org/2025/schedule/","version":"2025-02-01 CET"},
+    {"title":"FOSDEM Janson","url":"https://archive.fosdem.org/2025/schedule/room/janson/","version":"2025-02-01 10:00–18:50"},
+    {"title":"FOSDEM K.1.105","url":"https://archive.fosdem.org/2025/schedule/room/k1105/","version":"2025-02-01 10:00–18:50"}
+  ],
+  "deliverables": ["answer.json"]
+}

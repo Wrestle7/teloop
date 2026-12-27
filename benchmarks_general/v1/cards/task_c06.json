@@ -1,0 +1,14 @@
+{
+  "task_id": "task_c06",
+  "domain": "空间统计与离散几何",
+  "capabilities": ["六边形网格定位", "精确算术", "流式聚合", "边界一致性"],
+  "challenge": "先在无限网格中确定唯一最近中心，再决定该格是否在视窗内。计数和均值两条路径需统一门槛，并区分空格、缺失值及恰好达标的格子。",
+  "sources": [
+    {
+      "title": "Matplotlib 六边形分箱的计数门槛",
+      "url": "https://github.com/matplotlib/matplotlib/pull/26113",
+      "version": "matplotlib__matplotlib-26113 @ 5ca694b38d861c0e24cd8743753427dda839b90b"
+    }
+  ],
+  "deliverables": ["hexgrid.py", "bins.py"]
+}

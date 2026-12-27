@@ -1,0 +1,12 @@
+{
+  "task_id": "task_g20",
+  "title": "审读伯克利六系录取报道并给出删系敏感性核算",
+  "bug_type": "composition_reweighting",
+  "difficulty": "hard",
+  "prompt": "请为编辑核查一篇关于 1973 年加州大学伯克利分校研究生录取情况的报道。仅根据 acceptance/counts.csv 的六系计数，依照 acceptance/style.md 的本题规则复核三种口径、逐个剔除院系，并裁定四句说法。交付填好的 answer.json 以及可以直接交给编辑的 brief.md，简报须对应数字并说明可推断的范围。不联网，无需交付代码。",
+  "requirements": [
+    {"id": "rates", "text": "逐系提供分母和分组录取率，区分合并、标准化、等权估计，按同一方向报告独立舍入的差值。", "tests": ["acceptance/test_public.py::test_rates_and_denominators"]},
+    {"id": "omissions", "text": "给出六次删系后的估计、敏感性判断及四项审读裁定。", "tests": ["acceptance/test_public.py::test_sensitivity"]},
+    {"id": "brief", "text": "简报列齐三种口径和影响最大的删系结果，数字与核算表一致，附中文改稿建议及范围说明。", "tests": ["acceptance/test_public.py::test_newsroom_copy"]}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "task_id":"task_g14",
+  "domain":"科普频道播控",
+  "capabilities":["多源对账","时标转换","跨日编排","工作日历","延误归档"],
+  "challenge":"两份正式预测按不同字段排序，食甚有秒级差异。动力学时与世界时混用会改变本地日期，完工后还要按工作日或周末找最早档。",
+  "sources":[
+    {"title":"Fred Espenak，NASA GSFC 日食世纪表","url":"https://eclipse.gsfc.nasa.gov/SEcat5/SE2001-2100.html","version":"2001–2100 表，09559 至 09570"},
+    {"title":"Fred Espenak，NASA GSFC 日食十年表","url":"https://eclipse.gsfc.nasa.gov/SEdecade/SEdecade2021.html","version":"2021–2030 表，2023 至 2028 条目"},
+    {"title":"NASA GSFC 动力学时与世界时说明","url":"https://eclipse.gsfc.nasa.gov/SEhelp/deltaT.html","version":"2026-12-27 查阅，ΔT 定义"}
+  ],
+  "deliverables":["answer.json"]
+}

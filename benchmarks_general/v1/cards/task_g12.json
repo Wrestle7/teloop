@@ -1,0 +1,10 @@
+{
+  "task_id":"task_g12",
+  "domain":"赛事转播排班",
+  "capabilities":["技能匹配","跨夜轮班","滚动窗口","下界证明","采购优化"],
+  "challenge":"晚场跨午夜，次日晚转早可能休息不足。两个连续三日窗重叠，需要可执行排班及不重复结算的采购下限证据。",
+  "sources":[
+    {"title":"欧足联 EURO 2024 十六强对阵公告","url":"https://www.uefa.com/uefaeuro/history/news/028e-1b3a28e9f934-2ce2b8cb3bbe-1000--euro-2024-round-of-16-fixtures-confirmed/","version":"2024-06-26 公告，06-29 至 07-02 八场"}
+  ],
+  "deliverables":["answer.json"]
+}

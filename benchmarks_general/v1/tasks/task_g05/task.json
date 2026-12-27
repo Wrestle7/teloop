@@ -1,0 +1,11 @@
+{
+  "task_id": "task_g05",
+  "title": "复查贝鲁特跨版本时间戳并撰写编辑部勘误简报",
+  "bug_type": "versioned_evidence_review",
+  "difficulty": "hard",
+  "prompt": "国际新闻编辑部重整 2023 年春季的贝鲁特时间标注。请用 acceptance/releases.md 和 acceptance/beirut.md 复算 acceptance/checks.csv 指定的核查时点，按 acceptance/desk.md 填好 answer.json，再给值班编辑写一份可直接使用的 brief.md。要分清当日可用版本、后来统一采用的版本和当地实际钟表。仅依据本包，禁止调用系统时区库代替历史资料。",
+  "requirements": [
+    {"id": "audit", "text": "逐项核算当时最新版本、按当时规则显示的时间和统一重排的时间，列出规则分歧区间和须更正的时点。", "tests": ["acceptance/test_public.py::test_audit"]},
+    {"id": "brief", "text": "在简报中注明版本依据、分歧窗口、勘误对象、现场证据和复核动作，结构化标记与核算表一致。", "tests": ["acceptance/test_public.py::test_brief"]}
+  ]
+}
