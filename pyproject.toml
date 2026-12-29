@@ -28,6 +28,7 @@ dev = [
 ]
 service = [
     "fastapi>=0.115.0",
+    "markdown-it-py>=3.0,<5",
     "uvicorn>=0.30.0",
     "aiosqlite>=0.20.0",
     "httpx-sse>=0.4,<1",

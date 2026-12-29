@@ -1,4 +1,4 @@
-"""控制台装配与真实 HTTP 资源闭包。跨浏览器行为由 scripts.check_console 实测。"""
+"""统一对话页与后台面板的真实 HTTP 资源闭包。"""
 from __future__ import annotations
 
 from html.parser import HTMLParser
@@ -48,7 +48,11 @@ async def test_managed_page_local_module_closure_and_explicit_pairing(tmp_path):
         assert doc.ids["pair-code"]["type"] == "password"
         assert "name" not in doc.ids["pair-code"] and doc.ids["pair-code"]["autocomplete"] == "off"
         assert "disabled" in doc.ids["managed-apply"] and "hidden" in doc.ids["write-grant"]
-        assert "hidden" in doc.ids["managed-console"]
+        assert "open" not in doc.ids["task-panel"] and "open" not in doc.ids["new-dialog"]
+        assert {"composer", "messages", "tasks", "blocker"} <= doc.ids.keys()
+        for url in ("/static/index.html", "/static/managed.html", "/static/managed.js", "/static/managed.css",
+                    "/static/chat.html", "/login"):
+            assert (await http.get(url)).status_code == 404
         pending = [urljoin(address, path) for path in doc.assets]
         fetched = set()
         while pending:
@@ -62,18 +66,21 @@ async def test_managed_page_local_module_closure_and_explicit_pairing(tmp_path):
                 assert "text/css" in asset.headers["content-type"]
                 continue
             assert "javascript" in asset.headers["content-type"]
-            assert not re.search(r"\b(?:innerHTML|outerHTML|insertAdjacentHTML|localStorage|sessionStorage)\b", asset.text)
+            assert not re.search(r"\b(?:outerHTML|insertAdjacentHTML|localStorage)\b", asset.text)
+            if url.endswith("/chat.js"):
+                assert "sessionStorage.setItem('token'" not in asset.text
+                assert asset.text.count(".innerHTML") == 1 and "template.innerHTML = row.formatted" in asset.text
+            else:
+                assert not re.search(r"\b(?:innerHTML|sessionStorage)\b", asset.text)
             pending.extend(urljoin(url, name) for name in re.findall(r"""from\s+['"]([^'"]+)['"]""", asset.text))
-        assert set(doc.assets) == {"/static/managed.js", "/static/managed.css"}
+        assert set(doc.assets) == {"/static/chat.js", "/static/chat.css", "/static/tasks.css"}
+        assert any(item.endswith("/tasks.js") for item in fetched)
         assert any(item.endswith("/timeline.js") for item in fetched)
 
 
-async def test_standalone_keeps_the_legacy_console(tmp_path):
+async def test_v1_api_without_local_access_exposes_no_browser_or_chat_data(tmp_path):
     app = create_app(base_config=AgentConfig(), db_path=tmp_path / "history.db")
     async with listen(app) as address, httpx.AsyncClient(base_url=address, trust_env=False) as http:
-        page = (await http.get("/")).raise_for_status().text
-        assert "/api/v1/runs/stream" in page
-        assert "/api/v1/benchmarks" in page
-        assert "/static/managed.js" not in page
-        assert "预算限制（具体类别未记录）" in page
-        assert "达到费用上限" not in page
+        for path in ("/", "/static/index.html", "/api/conversations", "/api/v2/runs"):
+            assert (await http.get(path)).status_code == 404
+        assert (await http.get("/api/v1/benchmarks")).is_success

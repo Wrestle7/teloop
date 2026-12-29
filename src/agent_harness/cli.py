@@ -1,6 +1,7 @@
 """命令行入口（CLI）。
 
 当前提供：
+- 默认启动本机对话；web 打开共享同一历史记录的网页。
 - `doctor`: 校验实际模型、费用、沙盒、预算和只读工具能力。
 - `serve` 和 `managed`: 启动同机服务并在独立客户端中管理任务。
 - `run`: 支持选择 API（--provider 或交互式选择）并在执行前二次确认。
@@ -154,8 +155,17 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="选择模型服务",
     )
-    subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers = parser.add_subparsers(dest="command")
     parser.add_argument("--model", type=model_id, help="覆盖选中提供方的模型 ID")
+    parser.add_argument("-c", "--continue", dest="latest", action="store_true", help="继续最近的对话")
+    parser.add_argument("-r", dest="pick", action="store_true", help="选择历史对话")
+    parser.add_argument("-p", dest="once", metavar="TEXT", help="只回答一次")
+    chat = subparsers.add_parser("chat", help="在当前目录连续对话")
+    add_model_flags(chat)
+    chat.add_argument("--workspace", type=Path, default=Path.cwd())
+    chat.add_argument("prompt", nargs="?")
+    chat.add_argument("-c", "--continue", dest="latest", action="store_true", default=argparse.SUPPRESS)
+    chat.add_argument("-r", dest="pick", action="store_true", default=argparse.SUPPRESS)
 
     add_managed(subparsers)
     doctor = subparsers.add_parser("doctor", help="Check Python environment, APIs, and guardrails")
@@ -307,15 +317,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Skip interactive API selection/confirmation",
     )
 
-    serve_parser = subparsers.add_parser(
-        "serve", help="Start FastAPI + SSE service for streaming Agent runs"
-    )
+    serve_parser = subparsers.add_parser("web", aliases=["serve"], help="打开本机对话，按需管理后台任务")
+    serve_parser.set_defaults(command="web")
+    serve_parser.add_argument("--workspace", type=Path, help="对话工作目录，默认使用当前目录")
+    serve_parser.add_argument("--no-open", action="store_true", help="仅打印本机登录链接")
     for mode in (doctor, run_parser, eval_parser, serve_parser):
         add_model_flags(mode)
     for mode in (doctor, run_parser, serve_parser):
         mode.add_argument("--mcp-config", type=Path, help="管理员登记的只读 MCP JSON 文件")
     run_parser.add_argument("--mcp-server", dest="mcp_servers", action="append", help="选择登记的服务 ID，可重复")
-    serve_parser.add_argument("--managed", action="store_true", help="启动同机托管服务，允许无仓库时先配对")
+    serve_parser.add_argument("--managed", action="store_true", help=argparse.SUPPRESS)
     serve_parser.add_argument("--repo", action="append", metavar="ALIAS=PATH", help="登记托管仓库，可重复")
     serve_parser.add_argument("--allow-model", action="append", metavar="PROVIDER=MODEL", help="登记额外可选模型 ID")
     serve_parser.add_argument("--credential-path", type=Path, help="服务私有凭据，默认在数据库同目录的 .private 下")
@@ -644,11 +655,8 @@ def _collaboration_options(args: argparse.Namespace, parser: argparse.ArgumentPa
 def _service_app(args: argparse.Namespace):
     from agent_harness.server import create_app
 
-    managed = bool(args.managed or args.repo)
-    if not managed and (args.credential_path or args.managed_root or args.allow_model or args.mcp_config):
-        raise ValueError("托管设置需要 --managed 或 --repo 别名=路径")
-    if managed and args.host not in {"127.0.0.1", "::1", "localhost"}:
-        raise ValueError("托管服务只允许本机回环地址")
+    if args.host not in {"127.0.0.1", "::1", "localhost"}:
+        raise ValueError("网页服务只允许本机回环地址")
     if not 0 <= args.port <= 65535 or args.max_concurrency < 1:
         raise ValueError("端口或任务容量不合法")
     repos, models = {}, {}
@@ -658,6 +666,11 @@ def _service_app(args: argparse.Namespace):
                 or Path(root).is_symlink()):
             raise ValueError("仓库登记需使用唯一别名和已有目录，格式为 --repo 别名=路径")
         repos[alias] = Path(root).resolve()
+    workspace = (args.workspace or (next(iter(repos.values())) if len(repos) == 1 else Path.cwd())).resolve(strict=True)
+    if not workspace.is_dir():
+        raise ValueError("工作目录不存在")
+    if not repos:
+        repos["当前项目"] = workspace
     for entry in args.allow_model or ():
         provider, sep, model = entry.partition("=")
         if not sep or not provider or not model:
@@ -669,8 +682,9 @@ def _service_app(args: argparse.Namespace):
                               {k: getattr(args, k) for k in fields if getattr(args, k) is not None})
     return create_app(
         base_config=config, db_path=args.db_path, max_concurrent_runs=args.max_concurrency,
-        allowed_repo_roots=args.allowed_root or (tuple(repos.values()) if managed else ("benchmarks",)),
-        registered_repos=repos if managed else None, allowed_models=models, managed_root=args.managed_root,
+        allowed_repo_roots=args.allowed_root or tuple(repos.values()),
+        registered_repos=repos, allowed_models=models, managed_root=args.managed_root,
+        chat_workspace=workspace,
         credential_path=args.credential_path, approval_timeout_sec=args.approval_timeout,
         pairing_ttl_sec=args.pairing_ttl, session_ttl_sec=args.session_ttl, preview_ttl_sec=args.preview_ttl,
         mcp_servers=load_mcp_config(args.mcp_config),
@@ -679,11 +693,25 @@ def _service_app(args: argparse.Namespace):
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and not argv[0].startswith("-") and argv[0] not in {
+        "chat", "web", "managed", "serve", "eval", "run", "doctor", "apply-patch", "export-patch"
+    }:
+        if Path(argv[0]).is_dir():
+            argv = ["chat", "--workspace", *argv]
+        else:
+            argv.insert(0, "chat")
     args = parser.parse_args(argv)
+    if args.command in {None, "chat"}:
+        from agent_harness.terminal import start
 
-    if args.command in {"serve", "managed"}:
+        return start(args)
+
+    if args.command in {"web", "managed"}:
         required = ["fastapi", "uvicorn", "aiosqlite", "httpx_sse"]
-        if sys.platform == "win32" and (args.command == "managed" or args.managed or args.repo):
+        if args.command == "web":
+            required.append("markdown_it")
+        if sys.platform == "win32":
             required.append("win32security")
         missing = [name for name in required if find_spec(name) is None]
         if missing:
@@ -968,17 +996,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"报告已落盘至: {report.output_dir}")
         return 0
 
-    if args.command == "serve":
-        import uvicorn
+    if args.command == "web":
+        from agent_harness.server.chat import serve
 
         try:
             app = _service_app(args)
-        except (OSError, ValueError) as exc:
+            return serve(app, args.host, args.port, args.no_open, reopen=argv == ["web"])
+        except OSError as exc:
+            parser.error(f"无法打开本机服务，请检查端口和目录。{exc}")
+        except ValueError as exc:
             parser.error(str(exc) if type(exc) is ValueError else "请检查服务配置、路径和任务上限")
-        if app.state.managed_service:
-            print("已启用同机托管。运行 teloop managed pair 获取短期配对码。", flush=True)
-        uvicorn.run(app, host=args.host, port=args.port, proxy_headers=False)
-        return 0
 
     parser.print_help()
     return 1

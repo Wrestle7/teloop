@@ -404,8 +404,8 @@ def test_server_enforces_max_concurrent_runs_with_429(tmp_path: Path) -> None:
     asyncio.run(_run())
 
 
-def test_web_console_index_and_benchmarks_endpoints(tmp_path: Path) -> None:
-    """校验 Web 控制台首页 GET / 与白名单基准列表 GET /api/v1/benchmarks。"""
+def test_standalone_benchmarks_endpoint(tmp_path: Path) -> None:
+    """未配置浏览器身份验证的 v1 接口保留白名单基准列表。"""
     app = create_app(
         base_config=AgentConfig(trace_dir=tmp_path / "traces"),
         allowed_repo_roots=[Path("benchmarks")],
@@ -415,13 +415,6 @@ def test_web_console_index_and_benchmarks_endpoints(tmp_path: Path) -> None:
     async def _run() -> None:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            home = await client.get("/")
-            assert home.status_code == 200
-            assert "text/html" in home.headers["content-type"]
-            assert "运行控制台" in home.text
-            assert "/api/v1/runs/stream" in home.text
-            assert "/api/v1/benchmarks" in home.text
-
             bench_resp = await client.get("/api/v1/benchmarks")
             assert bench_resp.status_code == 200
             tasks = bench_resp.json()

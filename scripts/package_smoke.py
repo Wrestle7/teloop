@@ -89,9 +89,7 @@ async def check_service() -> None:
                         raise RuntimeError("Uvicorn did not start")
                     await asyncio.sleep(0.02)
                 async with httpx.AsyncClient(base_url=url, trust_env=False, timeout=10) as client:
-                    home = (await client.get("/")).raise_for_status()
-                    assert home.status_code == 200 and "运行控制台" in home.text
-                    assert "--allowed-root" in home.text
+                    assert (await client.get("/")).status_code == 404
                     status = (await client.get("/health")).raise_for_status().json()
                     assert status["status"] == "ok"
                     capabilities = status["capabilities"]
@@ -107,7 +105,7 @@ async def check_service() -> None:
         finally:
             server.should_exit = True
             await asyncio.wait_for(task, timeout=10)
-    print("TCP home, health, capabilities, history, empty benchmarks and missing key OK")
+    print("TCP API, health, capabilities, history, empty benchmarks and missing key OK")
     await check_managed()
 
 
@@ -150,8 +148,9 @@ async def check_managed() -> None:
                     await asyncio.sleep(0.02)
                 async with httpx.AsyncClient(base_url=url, trust_env=False, timeout=10) as client:
                     assert (await client.get("/health")).raise_for_status().json()["managed_enabled"]
-                    assert "运行控制台" in (await client.get("/")).raise_for_status().text
-                    for filename in ("managed.js", "managed.css"):
+                    page = (await client.get("/")).raise_for_status().text
+                    assert 'id="composer"' in page and 'id="task-panel"' in page
+                    for filename in ("chat.js", "chat.css", "tasks.js", "tasks.css", "loop.svg"):
                         assert (await client.get("/static/" + filename)).raise_for_status().content
                     assert (await client.get("/api/v2/runs")).status_code == 401
                     code = (await cli("pair"))["code"]

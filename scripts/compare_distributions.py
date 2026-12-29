@@ -51,8 +51,9 @@ def main() -> None:
         for path in inputs.rglob("*")
         if path.is_file() and "__pycache__" not in path.parts
     }
-    if "agent_harness/server/static/index.html" not in expected:
-        raise ValueError("源文件中缺少控制台首页")
+    pages = {name for name in expected if name.endswith(".html")}
+    if pages != {"agent_harness/server/static/chat.html"}:
+        raise ValueError("网页资源应只包含统一对话首页")
 
     work = Path(__file__).resolve().parents[1] / ".tmp_sandbox" / "upgrade" / "a1"
     work.mkdir(parents=True, exist_ok=True)

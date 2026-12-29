@@ -2,12 +2,12 @@
 
 ## 先看使用边界
 
-独立运行沿用 `teloop run` 和 `agent-harness run`。不登记仓库的旧 `serve` 保留 v1，断开正在运行的 v1 请求会取消执行。使用 `serve --managed` 或登记仓库进入托管模式，根页面切换到运行控制台，`/health` 返回 `managed_enabled`。此时 v2 的执行所有权属于服务，关闭终端、断开 SSE、刷新页面都只取消订阅。显式取消仍要提交状态版本。
+网页通过 `teloop web` 启动，首页统一为对话，后台任务由服务持有。关闭订阅终端、断开 SSE 或刷新页面都只取消订阅，停止服务会中断执行。显式取消仍要提交状态版本。独立运行沿用 `teloop run` 和 `agent-harness run`。直接使用 v1 请求流的客户端在断开时会取消对应执行。
 
 在装有 `teloop[service]` 的环境中，从同一工作目录使用两个终端。第一个终端负责登记，路径由持有本机目录访问权的人指定。下例使用项目中的可复验目录。
 
 ```powershell
-teloop serve --managed --repo "限流=benchmarks/task_01_rate_limiter" --repo "账单=benchmarks/task_06_invoice_ledger" --provider deepseek --model deepseek-flash --allow-model deepseek=deepseek-v4-pro
+teloop web --repo "限流=benchmarks/task_01_rate_limiter" --repo "账单=benchmarks/task_06_invoice_ledger" --provider deepseek --model deepseek-flash --allow-model deepseek=deepseek-v4-pro
 ```
 
 第二个终端可发起一次性配对。只把本次配对码输入当前服务的同源页面。以下三条命令均不调用模型。

@@ -20,8 +20,8 @@ function budget(run) {
   const remaining = c.max_cost_usd - b.total_cost_usd - (b.reserved_cost_usd || 0);
   const tip = incomplete ? '费用仍有未知部分' : Number.isFinite(remaining) ? '扣除预留后剩余 ' + money(Math.max(0,remaining)) : '';
   return [
-    metric('逻辑步',ratio(b.steps_used,c.max_steps),left(b.steps_used,c.max_steps)),
-    metric('物理请求',ratio(b.physical_requests,requests),b.physical_requests_complete === false ? '记录不完整' : left(b.physical_requests,requests)),
+    metric('执行步数',ratio(b.steps_used,c.max_steps),left(b.steps_used,c.max_steps)),
+    metric('模型请求',ratio(b.physical_requests,requests),b.physical_requests_complete === false ? '记录不完整' : left(b.physical_requests,requests)),
     metric('累计 Token',count(b.total_tokens),b.cached_prompt_tokens != null ? '输入缓存命中 ' + count(b.cached_prompt_tokens) : ''),
     metric(incomplete ? '已知估算费用' : '估算费用',unpriced(run) ? '未知' : money(b.total_cost_usd),tip),
   ];
@@ -32,7 +32,7 @@ export function available(run, key) {
 }
 
 function summary(run) {
-  if (run.source === 'v1') return '旧版记录，只读';
+  if (run.source === 'v1') return '历史任务，只读';
   if (!run.latest) return '历史尝试，只读';
   if (available(run, 'decide')) return '请核对本次执行范围';
   if (available(run, 'resolve')) return '有未确认的操作，暂停自动续跑';
@@ -75,21 +75,25 @@ function approval(item, pending) {
   const fields = Object.entries(args).map(([key, value]) => [
     ({command:'命令', targets:'目标', target:'目标', path:'路径', keyword:'筛选',
       timeout_sec:'超时秒数', timeout_retries:'超时重试', original_tests:'原始测试',
-      dependency_baseline:'依赖基线'})[key] || key, Array.isArray(value) ? value.join('、') : String(value),
+      dependency_baseline:'依赖基线'})[key] || key, Array.isArray(value) ? value.join('、') :
+      typeof value === 'boolean' ? yes(value) : String(value),
   ]);
-  const header = block('row wrap between', el('strong', [what, a.purpose && purpose(a.purpose)].filter(Boolean).join(' · ') || '受控操作'),
+  const title = what === 'run_pytest' ? '运行 pytest' : what;
+  const header = block('row wrap between', el('strong', [title, a.purpose && purpose(a.purpose)].filter(Boolean).join(' · ') || '受控操作'),
     badge(item.status));
-  const body = block('stack', header, facts([
-    ['尝试', item.generation], ['工作版本', a.revision], ['执行序号', a.operation_index],
-    ...fields, ['候选摘要', a.candidate_digest], ['参数摘要', a.arguments_digest],
-    ['授权范围摘要', item.digest], ['截止时间', when(item.expires_at)],
-    ['处置', item.decision && label(item.decision)],
+  const details = el('details');
+  details.append(el('summary','版本与授权校验信息'), facts([
+    ['尝试', item.generation], ['执行序号', a.operation_index], ['候选摘要', a.candidate_digest],
+    ['参数摘要', a.arguments_digest], ['授权范围摘要', item.digest], ['截止时间', when(item.expires_at)],
   ]));
+  const body = block('stack', header, facts([
+    ...fields, ['工作版本', a.revision], ['处置', item.decision && label(item.decision)],
+  ]), details);
   if (pending) {
     const timer = el('span', '', 'warn');
     timer.id = 'approval-countdown';
     body.append(el('small', '只授权这里列出的本次动作。无法核对范围时请拒绝。'),
-      block('row wrap', action('批准本次', 'approve', 'primary'), action('拒绝', 'deny'), timer));
+      block('row wrap', action('批准本次', 'approve', 'primary'), action('拒绝', 'deny-managed'), timer));
   }
   return body;
 }
@@ -265,7 +269,9 @@ export class RunView {
     const actions = run.allowed_actions;
     const revision = revisionOf(run);
     const candidate = run.candidate_digest || run.changes?.candidate_digest;
-    $('run-title').textContent = (run.repo_alias || '旧版运行') + ' · ' + short(run.root_run_id);
+    const files = run.changes?.files || [];
+    $('run-title').textContent = legacy ? '运行 · ' + run.run_id.slice(-6) :
+      files.length === 1 ? files[0].path : run.repo_alias;
     $('run-context').textContent = run.run_id + ' · ' + when(run.created_at);
     $('run-status').textContent = label(run.status);
     $('run-status').className = 'badge ' + tone(run.status);
@@ -276,8 +282,10 @@ export class RunView {
     if (select.value !== run.run_id || attempts.length !== select.length ||
         attempts.some(([, text], index) => select.options[index].text !== text)) choices(select, attempts, run.run_id);
     $('show-latest').hidden = run.latest;
+    $('archive').hidden = !legacy;
+    select.hidden = legacy;
+    $('usage-panel').hidden = legacy && !run.usage.length;
     for (const id of ['settings','nodes-panel','activity-panel','checks-panel','delivery-panel','tools-panel']) $(id).hidden = legacy;
-    document.querySelector('.jump').hidden = legacy;
     this.update('budget', [b,c], () => budget(run));
     this.update('outcome', [run.stop_reason,run.limit_reason,run.reason,run.verification,run.accepted,run.trace_incomplete], () => {
       const items = [];
@@ -289,7 +297,7 @@ export class RunView {
       if (run.reason && run.reason !== run.limit_reason && run.reason !== run.stop_reason) items.push(el('span',label(run.reason)));
       for (const [key, name] of [['public','公开'],['hidden','独立终验']]) {
         const value = run.verification?.[key];
-        if (value) items.push(badge(value, name + ' ' + label(value)));
+        if (value && value !== 'not_applicable') items.push(badge(value, name + ' ' + label(value)));
       }
       if (run.accepted != null) items.push(badge(result(run.accepted), run.accepted ? '已验收' : '未验收'));
       if (run.trace_incomplete) items.push(el('span', '轨迹不完整，以检查点和登记结果为准', 'warn'));

@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import configparser
 from importlib.metadata import distributions
 import os
@@ -121,9 +122,11 @@ class SandboxWorkspace:
         *,
         prefix: str = "agent-harness-",
         ignore_names: frozenset[str] = DEFAULT_IGNORE_NAMES,
+        exclude_path: Callable[[Path], bool] | None = None,
         mode: str = "local",
         docker_image: str = DEFAULT_DOCKER_IMAGE,
         work_parent: Path | None = None,
+        cleanup_owned_copy: bool = False,
         _existing_root: Path | None = None,
     ) -> None:
         if mode not in {"local", "docker"}:
@@ -131,9 +134,11 @@ class SandboxWorkspace:
         self.source_repo = Path(source_repo)
         self.prefix = prefix
         self.ignore_names = ignore_names
+        self.exclude_path = exclude_path
         self.mode = mode
         self.docker_image = docker_image
         self.work_parent = work_parent
+        self.cleanup_owned_copy = cleanup_owned_copy
         self._temp_root: Path | None = None
         self._repo_root: Path | None = _existing_root.resolve() if _existing_root else None
         self._owns_dir = _existing_root is None
@@ -188,6 +193,7 @@ class SandboxWorkspace:
             def exclude(folder: str, names: list[str]) -> set[str]:
                 # 复制前过滤链接，避免 copytree 跟随指向仓库外的目录或文件。
                 return {n for n in names if n in self.ignore_names
+                        or (self.exclude_path is not None and self.exclude_path(Path(folder) / n))
                         or private_component(n, root=Path(folder) == self.source_repo)
                         or (Path(folder) / n).is_symlink()
                         or (os.name == "nt" and os.lstat(Path(folder) / n).st_file_attributes
@@ -220,7 +226,7 @@ class SandboxWorkspace:
         self.baseline = None
 
         # 托管目录仅由持有对应根锁的服务校验并统一清理，包含验收副本。
-        if self.work_parent is not None or not target.exists():
+        if (self.work_parent is not None and not self.cleanup_owned_copy) or not target.exists():
             return
 
         # Windows 上子进程刚被强杀时，文件句柄释放可能有几十毫秒延迟，做有限次短重试

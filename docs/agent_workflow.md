@@ -1,12 +1,12 @@
 # 用 teloop 完成一次仓库修改
 
-**选一个入口开始。** 在终端直接改一份工作副本，按第 1 至 3 节运行。希望关闭网页后继续执行、从另一终端审批或找回补丁，直接看[同机托管](#6-同机托管与网页审批)。两种入口都先改隔离副本，原仓写回需要单独确认。
+双击项目目录的 [teloop-web.cmd](../teloop-web.cmd) 即可在网页对话中工作。需要离开页面继续执行、跨终端审批或找回补丁时，使用同一页的[后台任务面板](#6-同机托管与网页审批)。独立命令行工作流见第 1 至 3 节。原仓写回需要单独确认。
 
 | 入口 | 谁负责执行 | 断开后怎样处理 |
 |---|---|---|
 | `teloop run` | 当前终端进程 | 启动时给出 `--checkpoint`，中断后用同一配置 `--resume` |
-| `teloop serve` 的 v1 请求流 | 当前连接对应的服务端任务 | 断开执行流会取消任务，历史记录可查询 |
-| `teloop serve --managed` 的 v2 任务 | 本机服务进程 | 网页和 `managed watch` 仅订阅。断线后可补读，服务重启后按最新尝试状态处理 |
+| 对话消息 | 本机服务进程 | 重新打开同一对话查看进度 |
+| 对话页的后台任务 | 本机服务进程 | 网页和 `managed watch` 仅订阅。断线后可补读，服务重启后按最新尝试状态处理 |
 
 ### 安装和配置
 
@@ -193,17 +193,17 @@ teloop run --repo benchmarks/task_02_ini_parser --provider deepseek --model deep
 
 ## 6. 同机托管与网页审批
 
-安装服务依赖，在源码根目录打开两个终端。终端一按[安装和配置](#安装和配置)准备模型密钥并登记仓库。这里要求测试使用 Docker，请先准备镜像。若已按首页启动服务，先查现有配置。修改密钥和服务上限后需重启服务，不要在同一端口启动第二个实例。
+网页自动登录后，点击右上角“后台任务”，或写好说明后从“自动协作”选择“转到后台…”。普通聊天无需后台任务。下面的示例为同一网页指定 INI 样例和 Docker 上限。请先按[安装和配置](#安装和配置)准备模型密钥和镜像。修改服务参数时先关闭当前服务。
 
 ```powershell
-teloop serve --managed --repo "ini=benchmarks/task_02_ini_parser" --provider deepseek --model deepseek-flash --sandbox docker --max-steps 20 --max-requests 20 --max-output-tokens 1024 --max-cost-usd 0.50
+teloop web --repo "ini=benchmarks/task_02_ini_parser" --provider deepseek --model deepseek-flash --sandbox docker --max-steps 20 --max-requests 20 --max-output-tokens 1024 --max-cost-usd 0.50
 ```
 
 只有启动服务的人传入真实路径。重复 `--repo 别名=路径` 可登记多个仓库，`--allow-model 提供方=型号` 可登记其他型号。客户端只选已登记的别名和型号，不能放宽服务上限或把要求 Docker 的任务改成本地执行。原目录身份改变后，同名别名也不能沿用原授权。
 
 ### 配对与创建
 
-终端二使用同一目录、同一环境。下面只读能力和历史、签发一次性配对码，不发模型请求。
+日常使用无需手工配对。需要在其他浏览器登录时，在同一目录、同一环境下另开终端。下面的命令只读能力和历史、签发一次性配对码，不发模型请求。
 
 ```powershell
 teloop managed capabilities
@@ -272,7 +272,7 @@ teloop managed apply $id --artifact-id $patch --preview-id $preview.preview_id -
 | 使用方式 | 登记和探测 | 启用 |
 |---|---|---|
 | 独立运行 | `teloop doctor --mcp-config 路径 --probe-mcp` | 给 `run` 同时加 `--mcp-config 路径 --mcp-server 服务ID` |
-| 同机托管 | 启动服务时加 `--mcp-config 路径`，客户端运行 `teloop managed capabilities --probe-mcp` | 给 `managed create` 加 `--mcp-server 服务ID`，或在控制台选择 |
+| 同机托管 | 启动服务时加 `--mcp-config 路径`，客户端运行 `teloop managed capabilities --probe-mcp` | 给 `managed create` 加 `--mcp-server 服务ID`，或展开后台运行的“工具、项目规则与经验” |
 
 不加 `--probe-mcp` 只查看登记信息。主动探测会在空副本启动程序，即使成功也不能说明模型调用过它。详情可分别核对已装配和实际派发的工具。外部程序以本机账户运行，只读授权无法隔离恶意进程。服务清单变化可能阻止续跑，详见[MCP 权限与三种读取方式实测](decisions/07-mcp.md)。
 

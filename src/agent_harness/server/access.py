@@ -245,7 +245,10 @@ class LocalGuard:
                 _same_origin(request)
             return
         origin = _same_origin(request)
-        allowed = {"probe_mcp"} if path == "/api/v2/capabilities" else {"limit", "after"}
+        if path == "/api/conversations" or path.startswith("/api/conversations/"):
+            allowed = {"key"} if path.endswith(("/events", "/stop")) else set()
+        else:
+            allowed = {"probe_mcp"} if path == "/api/v2/capabilities" else {"limit", "after"}
         if set(request.query_params) - allowed:
             raise HTTPException(422, "不接受其他查询参数")
         request.state.origin = origin

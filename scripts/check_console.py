@@ -1,4 +1,4 @@
-"""在独立本机服务和 Chrome 上验收托管控制台，不发送模型请求或采集图像。"""
+"""在独立本机服务和 Chrome 上验收对话页的后台任务面板，不发送模型请求或采集图像。"""
 from __future__ import annotations
 
 import argparse
@@ -47,7 +47,24 @@ async def cursor(page: Page, seq: int) -> None:
                                  arg=seq)
 
 
+async def task_list(page: Page) -> None:
+    if not await page.locator("#task-panel").is_visible():
+        await page.locator("#tasks").click()
+    if await page.locator("#toggle-list").is_visible():
+        await page.locator("#toggle-list").click()
+    await page.locator("#new-managed:enabled").wait_for()
+
+
+async def logout(page: Page) -> None:
+    if await page.locator("#task-panel").is_visible():
+        await page.locator("#close-tasks").click()
+    await page.locator("#context").click()
+    await page.locator("#logout").click()
+    await visible(page, "#pair-code")
+
+
 async def choose(page: Page, uid: str) -> None:
+    await task_list(page)
     await page.locator("#refresh-list").click()
     await page.locator(f'#managed-runs button[data-run-id="{uid}"]').click()
     await selected(page, uid)
@@ -125,6 +142,7 @@ async def stream(app, page: Page, repo: Path, posts: Counter) -> dict:
     original_posts = posts.copy()
     async with read_workload(app, repo) as (uid, read):
         await choose(page, uid)
+        await page.locator("#activity-panel > summary").click()
         await read(22)
         state = await store.detail(owner, uid)
         await cursor(page, state["last_seq"])
@@ -169,15 +187,18 @@ async def stream(app, page: Page, repo: Path, posts: Counter) -> dict:
     await page.locator("#toggle-list").focus()
     await page.keyboard.press("Enter")
     await visible(page, "#new-managed")
-    assert await page.evaluate("() => document.activeElement.id") == "new-managed"
+    assert await page.evaluate("() => document.activeElement.id") == "run-search"
+    await page.locator("#new-managed").focus()
     await page.keyboard.press("Enter")
     await visible(page, "#new-dialog")
     assert not (bad := await overflow(page)), bad
     await page.keyboard.press("Escape")
     await page.locator("#new-dialog").wait_for(state="hidden")
     await page.keyboard.press("Escape")
-    assert await page.evaluate("() => document.activeElement.id") == "toggle-list"
+    await page.locator("#task-panel").wait_for(state="hidden")
     await page.set_viewport_size({"width": 1440, "height": 900})
+    await choose(page, uid)
+    await page.locator("#activity-panel > summary").click()
     floor = final["last_seq"] - 100
     await store.trim_events(owner, uid, through=floor)
     await page.locator("#refresh-run").click()
@@ -200,11 +221,12 @@ async def pair(app, page: Page, address: str) -> None:
     code = await app.state.access.issue_pairing()
     await page.locator("#pair-code").fill(code)
     await page.keyboard.press("Enter")
-    await visible(page, "#managed-console")
+    await task_list(page)
     assert not await page.locator("#pair-code").input_value()
     assert not await page.evaluate("""secret => location.href.includes(secret) ||
       document.documentElement.outerHTML.includes(secret) || document.cookie ||
-      localStorage.length || sessionStorage.length""", code)
+      localStorage.length || Object.keys(sessionStorage).some(k => !['conversation','mode'].includes(k) ||
+      sessionStorage.getItem(k).includes(secret))""", code)
 
 
 async def create_cancel(app, page: Page, posts: Counter) -> dict:
@@ -212,6 +234,7 @@ async def create_cancel(app, page: Page, posts: Counter) -> dict:
     await visible(page, "#managed-create")
     assert not await overflow(page)
     await page.locator("#managed-repo").select_option("limiter")
+    await page.locator("#task-model > summary").click()
     assert "旧版预设单价" in await page.locator("#model-note").inner_text()
     await page.locator("#managed-model").select_option("deepseek-v4-pro")
     assert "官方峰值单价" in await page.locator("#model-note").inner_text()
@@ -220,19 +243,21 @@ async def create_cancel(app, page: Page, posts: Counter) -> dict:
     assert "剩余费用不足" in await team.text_content()
     await page.locator("#managed-model").select_option("deepseek-v4-flash")
     assert await team.is_enabled() and await page.locator("#managed-review").is_enabled()
-    await page.locator("#new-dialog details summary").click()
+    await page.locator("#task-tools > summary").click()
     assert "尚未探测" in await page.locator("#mcp-options").inner_text()
     await page.locator("#probe-tools").click()
     await page.wait_for_function("() => document.getElementById('mcp-options').textContent.includes('探测成功')")
     await page.locator("#mcp-builtin").check()
     await page.locator("#managed-task").fill(TASK)
     await page.locator("#managed-steps").fill("9")
+    await page.locator("#task-checks > summary").click()
     await page.locator("#managed-explore").select_option("explore_team")
     await page.locator("#managed-review").check()
     await page.locator("#managed-create").click()
     await page.wait_for_function("""() => !document.querySelector('#create-error').hidden ||
       !!document.querySelector('#managed-nodes [data-node="main"]') || document.querySelector('#run-status').classList.contains('bad')""")
     assert not await page.locator("#create-error").is_visible(), await page.locator("#create-error").inner_text()
+    await page.locator("#nodes-panel > summary").click()
     await visible(page, '#managed-nodes [data-node="main"]')
     uid = await page.locator("#managed-attempt").input_value()
     owner = app.state.access.owner_id
@@ -245,11 +270,12 @@ async def create_cancel(app, page: Page, posts: Counter) -> dict:
     assert result["effective"]["price_source"] == "official_peak"
     builtin, = result["mcp_servers"]
     assert set(builtin["loaded"]) == {"read_file", "grep"} and not builtin["called"]
+    await page.locator("#tools-panel > summary").click()
     assert "实际调用" in await page.locator("#runtime-tools").inner_text()
     assert not any(row["sent"] for row in result["usage"])
     assert not await overflow(page)
     await page.reload()
-    await selected(page, uid)
+    await choose(page, uid)
     assert posts["/api/v2/runs"] == 1
     assert TASK not in await page.locator("body").inner_text()
     service = app.state.managed_service
@@ -296,12 +322,16 @@ async def deliver(app, page: Page, address: str, repo: Path, posts: Counter) -> 
     item = page.locator(f'#managed-runs button[data-run-id="{state.run_id}"]')
     assert "可补交付" in await item.inner_text()
     await page.locator("#finalize-managed").click()
+    await page.locator("#delivery-panel > summary").click()
     await visible(page, "#managed-preview")
     assert not await page.locator("#finalize-managed").count()
     assert "有补丁" in await item.inner_text()
+    await task_list(page)
     await page.locator('[data-filter="patch"]').click()
     assert await page.locator("#managed-runs button").count() == 1
     await page.locator('[data-filter="all"]').click()
+    await choose(page, state.run_id)
+    await page.locator("#delivery-panel > summary").click()
     assert all((path.stat().st_mtime_ns, sha256(path.read_bytes()).hexdigest()) == original
                for path, original in published.items())
     assert await page.locator("#artifact-controls a[download]").count() == 2
@@ -317,9 +347,11 @@ async def deliver(app, page: Page, address: str, repo: Path, posts: Counter) -> 
     await page.locator("#managed-preview").click()
     await visible(page, "#write-grant")
     assert await page.locator("#managed-apply").is_disabled()
-    assert not await page.evaluate("() => sessionStorage.length || localStorage.length || document.cookie")
+    assert not await page.evaluate("""() => Object.keys(sessionStorage).some(k =>
+      !['conversation','mode'].includes(k)) || localStorage.length || document.cookie""")
     await page.reload()
-    await selected(page, state.run_id)
+    await choose(page, state.run_id)
+    await page.locator("#delivery-panel > summary").click()
     assert not await page.locator("#write-grant").is_visible()
     await page.locator("#managed-preview").click()
     await visible(page, "#write-grant")
@@ -330,6 +362,7 @@ async def deliver(app, page: Page, address: str, repo: Path, posts: Counter) -> 
     second = await page.context.new_page()
     await second.goto(address)
     await choose(second, state.run_id)
+    await second.locator("#delivery-panel > summary").click()
     await page.locator("#managed-preview").click()
     await visible(page, "#write-grant")
     await page.locator("#confirm-apply").check()
@@ -378,9 +411,11 @@ async def approvals(app, page: Page, address: str, posts: Counter) -> dict:
                 aid, _ = await await_approval(store, owner, uid)
                 await visible(page, "#approve")
                 await ready(page)
+                await task_list(page)
                 await page.locator('[data-filter="action"]').click()
                 assert "请审批" in await page.locator(f'#managed-runs button[data-run-id="{uid}"]').inner_text()
                 await page.locator('[data-filter="all"]').click()
+                await choose(page, uid)
                 route = f"/api/v2/runs/{uid}/approvals/{aid}/decision"
                 if mode == "approve":
                     await visible(other, "#approve")
@@ -391,7 +426,7 @@ async def approvals(app, page: Page, address: str, posts: Counter) -> dict:
                                                    for tab in (page, other)))
                     assert sorted([(await first.value).status, (await second.value).status]) == [200, 409]
                 elif mode == "deny":
-                    await page.locator("#deny").click()
+                    await page.locator("#deny-managed").click()
             result = public.result()
             assert not result.passed and bool(result.attempts) == (mode == "approve")
             assert posts[route] == {"approve": 2, "deny": 1, "expire": 0}[mode]
@@ -409,23 +444,27 @@ async def approvals(app, page: Page, address: str, posts: Counter) -> dict:
         assert not await page.locator("#approve").count()
         assert len(detail["approvals"]) == 1
         result_text = await page.locator(f'#managed-runs button[data-run-id="{uid}"]').inner_text()
-        assert ("公开 失败" if mode == "approve" else "公开 已拒绝") in result_text
+        assert ("公开验收 · 失败" if mode == "approve" else "公开验收 · 已拒绝") in result_text
         assert INI_TASK.prompt not in result_text
         results[mode] = {"attempts": result.attempts, "public": detail["verification"]["public"]}
         if mode != "approve":
             assert not await page.locator("#extract-lesson").count()
+    await task_list(page)
     await page.locator('[data-filter="failed"]').click()
     assert await page.locator("#managed-runs button").count() == 1
     await page.locator('[data-filter="all"]').click()
     await page.locator("#run-search").fill(INI_TASK.task_id)
     assert await page.locator("#managed-runs button").count() == 3
     await page.set_viewport_size({"width": 320, "height": 680})
-    await page.locator("#toggle-list").click()
     await visible(page, "#managed-runs")
     assert not (bad := await overflow(page)), bad
     await page.keyboard.press("Escape")
+    await page.locator("#task-panel").wait_for(state="hidden")
     await page.set_viewport_size({"width": 1440, "height": 900})
+    await task_list(page)
     await page.locator("#run-search").fill("")
+    await choose(page, uid)
+    await page.locator("#tools-panel > summary").click()
     await page.locator("#extract-lesson").click()
     await visible(page, '[data-review="approve"]')
     await page.locator('[data-review="approve"]').click()
@@ -500,10 +539,9 @@ async def preflight_limits(page: Page, directory: Path, repo: Path) -> None:
                 content = await page.locator(selector).text_content()
                 assert text in content and "已达费用上限" not in content, selector
             await page.reload()
-            await selected(page, uid)
+            await choose(page, uid)
             assert text in await page.locator("#outcome").inner_text()
-            await page.locator("#logout").click()
-            await visible(page, "#pair-code")
+            await logout(page)
         print(json.dumps({"limit_reason": expected, "sent": 0}), flush=True)
 
 
@@ -553,8 +591,7 @@ async def browsers(directory: Path, chrome: Path, archive: Path | None, limit_hi
                 print(json.dumps({"archive": await compare_dom(page, projected_history(archive, directory))}), flush=True)
             print(json.dumps(await deliver(app, page, address, repo, posts)), flush=True)
             print(json.dumps(await approvals(app, page, address, posts)), flush=True)
-            await page.locator("#logout").click()
-            await visible(page, "#pair-code")
+            await logout(page)
             assert not await page.locator("#managed-runs").inner_text()
             await empty_service(page, directory / "empty", posts)
             await preflight_limits(page, directory, ini)
@@ -576,8 +613,8 @@ async def empty_service(page: Page, directory: Path, posts: Counter) -> None:
                      allowed_repo_roots=[], registered_repos={}, db_path=directory / "empty.db", session_ttl_sec=3)
     async with listen(app) as address:
         await pair(app, page, address)
+        await page.locator("#new-managed").click()
         await visible(page, "#register-command")
-        await page.locator("#start-first").click()
         assert await page.locator("#managed-create").is_disabled()
         assert "登记" in await page.locator("#config-status").inner_text()
         assert "可用模型" in await page.locator("#config-status").inner_text()

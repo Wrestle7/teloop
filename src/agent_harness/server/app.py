@@ -16,8 +16,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from agent_harness import __version__
@@ -136,6 +135,8 @@ def create_app(
     mcp_servers: tuple[MCPServer, ...] = (),
     managed_root: str | Path | None = None,
     credential_path: str | Path | None = None,
+    chat_workspace: Path | None = None,
+    chat_home: Path | None = None,
     approval_timeout_sec: float = 300,
     pairing_ttl_sec: float = 120,
     session_ttl_sec: float = 43200,
@@ -200,9 +201,12 @@ def create_app(
             await artifacts.start()
             await managed.start()
         try:
+            if managed and app.state.launch:
+                await app.state.launch()
             yield
         finally:
             if managed:
+                await stop_chat()
                 await managed.shutdown()
             # 服务优雅退出时取消所有在途 Agent 任务，避免残留子进程与临时目录
             for task_obj in list(active_tasks.values()):
@@ -221,10 +225,18 @@ def create_app(
     app.state.active_tasks = active_tasks
     app.state.access = access
     app.state.managed_service = managed
-    static = Path(__file__).with_name("static")
-    app.mount("/static", StaticFiles(directory=static), name="static")
+    app.state.launch = None
     app.add_middleware(LocalGuard, access=access)
     if managed:
+        from agent_harness.conversation import Conversations
+        from agent_harness.server.chat import install_chat
+
+        if chat_workspace is None:
+            # 嵌入式服务未指定对话目录时，只使用其已登记目录和独立的本机记录。
+            chat_workspace = next(iter(managed.repos.values()), store.db_path.parent)
+            chat_home = chat_home or store.db_path.parent / ".private" / "chat"
+        chat = Conversations(managed.base_config, chat_workspace, chat_home)
+        stop_chat = install_chat(app, chat)
         app.include_router(build_router(
             managed, access, artifacts, docker_status=_get_docker_status, poll_interval_sec=poll_interval_sec,
             heartbeat_interval_sec=heartbeat_interval_sec,
@@ -239,12 +251,6 @@ def create_app(
     @app.exception_handler(StoreError)
     async def store_error(_: Request, exc: StoreError) -> JSONResponse:
         return JSONResponse({"detail": exc.detail, "current": exc.current}, status_code=exc.status_code)
-
-    @app.get("/", include_in_schema=False)
-    def console() -> FileResponse:
-        index = static / ("managed.html" if managed else "index.html")
-        return FileResponse(index, media_type="text/html; charset=utf-8",
-                            headers={"Content-Security-Policy": "frame-ancestors 'none'"})
 
     def _has_benchmarks(root: Path) -> bool:
         return root.is_dir() and any(root.glob("task_*/task.json"))

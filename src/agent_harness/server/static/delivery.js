@@ -16,15 +16,17 @@ function summary(run) {
   } else {
     rows.push(el('p', run.artifact === 'no_changes' ? '没有净修改，无需写回。' : '本次没有登记逐文件清单。'));
   }
-  rows.push(facts([
+  const checks = el('details');
+  checks.append(el('summary','文件校验信息'),facts([
     ['候选摘要', run.candidate_digest || changes?.candidate_digest],
     ...run.artifacts.map(item => [(names[item.kind] || item.kind) + ' SHA-256', item.sha256]),
   ]));
+  if (checks.querySelector('dt')) rows.push(checks);
   if (run.apply_result) {
     const value = run.apply_result;
     rows.push(block('row wrap',el('span','最近一次写回记录'),badge(value.result),el('small',when(value.timestamp))));
   }
-  if (run.artifacts.length) rows.push(el('small','下载与写回分开执行。可下载的补丁仍可能未通过验收，请先核对证据。'));
+  if (run.artifacts.length && !run.accepted) rows.push(el('small','下载前请核对验收结果，下载不会写回项目。'));
   return rows;
 }
 

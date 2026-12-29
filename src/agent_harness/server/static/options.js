@@ -8,7 +8,7 @@ const field = id => $('managed-' + id);
 const checked = id => field(id).checked;
 const number = id => field(id).valueAsNumber;
 const value = id => field(id).value;
-const command = 'teloop serve --managed --repo 别名=仓库路径';
+const command = 'teloop web --repo 别名=项目目录';
 
 function check(value, id, text) {
   const input = el('input');
@@ -49,9 +49,12 @@ export class Options {
     this.onCapabilities = onCapabilities;
     this.form = $('create-form');
     this.dialog = $('new-dialog');
-    $('new-managed').onclick = $('start-first').onclick = () => {
+    $('new-managed').onclick = () => {
       this.update();
+      for (const section of this.form.querySelectorAll('details')) section.open = false;
       this.dialog.showModal();
+      this.dialog.scrollTop = 0;
+      field('task').focus();
     };
     $('open-capabilities').onclick = () => $('capability-dialog').showModal();
     $('probe-capabilities').onclick = $('probe-tools').onclick = event => this.probe(event.currentTarget);
@@ -84,7 +87,7 @@ export class Options {
     const ready = cap.repositories.some(repo => repo.available);
     $('register-command').hidden = ready;
     $('welcome-detail').textContent = ready
-      ? '选择登记仓库，说明需要解决的问题。关掉网页后，服务会继续运行。'
+      ? '仅发送这里的说明和所选项目内容。关闭网页后，保持本机服务运行即可。'
       : '没有可用的登记仓库。请在本机启动服务时添加仓库别名，再刷新页面。';
     choices(field('repo'), cap.repositories.map(repo => [
       repo.repo_alias, repo.repo_alias + (repo.available ? '' : ' · 不可用'), !repo.available,
@@ -172,6 +175,9 @@ export class Options {
     field('early').disabled = !checked('coverage');
     if (!checked('coverage')) field('early').checked = false;
     field('create').disabled = Boolean(this.busy || problems.length || this.probing);
+    $('run-defaults').textContent = [value('model'),label(value('sandbox')),label(value('mode')), number('steps') + ' 步'].join(' · ');
+    const grants = selected('scope-options').length + Number(checked('commands'));
+    $('grant-state').textContent = grants ? grants + ' 项已授权' : '逐次询问';
   }
 
   renderTools() {
@@ -273,6 +279,8 @@ export class Options {
       this.intent = null;
       this.dialog.close();
       this.form.reset();
+      $('benchmark-list').hidden = true;
+      for (const section of this.form.querySelectorAll('details')) section.open = false;
       this.configure(cap);
       await this.onCreated(result);
     } catch (error) {

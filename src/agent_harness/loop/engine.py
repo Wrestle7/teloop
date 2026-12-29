@@ -332,6 +332,7 @@ class AgentLoop:
         on_event: TraceEventCallback | None = None,
         max_verifier_rejections: int = 3,
         system_prompt: str = DEFAULT_SYSTEM_PROMPT,
+        answer_feedback: Callable[[str], str | None] | None = None,
         checkpoint: Checkpoint | None = None,
         runtime_config: Callable[[], dict[str, Any]] | None = None,
         verify_at_limit: bool = False,
@@ -362,6 +363,7 @@ class AgentLoop:
         self.on_event = on_event
         self.max_verifier_rejections = max_verifier_rejections
         self.system_prompt = system_prompt
+        self.answer_feedback = answer_feedback
         self.checkpoint = checkpoint
         self.runtime_config = runtime_config
         self.verify_at_limit = verify_at_limit
@@ -381,7 +383,8 @@ class AgentLoop:
             "verify_at_limit": self.verify_at_limit, "max_rejections": self.max_verifier_rejections,
         }
 
-    async def run(self, task: str, *, run_id: str | None = None) -> RunSummary:
+    async def run(self, task: str, *, run_id: str | None = None,
+                  history: list[dict[str, str]] | None = None) -> RunSummary:
         """执行单次任务直到进入显式终态 StopReason，并完整落盘 JSONL Trace（支持外部取消落盘）。"""
         from agent_harness.runtime.budget import RequestUncertain
 
@@ -401,6 +404,7 @@ class AgentLoop:
                     raise FileExistsError("检查点尝试需要独立运行 ID，拒绝复用已有 Trace")
                 return await self._run_impl(
                     task=task,
+                    history=history,
                     effective_run_id=effective_run_id,
                     trace=trace,
                     budget=budget,
@@ -433,6 +437,7 @@ class AgentLoop:
         self,
         *,
         task: str,
+        history: list[dict[str, str]] | None = None,
         effective_run_id: str,
         trace: JsonlTraceWriter,
         budget: BudgetState,
@@ -447,6 +452,10 @@ class AgentLoop:
             self.config, task, self.registry, self.memory_bundle, system_prompt=self.system_prompt, trace=trace,
         )
         original_user = messages[1]["content"]
+        if history:
+            if self.checkpoint or any(m["role"] not in ("user", "assistant") for m in history):
+                raise ValueError("交互历史只允许在新运行中加入对话消息")
+            messages[1:1] = history
 
         trace.write_event(
             step=0,
@@ -845,6 +854,13 @@ class AgentLoop:
 
             # 3. 先校验交卷内容。空答复与被长度上限截断的回答都不能凭测试绿灯完成。
             feedback = completion.invalid_answer(step, response, budget)
+            if not feedback and not response.tool_calls and self.answer_feedback:
+                feedback = self.answer_feedback(response.content)
+                if feedback:
+                    trace.write_event(step=step, event_type="answer_rejected", payload={"reason": feedback})
+                    messages.append({"role": Role.USER.value, "content": feedback})
+                    save()
+                    continue
             if feedback:
                 if budget.consecutive_validation_errors >= self.config.max_validation_retries:
                     stop_reason = StopReason.VALIDATION_EXHAUSTED

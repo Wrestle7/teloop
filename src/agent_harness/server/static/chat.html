@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>teloop · 对话</title>
+<link rel="icon" href="/static/loop.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/chat.css">
+<link rel="stylesheet" href="/static/tasks.css">
+<script type="module" src="/static/chat.js"></script>
+</head>
+<body class="empty">
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="loop" viewBox="0 0 52 40"><path stroke-width="3.8" d="M2 29C12 29 30 4 23 3S7 36 18 36C29 36 46 5 38 6S22 35 34 34C42 33 48 23 50 20"/></symbol>
+  <symbol id="closeIcon" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+  <symbol id="folderIcon" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
+<dialog id="drawer" aria-label="历史对话">
+  <header><strong>历史对话</strong><button id="close" aria-label="关闭历史"><svg><use href="#closeIcon"/></svg></button></header>
+  <label class="searchbox">
+    <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+    <input type="search" id="search" placeholder="搜索对话标题" aria-label="搜索对话标题">
+  </label>
+  <nav aria-label="历史对话"></nav>
+  <footer><svg><use href="#folderIcon"/></svg><span id="workspace"></span></footer>
+</dialog>
+<main inert>
+  <header class="top">
+    <button id="menu" aria-label="打开历史对话" title="历史对话 · Ctrl K">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+    </button>
+    <strong class="brand"><svg aria-hidden="true"><use href="#loop"/></svg>teloop</strong>
+    <b id="title"></b>
+    <button id="tasks" title="后台任务" aria-label="后台任务" aria-controls="task-panel" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><path d="M3.5 11A8.5 8.5 0 1 1 6 18M3 5v6h6M12 7v5l3 2"/></svg>
+      <span>后台任务</span><b id="attention" hidden></b>
+    </button>
+    <button type="button" id="context" aria-label="工作目录和权限" aria-expanded="false" aria-controls="info" title="工作目录和权限">
+      <svg><use href="#folderIcon"/></svg><span id="folder"></span><svg class="caret"><use href="#down"/></svg>
+    </button>
+    <button id="new" title="新对话" aria-label="新对话">
+      <svg viewBox="0 0 24 24"><path d="M11 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-5M9 15l1-4L18 3a2.1 2.1 0 0 1 3 3l-8 8Z"/></svg>
+      <span>新对话</span>
+    </button>
+    <section id="info" hidden aria-label="当前工作目录">
+      <strong>工作目录</strong><p id="directory"></p>
+      <p id="permission"></p>
+      <button id="revoke" hidden>收回目录授权</button>
+      <details><summary>哪些内容会发送给模型？</summary>
+        <p>模型会接收近期对话、你附加的文本和授权工具的结果。历史、草稿和执行记录以明文保存在本机。</p>
+      </details>
+      <button id="logout">退出本机登录</button>
+    </section>
+  </header>
+  <section id="feed" aria-label="消息">
+    <div id="messages" role="log"></div>
+  </section>
+  <div id="bottom">
+    <div id="intro">
+      <h1>今天想做点什么？</h1>
+      <svg class="flight" aria-hidden="true" viewBox="0 0 278 112">
+        <path d="M3 89C43 103 104 95 111 64C117 38 76 41 77 66C78 94 144 96 186 52" stroke="#ad8876" stroke-width="1.6" stroke-dasharray="4 6"/>
+        <g transform="rotate(-6 215 42)" stroke="#8a452c" stroke-width="1.45" stroke-linejoin="round">
+          <path fill="#f1a079" d="M165 32 263 12 213 77 202 45Z"/>
+          <path fill="#b75130" d="m202 45 11 32 7-25 43-40Z"/>
+          <path fill="#fff2dd" d="m165 32 98-20-61 33Z"/>
+          <path fill="#df7048" d="m210 50 53-38-13 64Z"/>
+          <path fill="#f18b61" d="m210 50 53-38-24 48Z" stroke="none"/>
+          <path d="m210 50 53-38M218 58l-3 9m6-7-2 4m9-6 19 12m-11-10 10 6" stroke-width="1"/>
+        </g>
+        <path d="m150 21 2 8 7 2-7 2-2 8-2-8-7-2 7-2Z" fill="#d17c54" stroke="none"/>
+        <path d="m179 78 1 5 5 1-5 1-1 5-1-5-5-1 5-1Z" fill="#be8b53" stroke="none"/>
+      </svg>
+    </div>
+    <div id="notice" role="status"></div>
+    <section id="approval" hidden role="alert">
+      <strong id="ask"></strong>
+      <p id="detail"></p>
+      <div class="options"><button id="deny">拒绝</button><button id="allow" class="accent">允许</button></div>
+    </section>
+    <button id="summary" type="button" hidden aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z M14 3v6h6 M8 12h4m-2-2v4m-2 3h5"/></svg>
+      <span id="draftTitle"></span><span id="testState"></span><b>查看修改 ›</b>
+    </button>
+    <form id="composer">
+      <button id="file" type="button" hidden title="移除附件"></button>
+      <textarea aria-label="发送消息" placeholder="说说你的想法，或交给我一件事…" rows="2" maxlength="24000" autofocus></textarea>
+      <div id="actions">
+        <input type="file" id="picker" hidden>
+        <button id="attach" type="button" title="附加文本文件" aria-label="附加文本文件">
+          <svg viewBox="0 0 24 24"><path d="m20 12-8.5 8.5a5.7 5.7 0 0 1-8-8l10-10a4 4 0 0 1 5.6 5.6l-9.8 9.8a2.1 2.1 0 0 1-3-3L15.2 6"/></svg>
+        </button>
+        <label class="mode">
+          <svg viewBox="0 0 24 24"><path d="M3 7h10m4 0h4M3 17h4m4 0h10"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg>
+          <select id="mode" aria-label="工具权限" title="自动协作会在首次使用项目前询问">
+            <option value="auto">自动协作</option><option value="read">只读项目</option><option value="chat">仅聊天</option>
+            <option value="background">转到后台…</option>
+          </select>
+          <svg class="caret"><use href="#down"/></svg>
+        </label>
+        <button type="button" id="jump" hidden aria-label="回到最新消息" title="回到最新消息"><svg viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg>最新消息</button>
+        <span id="model"></span>
+        <button id="send" type="submit" aria-label="发送" class="accent" title="Enter 发送 · Shift + Enter 换行">
+          <svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+        </button>
+        <button id="stop" type="button" hidden>停止</button>
+      </div>
+    </form>
+    <div id="starters">
+      <button type="button" data-prompt="帮我把下面的想法整理成一份清晰的提纲。&#10;"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h10M4 19h8M16 17l2 2 4-5"/></svg>整理思路</button>
+      <button type="button" data-prompt="请帮我起草一份"><svg viewBox="0 0 24 24"><path d="M3 21l5-1L21 7l-4-4L4 16Zm11-15 4 4M4 16l4 4M13 21h8"/></svg>起草文稿</button>
+      <button type="button" data-prompt="请先阅读当前项目，用简洁的语言解释它的用途、入口和目录结构，先不要改文件。"><svg viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>阅读项目</button>
+    </div>
+    <button id="resume" type="button" hidden><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg><span>继续上次</span><b></b><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    <small id="hint" role="status"></small>
+  </div>
+</main>
+<dialog id="proposal" aria-labelledby="reviewTitle">
+  <header><strong id="reviewTitle">审阅修改</strong><button id="closeReview" aria-label="返回对话"><svg><use href="#closeIcon"/></svg></button></header>
+  <div id="reviewState"></div>
+  <pre id="diff" tabindex="0" aria-label="草稿差异"></pre>
+  <div id="destination"></div>
+  <div class="options"><button id="discard">放弃草稿</button><button id="apply" class="accent">确认写回</button></div>
+</dialog>
+<dialog id="pairing" class="sheet" aria-labelledby="pair-title">
+  <form id="pair-form" class="stack" autocomplete="off">
+    <h2 id="pair-title">连接本机的 teloop</h2>
+    <p>使用启动窗口里的登录链接。链接已用过时，可在项目目录运行下面的命令获取一次性配对码。</p>
+    <code id="pair-command"></code>
+    <label>一次性配对码<input id="pair-code" type="password" maxlength="128" required autocomplete="off" spellcheck="false"></label>
+    <p id="pair-error" role="alert" class="bad" hidden></p>
+    <button id="pair-submit" class="primary" type="submit">连接</button>
+  </form>
+</dialog>
+<dialog id="task-panel" aria-label="后台任务" class="sheet">
+  <header>
+    <button id="toggle-list" hidden aria-label="返回任务列表"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg>全部任务</button>
+    <h2 id="task-heading">后台任务 <small id="run-count"></small></h2>
+    <span id="connection" role="status"></span>
+    <button id="close-tasks" aria-label="收起后台任务" data-close><svg><use href="#closeIcon"/></svg></button>
+  </header>
+  <p id="task-notice" role="status" hidden></p>
+  <div id="run-drawer" class="stack">
+    <div class="row">
+      <input id="run-search" type="search" aria-label="搜索项目或任务编号" placeholder="搜索项目或编号" autocomplete="off">
+      <button id="refresh-list">刷新</button><button id="new-managed" class="primary">后台运行</button>
+    </div>
+    <div id="run-filters" class="row wrap" role="group" aria-label="任务筛选">
+      <button data-filter="all" aria-pressed="true">全部</button><button data-filter="active" aria-pressed="false">进行中</button>
+      <button data-filter="action" aria-pressed="false">待处理</button><button data-filter="failed" aria-pressed="false">未通过</button>
+      <button data-filter="patch" aria-pressed="false">有补丁</button>
+    </div>
+    <div id="managed-runs" tabindex="-1"></div>
+    <div class="row wrap" id="task-extras">
+      <button id="open-capabilities">本机能力</button><button id="open-lessons" hidden>经验库</button>
+    </div>
+  </div>
+  <div id="run-space" hidden>
+    <article id="run-detail" class="stack" hidden>
+      <div class="row between wrap">
+        <h2 id="run-title" tabindex="-1"></h2>
+        <div class="row wrap"><select id="managed-attempt" aria-label="运行尝试"></select>
+          <button id="show-latest" hidden>查看最新尝试</button><button id="refresh-run">同步</button></div>
+      </div>
+      <div class="row wrap"><span id="run-status" class="badge"></span><strong id="next-action"></strong><div class="row wrap" id="run-actions"></div></div>
+      <div id="blocker" class="stack" hidden></div>
+      <div id="outcome" class="row wrap"></div>
+      <div id="budget" class="grid stats"></div>
+      <details id="archive" hidden><summary>查看任务说明与回答</summary><div id="archive-body" class="stack"></div></details>
+      <details id="delivery-panel"><summary>文件修改与交付 <span id="artifact-state"></span></summary>
+        <div class="stack">
+          <div id="managed-changes" class="stack"></div><div id="artifact-controls" class="row wrap"></div>
+          <p id="artifact-error" role="alert" class="bad" hidden></p>
+          <pre id="patch-content" tabindex="0" aria-label="净补丁内容" hidden></pre>
+          <div id="preview-result" class="stack" hidden></div>
+          <div id="write-grant" class="stack" hidden>
+            <p id="grant-expiry" class="warn"></p>
+            <label class="choice"><input id="confirm-apply" type="checkbox">已核对目标项目和上述文件，确认写回本次补丁</label>
+            <div class="row wrap"><button id="managed-apply" class="danger" disabled>写回原仓</button><button id="dismiss-preview">放弃本次预演</button></div>
+          </div>
+        </div>
+      </details>
+      <details id="activity-panel"><summary>执行过程 <small id="timeline-count"></small></summary>
+        <div class="row wrap"><select id="event-filter" aria-label="筛选事件">
+          <option value="all">全部事件</option><option value="tool">工具与调用</option><option value="approval">授权与控制</option>
+          <option value="check">验收与变更</option><option value="request">模型请求</option></select><button id="jump-events" hidden>回到最新</button></div>
+        <p id="timeline-note" hidden></p><ol id="managed-events" tabindex="0" aria-label="运行事件"></ol>
+        <details id="approval-panel" hidden><summary>授权记录</summary><div id="approval-history" class="stack"></div></details>
+      </details>
+      <details id="checks-panel"><summary>公开验收 <span id="revision"></span></summary><div id="evidence" class="stack"></div></details>
+      <details id="usage-panel"><summary>用量与模型</summary><div id="usage" class="stack"></div></details>
+      <details id="nodes-panel"><summary>协作节点</summary><div id="managed-nodes" class="stack"></div></details>
+      <details id="tools-panel"><summary>工具与经验</summary><div id="runtime-tools" class="stack"></div></details>
+      <details id="settings"><summary>配置与授权</summary><div id="effective" class="stack"></div></details>
+      <small id="run-context"></small>
+    </article>
+  </div>
+</dialog>
+<dialog id="new-dialog" class="sheet" aria-labelledby="create-title">
+  <form id="create-form" class="stack" autocomplete="off">
+    <div class="row between"><h2 id="create-title">后台运行</h2><button type="button" data-close aria-label="关闭后台运行"><svg><use href="#closeIcon"/></svg></button></div>
+    <small id="welcome-detail"></small><code id="register-command" hidden>teloop web --repo 别名=项目目录</code>
+    <p role="alert" id="config-status" hidden></p>
+    <label>项目<select id="managed-repo" required></select></label>
+    <label>任务说明<textarea id="managed-task" rows="3" required maxlength="4000" placeholder="希望完成什么？怎样算完成？"></textarea></label>
+    <div class="row wrap between"><small id="run-defaults"></small><button id="benchmarks" type="button" hidden>从基准题填入</button></div>
+    <select id="benchmark-list" hidden aria-label="选择基准题"></select>
+    <details id="task-model"><summary>模型、环境与预算</summary><div class="stack">
+      <div class="grid pair-grid"><label>模式<select id="managed-mode"><option value="eval">评测 · 保护测试</option><option value="dev">开发 · 可补充测试</option></select></label>
+        <label>执行环境<select id="managed-sandbox" required></select></label>
+        <label>提供方<select id="managed-provider" required></select></label><label>模型<select id="managed-model" required></select></label></div>
+      <small id="model-note"></small>
+      <div class="grid pair-grid">
+        <label>总步数<input id="managed-steps" type="number" min="1" step="1" required></label>
+        <label>请求次数<input id="managed-requests" type="number" min="1" step="1" required></label>
+        <label>美元上限<input id="managed-cost" type="number" min="0" step="any" required></label>
+        <label>单次输出 Token<input id="managed-output" type="number" min="1" step="1" placeholder="按服务配置"></label>
+      </div>
+    </div></details>
+    <details id="task-checks"><summary>协作与验收</summary><div class="stack">
+      <label>只读探索<select id="managed-explore"></select></label>
+      <label class="choice"><input type="checkbox" id="managed-review">独立复核净差异</label>
+      <small id="collab-note"></small>
+      <div class="row wrap">
+        <label class="choice"><input type="checkbox" id="managed-hint">交卷提示</label>
+        <label class="choice"><input type="checkbox" id="managed-coverage">逐项覆盖</label>
+        <label class="choice"><input type="checkbox" id="managed-early">首次编辑后检查</label>
+      </div>
+      <label>收尾预算<select id="managed-tail"><option value="off">关闭</option><option value="fixed">固定</option><option value="adaptive">自适应</option></select></label>
+      <label>公开需求清单（可选 JSON）<input type="file" id="managed-requirements" accept=".json,application/json"></label><small id="requirements-note"></small>
+    </div></details>
+    <details id="task-grants"><summary>自动授权范围 <small id="grant-state"></small></summary><div class="stack">
+      <small id="approval-note"></small><div class="grid pair-grid" id="scope-options"></div>
+      <label class="choice"><input type="checkbox" id="managed-commands">自动批准受控命令，仅限开发模式、Docker 并授权自测</label>
+    </div></details>
+    <details id="task-tools"><summary>工具、项目规则与经验</summary><div class="stack">
+      <div class="grid pair-grid">
+        <label class="choice"><input type="checkbox" id="managed-mask">折叠早期工具输出</label>
+        <label class="choice"><input type="checkbox" id="managed-plan">任务计划</label>
+        <label class="choice"><input type="checkbox" id="managed-memory">读取 AGENTS.md</label>
+        <label class="choice"><input type="checkbox" id="managed-lessons">注入已审核经验</label>
+      </div>
+      <div class="row between"><strong>只读 MCP</strong><button type="button" id="probe-tools">重新探测</button></div>
+      <div id="mcp-options" class="stack"></div>
+    </div></details>
+    <p role="alert" id="create-error" class="bad" hidden></p>
+    <div class="row between"><small>在隔离副本中运行，写回须另行确认。</small><button id="managed-create" class="primary" type="submit">开始运行</button></div>
+  </form>
+</dialog>
+<dialog id="capability-dialog" class="sheet" aria-labelledby="capability-title">
+  <div class="row between"><h2 id="capability-title">本机能力</h2><button data-close>关闭</button></div>
+  <div id="capability-report" class="stack"></div><button id="probe-capabilities">探测已登记的 MCP</button>
+</dialog>
+<dialog id="lesson-dialog" class="sheet" aria-labelledby="lesson-title">
+  <div class="stack">
+    <div class="row between wrap"><h2 id="lesson-title">经验库</h2><div class="row"><button id="refresh-lessons">刷新</button><button data-close>关闭</button></div></div>
+    <p>从已结束任务的公开断言失败中提取经验，审核通过后可用于同一项目的其他任务。</p>
+    <p id="lesson-notice" role="status" hidden></p><div id="lesson-list" class="stack"></div>
+  </div>
+</dialog>
+<dialog id="confirm-dialog" class="sheet" aria-labelledby="confirm-title">
+  <div class="stack"><h2 id="confirm-title"></h2><p id="confirm-detail"></p>
+    <div class="row wrap"><button id="decline" data-close autofocus>返回</button><button id="accept-confirm" class="danger"></button></div>
+  </div>
+</dialog>
+</body>
+</html>

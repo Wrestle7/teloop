@@ -7,12 +7,17 @@ import {Delivery} from './delivery.js';
 import {Lessons} from './lessons.js';
 import {Subscription} from './subscription.js';
 
-const small = matchMedia('(max-width:760px)');
+const panel = $('task-panel');
+const narrow = matchMedia('(max-width:980px)');
 const view = new RunView();
 const subscription = new Subscription(render,connection,failed);
 const lessons = new Lessons(openRun);
 const delivery = new Delivery(() => subscription.connect());
+let transferred;
 const options = new Options(async result => {
+  transferred?.();
+  transferred = null;
+  showPanel();
   await openRun(result.run_id);
   await list();
 }, cap => { $('open-lessons').hidden = !cap.memory.review_available; });
@@ -20,24 +25,36 @@ let signedIn = false, current = null, runs = [], filter = 'all', listVersion = 0
 let screen = 0, online = false, transaction = null, focusTitle = false;
 
 function notice(message = '', kind = 'warn') {
-  note($('notice'),message,'banner ' + kind);
+  note($('task-notice'),message,'banner ' + kind);
 }
 
-function drawer(show, focus = false) {
-  $('run-drawer').hidden = !show;
-  $('list-shade').hidden = !show || !small.matches;
-  $('run-space').inert = show && small.matches;
-  $('toggle-list').setAttribute('aria-expanded',String(show));
-  if (focus) $(show ? 'new-managed' : 'toggle-list').focus();
+function showPanel() {
+  $('proposal').close();
+  if (!panel.open) narrow.matches ? panel.showModal() : panel.show();
+  $('tasks').setAttribute('aria-expanded','true');
 }
 
-small.onchange = () => drawer(!small.matches);
-$('toggle-list').onclick = () => drawer($('run-drawer').hidden,true);
-$('list-shade').onclick = () => drawer(false,true);
-$('see-history').onclick = () => drawer(true,true);
-document.addEventListener('keydown',event => {
-  if (event.key === 'Escape' && !$('list-shade').hidden && !document.querySelector('dialog[open]')) drawer(false,true);
-});
+function detail(show) {
+  $('run-drawer').hidden = $('task-heading').hidden = show;
+  $('run-space').hidden = $('toggle-list').hidden = !show;
+}
+
+panel.onclose = () => {
+  if (panel.open) return;
+  $('tasks').setAttribute('aria-expanded','false');
+  $('archive').open = false;
+  delivery.invalidate();
+};
+narrow.onchange = () => {
+  if (panel.open) { panel.close(); showPanel(); }
+};
+$('toggle-list').onclick = () => {
+  clearRun();
+  detail(false);
+  connection('已连接','good');
+  $('run-search').focus();
+  list();
+};
 document.addEventListener('click',event => {
   if (event.target.closest('[data-close]')) event.target.closest('dialog')?.close();
 });
@@ -67,54 +84,29 @@ function clearRun() {
   view.clear();
   delivery.clear();
   $('run-detail').hidden = true;
-  $('welcome').hidden = false;
+  $('archive').open = false;
+  $('archive-body').replaceChildren();
+  detail(false);
 }
 
-function reset(message = '') {
-  signedIn = false;
-  listVersion++;
-  clearRun();
-  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
-  options.clear();
-  lessons.clear();
-  notice();
-  runs = [];
-  $('run-search').value = '';
-  filter = 'all';
-  for (const b of $('run-filters').children) b.setAttribute('aria-pressed',String(b.dataset.filter === filter));
-  $('managed-runs').replaceChildren();
-  $('managed-console').hidden = $('connecting').hidden = true;
-  $('pairing').hidden = false;
-  $('pair-code').value = '';
-  note($('pair-error'),message,'bad');
-  $('pair-code').focus();
-}
-
-window.addEventListener('session-expired', () => reset(signedIn ? '会话已失效，请重新配对。' : ''));
-$('pair-command').textContent = 'teloop managed --url ' + location.origin + ' pair';
-$('pair-form').onsubmit = async event => {
-  event.preventDefault();
-  const submit = $('pair-submit');
-  if (submit.disabled) return;
-  const code = $('pair-code').value.trim();
-  $('pair-code').value = '';
-  submit.disabled = true;
+$('archive').ontoggle = async () => {
+  const run = current;
+  const body = $('archive-body');
+  body.replaceChildren();
+  if (!$('archive').open || run?.source !== 'v1') return;
+  body.append(el('small','正在读取本机记录…'));
+  const selected = screen;
   try {
-    await api('/session',{body:{code}});
-    await start();
+    const response = await fetch('/api/v1/runs/' + part(run.run_id), {cache:'no-store',redirect:'error'});
+    if (response.status === 401) window.dispatchEvent(new Event('session-expired'));
+    if (!response.ok) throw new Error('无法读取本机记录');
+    const data = await response.json();
+    if (selected !== screen || !$('archive').open) return;
+    body.replaceChildren(el('small',[data.repo_path,data.model].filter(Boolean).join(' · ')),
+      el('strong','任务说明'),el('p',data.task),el('strong','回答'),
+      el('p',data.final_answer || data.error || '没有保存回答。'));
   } catch (error) {
-    reset(error.status === 0 ? error.message : '配对失败，请获取新的配对码。');
-  } finally {
-    submit.disabled = false;
-  }
-};
-$('logout').onclick = async () => {
-  try {
-    await api('/session',{method:'DELETE'});
-    history.replaceState(null,'',location.pathname);
-    reset();
-  } catch (error) {
-    if (signedIn) notice('未能退出，请重新连接后再试。');
+    if (selected === screen && $('archive').open) body.replaceChildren(el('span',error.message,'bad'));
   }
 };
 
@@ -128,18 +120,27 @@ function listItem(run) {
   const check = run.verification?.public;
   const patch = {ready:'有补丁',no_changes:'无净改动',pending:'交付中',failed:'交付失败',conflict:'产物冲突'};
   const pending = nextStep(run);
-  const name = el('strong',run.repo_alias || '旧版运行','clip');
+  const archive = run.source === 'v1';
+  const name = el('strong',archive ? '运行 · ' + run.run_id.slice(-6) : run.repo_alias,'clip');
   name.title = name.textContent;
-  const outcome = block('row wrap summary', el('span','公开 ' + label(check),tone(check)),
-    el('span',patch[run.artifact] || '补丁未登记',tone(run.artifact)));
+  const outcome = block('row wrap summary');
+  if (check && check !== 'not_run') outcome.append(el('span','公开验收 · ' + label(check),tone(check)));
+  if (patch[run.artifact]) outcome.append(el('span',patch[run.artifact],tone(run.artifact)));
   if (run.accepted != null) outcome.append(el('span',run.accepted ? '已验收' : '未验收'));
   if (limitText(run)) outcome.append(el('span',limitText(run),'warn'));
   return [block('row between',name,badge(run.status)),
-    el('code',short(run.root_run_id) + ' · 尝试 ' + run.generation),outcome,
-    block('row wrap between',el('small',when(run.updated_at)),pending ? el('strong',pending,'summary warn') : null)];
+    block('row wrap between',el('small',when(run.updated_at)),el('small',archive
+      ? count(run.budget.steps_used) + ' 步 · ' + count(run.budget.total_tokens) + ' Token'
+      : short(run.root_run_id) + ' · 第 ' + run.generation + ' 次')),
+    block('row between',outcome,pending ? el('strong',pending,'summary warn') : null)];
 }
 
 function drawList() {
+  const waiting = runs.filter(run => run.allowed_actions.some(a => ['decide','resolve'].includes(a)));
+  const total = runs.filter(active).length;
+  $('attention').hidden = !waiting.length && !total;
+  $('attention').textContent = waiting.length ? waiting.length + ' 待处理' : total + ' 进行中';
+  $('attention').classList.toggle('pending',!!waiting.length);
   const query = $('run-search').value.toLowerCase().trim();
   const visible = runs.filter(run => {
     const title = [run.repo_alias,run.root_run_id,run.run_id].join(' ').toLowerCase();
@@ -166,7 +167,7 @@ function drawList() {
     keep.add(button);
   }
   for (const child of existing.values()) if (!keep.has(child)) child.remove();
-  if (!visible.length) target.replaceChildren(el('p',runs.length ? '没有匹配的任务。' : '还没有任务。'));
+  if (!visible.length) target.replaceChildren(el('p',runs.length ? '没有匹配的任务。' : '这里会保留后台进度和结果。关闭网页后，只要本机服务仍在运行，任务就能继续。'));
 }
 
 async function list() {
@@ -204,13 +205,12 @@ $('show-latest').onclick = () => openRun(current.latest_run_id);
 
 async function openRun(id, focus = true) {
   if (!signedIn || !id) return;
-  if (small.matches) drawer(false);
   clearRun();
   notice();
   focusTitle = focus;
-  $('welcome').hidden = true;
+  detail(true);
+  for (const section of $('run-detail').querySelectorAll('details')) section.open = false;
   $('run-space').scrollTop = 0;
-  history.replaceState({run:id},'',location.pathname);
   await subscription.connect(id);
 }
 
@@ -219,7 +219,6 @@ function render(run) {
   if (current && (run.state_version !== current.state_version || current.latest !== run.latest)) $('confirm-dialog').close();
   current = run;
   $('run-detail').hidden = false;
-  $('welcome').hidden = true;
   const latest = run.attempts.at(-1);
   if (latest) {
     const index = runs.findIndex(item => item.root_run_id === latest.root_run_id);
@@ -244,7 +243,7 @@ function enableControls() {
   if (timer && current?.approval) {
     const remaining = Math.max(0,Math.ceil(current.approval.expires_at - Date.now()/1000));
     timer.textContent = remaining ? '还剩 ' + remaining + ' 秒' : '已过期，等待服务确认';
-    $('approve').disabled = $('deny').disabled = blocked || !remaining;
+    $('approve').disabled = $('deny-managed').disabled = blocked || !remaining;
   }
 }
 
@@ -305,30 +304,75 @@ async function execute(kind, decision) {
 
 $('run-detail').addEventListener('click',event => {
   const id = event.target.closest('button')?.id;
-  if (['approve','deny'].includes(id)) execute('decide',id === 'approve');
+  if (['approve','deny-managed'].includes(id)) execute('decide',id === 'approve');
   if (['cancel-managed','finalize-managed','resume-managed'].includes(id)) execute(id.split('-')[0]);
   if (['retry-operation','discard-operation','terminate-operation'].includes(id)) execute('resolve',id.split('-')[0]);
   if (id === 'extract-lesson' && online) lessons.extract(current);
 });
 
-async function start() {
-  try {
-    const capability = await api('/capabilities');
-    options.configure(capability);
-    signedIn = true;
-    $('connecting').hidden = $('pairing').hidden = true;
-    $('managed-console').hidden = false;
-    drawer(!small.matches);
-    connection('已连接','good');
-    await list();
-    if (signedIn && !subscription.id) {
-      const selected = history.state?.run || runs[0]?.run_id;
-      if (selected) await openRun(selected,false);
+let loading;
+export async function openTasks(prompt, onCreated) {
+  if (prompt === undefined && panel.open) return panel.close();
+  showPanel();
+  if (!options.cap) {
+    $('new-managed').disabled = $('open-capabilities').disabled = true;
+    connection('正在连接','info');
+    loading ??= api('/capabilities').finally(() => { loading = null; });
+    try {
+      const capability = await loading;
+      if (!options.cap) options.configure(capability);
+      $('new-managed').disabled = $('open-capabilities').disabled = false;
+      connection('已连接','good');
+      notice();
+    } catch (error) {
+      connection('连接失败','bad');
+      notice(error.message);
+      return;
     }
+  }
+  if (!panel.open) return;
+  if (prompt !== undefined) {
+    transferred = onCreated;
+    $('managed-task').value = prompt;
+    $('new-managed').click();
+  }
+  await list();
+}
+
+export function startTasks() {
+  signedIn = true;
+  $('tasks').onclick = () => openTasks();
+  list();
+}
+
+async function loadBenchmarks() {
+  try {
+    const response = await fetch('/api/v1/benchmarks');
+    if (!response.ok) throw new Error('无法加载基准题。');
+    const entries = await response.json();
+    const select = $('benchmark-list');
+    select.replaceChildren(new Option('选择题目以填入任务说明',''));
+    for (const [index,item] of entries.entries()) select.add(new Option(item.title,String(index)));
+    select.onchange = () => {
+      const selected = entries[select.value];
+      if (!selected) return;
+      $('managed-repo').value = selected.repo_path;
+      $('managed-task').value = selected.prompt;
+      options.update();
+    };
+    $('benchmarks').hidden = !entries.length;
   } catch (error) {
-    if (error.status !== 401) reset('无法读取服务能力，请确认本机托管服务已启动后刷新。');
+    notice(error.message);
   }
 }
+$('benchmarks').onclick = () => {
+  $('benchmark-list').hidden = false;
+  $('benchmark-list').focus();
+};
+$('new-dialog').addEventListener('close', () => { transferred = null; });
+$('new-managed').addEventListener('click', () => {
+  if (!$('benchmark-list').options.length) loadBenchmarks();
+});
 
 window.addEventListener('offline', () => {
   if (!signedIn) return;
@@ -358,4 +402,3 @@ setInterval(() => {
   if (signedIn && navigator.onLine && !document.hidden) list();
 },15000);
 
-start();
